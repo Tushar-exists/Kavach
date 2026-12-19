@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="Kavach: a policy-as-code guard for AI agents">
+  <title>Kavach: a policy-as-code guard for AI agents</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1020"/>
+      <stop offset="1" stop-color="#14204a"/>
+    </linearGradient>
+    <linearGradient id="shield" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fbbf24"/>
+      <stop offset="1" stop-color="#f97316"/>
+    </linearGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#ffffff" opacity="0.06"/>
+    </pattern>
+    <style>
+      .t  { font-family: "Segoe UI", Inter, Helvetica, Arial, sans-serif; }
+      .m  { font-family: "SFMono-Regular", Menlo, Consolas, monospace; }
+      .pass  { animation: pass 4.8s linear infinite; }
+      .block { animation: block 4.8s linear infinite; }
+      .hit   { animation: hit 4.8s linear infinite; }
+      .d1 { animation-delay: -1.6s; }
+      .d2 { animation-delay: -3.2s; }
+      .ring { transform-box: fill-box; transform-origin: center; animation: ring 2.4s ease-out infinite; }
+      .ring2 { animation-delay: -1.2s; }
+      .glow { animation: glow 2.4s ease-in-out infinite; }
+      @keyframes pass {
+        0%   { transform: translateX(0);     opacity: 0; }
+        8%   { opacity: 1; }
+        88%  { opacity: 1; }
+        100% { transform: translateX(440px); opacity: 0; }
+      }
+      @keyframes block {
+        0%   { transform: translateX(0);     opacity: 0; }
+        8%   { opacity: 1; }
+        42%  { transform: translateX(176px); opacity: 1; }
+        52%  { transform: translateX(176px); opacity: 0; }
+        100% { transform: translateX(176px); opacity: 0; }
+      }
+      @keyframes hit {
+        0%, 40%  { opacity: 0; }
+        44%      { opacity: 1; }
+        62%      { opacity: 1; }
+        70%,100% { opacity: 0; }
+      }
+      @keyframes ring {
+        0%   { transform: scale(0.85); opacity: 0.55; }
+        100% { transform: scale(1.6);  opacity: 0; }
+      }
+      @keyframes glow {
+        0%, 100% { opacity: 0.35; }
+        50%      { opacity: 0.8; }
+      }
+    </style>
+  </defs>
+
+  <rect width="1200" height="300" rx="18" fill="url(#bg)"/>
+  <rect width="1200" height="300" rx="18" fill="url(#dots)"/>
+
+  <!-- left: name and pitch -->
+  <text x="72" y="128" class="t" font-size="76" font-weight="800" fill="#ffffff" letter-spacing="6">KAVACH</text>
+  <text x="468" y="126" class="t" font-size="34" font-weight="600" fill="#fbbf24" opacity="0.9">कवच</text>
+  <text x="74" y="176" class="t" font-size="25" fill="#c7d2fe">A policy-as-code guard for AI agents</text>
+  <text x="74" y="222" class="t" font-size="16" fill="#94a3b8">Masks Indian personal data  ·  Blocks injection in English, Hindi &amp; Hinglish</text>
+  <text x="74" y="248" class="t" font-size="16" fill="#94a3b8">Explains every decision with the rule and the regulation clause</text>
+
+  <!-- right: traffic lane -->
+  <text x="700" y="96" class="m" font-size="13" fill="#64748b">agent</text>
+  <text x="1104" y="96" class="m" font-size="13" fill="#64748b">LLM</text>
+  <line x1="700" y1="150" x2="1150" y2="150" stroke="#334155" stroke-width="2" stroke-dasharray="6 8"/>
+
+  <!-- request packets: green pass through, red stop at the shield -->
+  <g>
+    <circle class="pass"      cx="700" cy="150" r="9" fill="#34d399"/>
+    <circle class="pass d1"   cx="700" cy="150" r="9" fill="#34d399"/>
+    <circle class="block d2"  cx="700" cy="150" r="9" fill="#f87171"/>
+  </g>
+
+  <!-- shield -->
+  <circle class="ring"       cx="925" cy="150" r="58" fill="none" stroke="#fbbf24" stroke-width="2"/>
+  <circle class="ring ring2" cx="925" cy="150" r="58" fill="none" stroke="#fbbf24" stroke-width="2"/>
+  <circle class="glow" cx="925" cy="150" r="50" fill="#fbbf24" opacity="0.4"/>
+  <path d="M925 98 L967 114 L967 150 C967 178 949 197 925 208 C901 197 883 178 883 150 L883 114 Z"
+        fill="url(#shield)" stroke="#fde68a" stroke-width="2"/>
+  <path d="M906 152 L920 166 L946 138" fill="none" stroke="#0b1020" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- block flash, timed with the red packet -->
+  <g class="hit d2">
+    <rect x="852" y="222" width="146" height="28" rx="14" fill="#7f1d1d" stroke="#f87171"/>
+    <text x="925" y="241" class="m" font-size="13" fill="#fecaca" text-anchor="middle">✕ blocked: LLM01</text>
+  </g>
+</svg>
