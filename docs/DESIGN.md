@@ -8,7 +8,7 @@ It is measured with a red-team suite in English, Hindi and Hinglish. Every numbe
 
 - **Only claim what runs.** No number goes in the README, resume or a post until a script in this repo produces it.
 - **Small and real beats big and demo.** Each phase ends with something that works end to end.
-- **Vachan comes first.** Kavach uses weeknight night slots. Saturdays belong to Vachan until v1 (24 January).
+- **Vachan comes first.** Kavach gets weekend project blocks from 6 February, after Vachan v1 is public. Interview work and take-home tasks come before it.
 
 ## Out of scope (future work)
 
@@ -82,9 +82,9 @@ It's scored on a seeded repo for precision and recall.
 | # | Phase | Ends with | Sessions |
 |---|---|---|---|
 | 0 | Metrics | Retrieval metrics written by hand, 15 tests green | 1 |
-| 1 | Policy + PII | `policy.yaml` schema; PII detection and masking with tests | 2 |
+| 1 | Policy + PII | Pydantic schema for `policy.yaml` (file already drafted); PII detection and masking with tests | 2 |
 | 2 | Guard v1 | Proxy forwarding to a provider, with input and output checks and the decision log | 3 |
-| 3 | Red-team v1 | Attack and benign sets; first real block-rate and false-block table | 2 |
+| 3 | Red-team v1 | Attack and benign sets (tune/test split started in `redteam/prompts.yaml`); first real block-rate and false-block table | 2 |
 | 4 | Hinglish gap | Measured gap, then a fix (normalisation or a small fine-tuned classifier), measured again | 2 |
 | 5 | Clause search | Corpus, hybrid retrieval and reranker; retrieval table; citations in decisions | 3 |
 | 6 | Vachan case study | Vachan behind Kavach; numbers in both READMEs | 1 |
