@@ -10,6 +10,8 @@
 
 **Kavach** (कवच, "armour") is a proxy that sits between an AI agent and its LLM. It hides personal data before the model sees it, blocks attacks written in English, Hindi or Hinglish, and logs the rule behind every decision.
 
+**[Try it live](https://tushar-exists.github.io/Kavach/)**: the real Python code, running in your browser.
+
 **On 240 attacks it had never seen, it blocks 85%. It wrongly blocks 2 of 180 normal requests, and adds about 2 ms per message.**
 
 <p align="center">
