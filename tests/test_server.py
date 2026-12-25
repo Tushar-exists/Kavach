@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from kavach.audit import AuditLog, verify
 from kavach.guard import REFUSAL, Guard
-from kavach.policy import load_policy
+from kavach.policy import load_policy, parse_policy
 from kavach.providers import ProviderError
 from kavach.server import create_app
 
@@ -137,3 +137,30 @@ def test_audit_log_shows_tampering(client, log):
     assert verify(log) is None
     log.write_text(log.read_text().replace('"action": "allow"', '"action": "block"', 1))
     assert verify(log) == 2
+
+
+def make_client(provider, log, text):
+    policy = parse_policy(f"name: test\n{text}".encode())
+    return TestClient(create_app(Guard(policy), provider, AuditLog(log)))
+
+
+def test_model_that_is_not_allowed_is_never_called(provider, log):
+    client = make_client(provider, log, "models: {allow: [sarvam-*]}")
+    reply = ask(client, ("user", "hi")).json()
+    assert provider.seen is None
+    assert reply["kavach"]["rules"][0]["id"] == "KV-MODEL-01"
+
+
+def test_own_rule_stops_a_bad_reply(provider, log):
+    rule = "custom_rules: [{name: No promises, phrases: [guaranteed returns], applies_to: reply}]"
+    provider.reply = lambda body: {"role": "assistant", "content": "Guaranteed returns of 20%!"}
+    response = ask(make_client(provider, log, rule), ("user", "Where should I invest?"))
+    assert content(response) == REFUSAL
+    assert response.json()["kavach"]["rules"][0]["clauses"] == ["No promises"]
+
+
+def test_ai_disclosure_goes_on_the_first_reply_only(provider, log):
+    client = make_client(provider, log, "disclosure: You're talking to an AI.")
+    assert content(ask(client, ("user", "hi"))).startswith("You're talking to an AI.")
+    later = ask(client, ("user", "hi"), ("assistant", "hello"), ("user", "thanks"))
+    assert content(later) == "ok"

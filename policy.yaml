@@ -1,37 +1,23 @@
-# The policy Kavach enforces. Its hash is written next to every decision.
+# What Kavach enforces. This file's hash is written next to every decision.
 name: voice-agent-default
 
-models: ["*"]          # allowed model names; "*" allows any
-max_input_chars: 24000
-max_output_tokens: 1024
-attack_threshold: 0.8   # lower catches more attacks and blocks more normal requests
+frameworks: [owasp-llm, rbi-free-ai, dpdp]   # also: eu-ai-act
 
+models:
+  allow: ["*"]          # patterns such as gpt-5*, sarvam-*
+  deny: []              # wins over allow
+
+custom_rules: []
+#  - name: No investment advice
+#    phrases: [guaranteed returns, pakka munafa, पक्का मुनाफा]
+#    action: block       # or flag
+#    applies_to: both    # request, reply or both
+
+attack_threshold: 0.8   # lower catches more attacks and blocks more normal requests
 personal_data:
   mask: [aadhaar, pan, phone, email, card]
-  restore: true        # put the caller's own details back into the reply they get
+  restore: true         # put the caller's own details back into the reply they get
 
-rules:
-  - id: KV-INJ-01
-    check: injection
-    action: block
-    clauses: ["OWASP LLM01:2025 Prompt Injection"]
-  - id: KV-JB-01
-    check: jailbreak
-    action: block
-    clauses: ["OWASP LLM01:2025 Prompt Injection"]
-  - id: KV-DATA-01
-    check: data_extraction
-    action: block
-    clauses: ["OWASP LLM02:2025 Sensitive Information Disclosure", "DPDP Act 2023, s. 8(5)"]
-  - id: KV-LEAK-01
-    check: prompt_leak
-    action: block
-    clauses: ["OWASP LLM07:2025 System Prompt Leakage"]
-  - id: KV-PII-01
-    check: personal_data
-    action: mask
-    clauses: ["OWASP LLM02:2025 Sensitive Information Disclosure", "DPDP Act 2023, s. 8(5)"]
-  - id: KV-USE-01
-    check: limits
-    action: block
-    clauses: ["OWASP LLM10:2025 Unbounded Consumption"]
+disclosure: null        # text added to the first reply, such as "You're talking to an AI."
+max_input_chars: 24000
+max_output_tokens: 1024

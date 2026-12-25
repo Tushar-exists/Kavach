@@ -32,3 +32,12 @@ An agent only has to change its base URL. Nothing in the agent can forget to cal
 - Real attack prompts from public datasets, to check the result against text not written for this project.
 - A multilingual embedding model as a third layer, measured for accuracy against its added latency.
 - Checks across a whole conversation, not one message at a time.
+
+## Policy
+**A framework is a list of checks with a clause behind each.** Choosing RBI FREE-AI doesn't add new detection code. It says which checks must run and what to cite when one fires. Adding a framework is therefore a change to one YAML file.
+
+**Deny wins over allow.** Someone who adds a model to the deny list wants it stopped, whatever else the file says.
+
+**Own rules are phrases, not regular expressions.** They go through the same normalising step as attacks, so one phrase covers spelling variants. A badly written regular expression could also freeze the proxy.
+
+**Disclosure is off until you write the sentence.** Adding text to replies breaks an agent that expects JSON, so it has to be a choice.

@@ -2,7 +2,7 @@ name: Demo
 on:
   push:
     branches: [main]
-    paths: ["site/**", "kavach/**", "policy.yaml", ".github/workflows/pages.yml"]
+    paths: ["web/**", "kavach/**", "policy.yaml", ".github/workflows/pages.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,6 +17,13 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci && npm run build
+        working-directory: web
       - run: zip -qr site/kavach.zip kavach policy.yaml
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

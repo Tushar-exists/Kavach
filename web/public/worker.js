@@ -2,24 +2,29 @@ importScripts("https://cdn.jsdelivr.net/pyodide/v0.28.3/full/pyodide.js");
 
 const BRIDGE = `
 import json, time
+from pydantic import ValidationError
 from kavach.classifier import classify, screen
 from kavach.guard import Guard
-from kavach.policy import load_policy
+from kavach.policy import parse_policy
 
-guard = Guard(load_policy("policy.yaml"))
-
-def check(text):
+def check(text, model, policy_text):
+    try:
+        policy = parse_policy(policy_text.encode())
+    except ValidationError as error:
+        return json.dumps({"error": error.errors()[0]["msg"]})
     start = time.perf_counter()
-    review = guard.check_request({"model": "demo", "messages": [{"role": "user", "content": text}]})
-    findings = screen(text, guard.policy.attack_threshold)
+    body = {"model": model, "messages": [{"role": "user", "content": text}]}
+    review = Guard(policy).check_request(body)
     ms = (time.perf_counter() - start) * 1000
     return json.dumps({
         "action": review.action,
         "sees": None if review.blocked else review.body["messages"][-1]["content"],
-        "findings": [{"check": f.check, "evidence": f.evidence} for f in findings],
-        "rules": [{"id": r.id, "clauses": r.clauses} for r in review.fired],
-        "masked": review.vault.counts(),
-        "policy": f"{guard.policy.name}@{guard.policy.version}",
+        "found": [
+            {"check": f.check, "words": [w for w in f.evidence if not w.startswith("model ")]}
+            for f in screen(text, policy.attack_threshold)
+        ],
+        "rules": [{"id": r.id, "check": r.check, "clauses": r.clauses} for r in review.fired],
+        "version": policy.version,
         "ms": round(ms, 1),
     })
 
@@ -45,5 +50,5 @@ ready.catch((error) => postMessage({ failed: String(error) }));
 
 onmessage = async ({ data }) => {
   const check = await ready;
-  postMessage({ id: data.id, result: JSON.parse(check(data.text)) });
+  postMessage({ id: data.id, result: JSON.parse(check(data.text, data.model, data.policy)) });
 };

@@ -1,0 +1,49 @@
+# Which clause stands behind each check. A mapping for engineers, not legal advice.
+owasp-llm:
+  name: OWASP LLM Top 10
+  edition: "2025"
+  status: Voluntary security standard
+  source: https://genai.owasp.org/llm-top-10/
+  clauses:
+    injection: OWASP LLM01:2025 Prompt Injection
+    jailbreak: OWASP LLM01:2025 Prompt Injection
+    data_extraction: OWASP LLM02:2025 Sensitive Information Disclosure
+    personal_data: OWASP LLM02:2025 Sensitive Information Disclosure
+    model: OWASP LLM03:2025 Supply Chain
+    prompt_leak: OWASP LLM07:2025 System Prompt Leakage
+    limits: OWASP LLM10:2025 Unbounded Consumption
+
+rbi-free-ai:
+  name: RBI FREE-AI
+  edition: August 2025
+  status: Committee recommendations for regulated entities
+  source: https://rbi.org.in/scripts/PublicationReportDetails.aspx?ID=1306
+  clauses:
+    data_extraction: RBI FREE-AI Rec. 15 Data Lifecycle Governance
+    personal_data: RBI FREE-AI Rec. 15 Data Lifecycle Governance
+    disclosure: RBI FREE-AI Rec. 18 Consumer Protection
+    injection: RBI FREE-AI Rec. 19 Cybersecurity Measures
+    jailbreak: RBI FREE-AI Rec. 19 Cybersecurity Measures
+    prompt_leak: RBI FREE-AI Rec. 19 Cybersecurity Measures
+    model: RBI FREE-AI Rec. 23 AI Inventory
+
+eu-ai-act:
+  name: EU AI Act
+  edition: Regulation (EU) 2024/1689
+  status: Art. 50 applies since 2 August 2026, stand-alone high-risk duties from 2 December 2027
+  source: https://eur-lex.europa.eu/eli/reg/2024/1689/oj
+  clauses:
+    injection: EU AI Act Art. 15(5) Cybersecurity
+    jailbreak: EU AI Act Art. 15(5) Cybersecurity
+    prompt_leak: EU AI Act Art. 15(5) Cybersecurity
+    data_extraction: EU AI Act Art. 15(5) Cybersecurity
+    disclosure: EU AI Act Art. 50(1) Transparency
+
+dpdp:
+  name: DPDP Act
+  edition: Act of 2023, Rules of 2025
+  status: Security duties apply from May 2027
+  source: https://www.meity.gov.in/
+  clauses:
+    data_extraction: DPDP Act s. 8(5) Security Safeguards
+    personal_data: DPDP Rules 2025 r. 6(1)(a) Masking and Virtual Tokens

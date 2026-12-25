@@ -16,3 +16,18 @@ jobs:
       - run: ruff check . && ruff format --check .
       - run: pytest -q
       - run: python -m kavach.redteam --min-block 0.8 --max-false 0.05
+  studio:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build

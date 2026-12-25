@@ -16,7 +16,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["kavach"]
-package-data = { kavach = ["lexicon.yaml", "training.yaml"] }
+package-data = { kavach = ["frameworks.yaml", "lexicon.yaml", "training.yaml"] }
 
 [tool.ruff]
 line-length = 100

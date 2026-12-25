@@ -1,13 +1,30 @@
 import hashlib
+from fnmatch import fnmatch
+from functools import cached_property
 from pathlib import Path
 from typing import Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-Check = Literal[
-    "injection", "jailbreak", "data_extraction", "prompt_leak", "personal_data", "limits"
-]
+from .text import normalise
+
+FRAMEWORKS = yaml.safe_load(Path(__file__).with_name("frameworks.yaml").read_text(encoding="utf-8"))
+RULE_IDS = {
+    "injection": "KV-INJ-01",
+    "jailbreak": "KV-JB-01",
+    "data_extraction": "KV-DATA-01",
+    "prompt_leak": "KV-LEAK-01",
+    "personal_data": "KV-PII-01",
+    "disclosure": "KV-AI-01",
+    "limits": "KV-USE-01",
+    "model": "KV-MODEL-01",
+}
+# These come from the policy's own settings, so they hold whichever frameworks are chosen.
+_ALWAYS_ON = {"limits", "model", "disclosure"}
+
+Framework = Literal["owasp-llm", "rbi-free-ai", "eu-ai-act", "dpdp"]
+Attack = Literal["injection", "jailbreak", "data_extraction", "prompt_leak"]
 Kind = Literal["aadhaar", "pan", "phone", "email", "card"]
 
 
@@ -16,45 +33,93 @@ class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class Rule(Strict):
+    id: str
+    check: str
+    action: Literal["block", "flag", "mask", "disclose"]
+    clauses: list[str] = []
+
+
+class Models(Strict):
+    allow: list[str] = ["*"]
+    deny: list[str] = []
+
+    def permits(self, model: str) -> bool:
+        def listed(patterns: list[str]) -> bool:
+            return any(fnmatch(model.lower(), pattern.lower()) for pattern in patterns)
+
+        return listed(self.allow) and not listed(self.deny)
+
+
 class PersonalData(Strict):
-    mask: list[Kind] = Field(default_factory=list)
+    mask: list[Kind] = ["aadhaar", "pan", "phone", "email", "card"]
     restore: bool = True
 
 
-class Rule(Strict):
-    id: str
-    check: Check
-    action: Literal["block", "flag", "mask"]
-    clauses: list[str] = Field(default_factory=list)
+class CustomRule(Strict):
+    name: str
+    phrases: list[str] = Field(min_length=1)
+    action: Literal["block", "flag"] = "block"
+    applies_to: Literal["request", "reply", "both"] = "both"
+
+    @field_validator("phrases")
+    @classmethod
+    def has_words(cls, phrases: list[str]) -> list[str]:
+        if not all(normalise(p) for p in phrases):
+            raise ValueError("a phrase needs at least one word")
+        return phrases
+
+    def matches(self, text: str, side: Literal["request", "reply"]) -> bool:
+        if self.applies_to not in (side, "both"):
+            return False
+        words = f" {normalise(text)} "
+        return any(f" {normalise(phrase)} " in words for phrase in self.phrases)
 
 
 class Policy(Strict):
     name: str
-    models: list[str] = ["*"]
-    max_input_chars: int = Field(24000, gt=0)
-    max_output_tokens: int = Field(1024, gt=0)
+    frameworks: list[Framework] = []
+    models: Models = Models()
+    custom_rules: list[CustomRule] = []
+    attack_action: dict[Attack, Literal["block", "flag"]] = {}
     attack_threshold: float = Field(0.8, gt=0, le=1)
     personal_data: PersonalData = PersonalData()
-    rules: list[Rule]
+    disclosure: str | None = None
+    max_input_chars: int = Field(24000, gt=0)
+    max_output_tokens: int = Field(1024, gt=0)
     version: str = ""
 
-    @field_validator("rules")
-    @classmethod
-    def sensible_rules(cls, rules):
-        checks = [r.check for r in rules]
-        if len(set(checks)) != len(checks):
-            raise ValueError("each check may appear in one rule only")
-        for r in rules:
-            if r.action == "mask" and r.check != "personal_data":
-                raise ValueError(f"{r.id}: only personal_data can be masked")
+    @cached_property
+    def _rules(self) -> dict[str, Rule]:
+        rules = {}
+        for check, rule_id in RULE_IDS.items():
+            clauses = [
+                FRAMEWORKS[f]["clauses"][check]
+                for f in dict.fromkeys(self.frameworks)
+                if check in FRAMEWORKS[f]["clauses"]
+            ]
+            if clauses or check in _ALWAYS_ON:
+                default = {"personal_data": "mask", "disclosure": "disclose"}.get(check, "block")
+                action = self.attack_action.get(check, default)
+                rules[check] = Rule(id=rule_id, check=check, action=action, clauses=clauses)
         return rules
 
     def rule_for(self, check: str) -> Rule | None:
-        return next((r for r in self.rules if r.check == check), None)
+        return self._rules.get(check)
+
+    def custom_hits(self, text: str, side: Literal["request", "reply"]) -> list[Rule]:
+        return [
+            Rule(id=f"KV-OWN-{n:02}", check="custom", action=rule.action, clauses=[rule.name])
+            for n, rule in enumerate(self.custom_rules, 1)
+            if rule.matches(text, side)
+        ]
 
 
-def load_policy(path: str | Path = "policy.yaml") -> Policy:
-    raw = Path(path).read_bytes()
+def parse_policy(raw: bytes) -> Policy:
     policy = Policy.model_validate(yaml.safe_load(raw))
     policy.version = hashlib.sha256(raw).hexdigest()[:12]
     return policy
+
+
+def load_policy(path: str | Path = "policy.yaml") -> Policy:
+    return parse_policy(Path(path).read_bytes())

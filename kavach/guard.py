@@ -1,7 +1,6 @@
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from fnmatch import fnmatch
 
 from .classifier import screen
 from .detect import detect
@@ -18,6 +17,7 @@ class Review:
     body: dict
     vault: Vault
     canary: str = ""
+    first_reply: bool = True
     fired: list[Rule] = field(default_factory=list)
     reply_masked: dict[str, int] = field(default_factory=dict)
 
@@ -28,7 +28,7 @@ class Review:
     @property
     def action(self) -> str:
         actions = {rule.action for rule in self.fired}
-        return next((a for a in ("block", "flag", "mask") if a in actions), "allow")
+        return next((a for a in ("block", "flag", "mask", "disclose") if a in actions), "allow")
 
 
 def _map_text(message: dict, change: Callable[[str], str]) -> dict:
@@ -72,6 +72,7 @@ class Guard:
         self._check_limits(review)
         for message in body["messages"]:
             self._check_message(message, review)
+        review.first_reply = not any(m.get("role") == "assistant" for m in body["messages"])
         if not review.blocked:
             self._mask_request(review)
             self._add_canary(review)
@@ -80,6 +81,7 @@ class Guard:
     def check_reply(self, message: dict, review: Review) -> dict:
         if review.canary and review.canary in _text_of(message):
             self._fire("prompt_leak", review)
+        self._add_rules(self.policy.custom_hits(_text_of(message), "reply"), review)
         if review.blocked:
             return {"role": "assistant", "content": REFUSAL}
         if self.policy.rule_for("personal_data"):
@@ -91,22 +93,29 @@ class Guard:
                 self._fire("personal_data", review)
         if self.policy.personal_data.restore:
             message = _map_text(message, review.vault.restore)
-        return message
+        return self._disclose(message, review)
+
+    def _disclose(self, message: dict, review: Review) -> dict:
+        content = message.get("content")
+        if not (self.policy.disclosure and review.first_reply and isinstance(content, str)):
+            return message
+        self._fire("disclosure", review)
+        return {**message, "content": f"{self.policy.disclosure}\n\n{content}"}
 
     def _fire(self, check: str, review: Review) -> None:
         rule = self.policy.rule_for(check)
-        if rule and rule not in review.fired:
-            review.fired.append(rule)
+        self._add_rules([rule] if rule else [], review)
+
+    def _add_rules(self, rules: list[Rule], review: Review) -> None:
+        review.fired += [rule for rule in rules if rule not in review.fired]
 
     def _check_limits(self, review: Review) -> None:
         body, policy = review.body, self.policy
         size = sum(len(_text_of(m)) for m in body["messages"])
         asked = max(body.get("max_tokens") or 0, body.get("max_completion_tokens") or 0)
-        if (
-            size > policy.max_input_chars
-            or asked > policy.max_output_tokens
-            or not any(fnmatch(body["model"], pattern) for pattern in policy.models)
-        ):
+        if not policy.models.permits(body["model"]):
+            self._fire("model", review)
+        if size > policy.max_input_chars or asked > policy.max_output_tokens:
             self._fire("limits", review)
         if not asked:
             body["max_tokens"] = policy.max_output_tokens
@@ -123,6 +132,7 @@ class Guard:
             findings = [f for f in detect(text) if f.check == "injection"]
         for finding in findings:
             self._fire(finding.check, review)
+        self._add_rules(self.policy.custom_hits(text, "request"), review)
 
     def _mask_request(self, review: Review) -> None:
         if not self.policy.rule_for("personal_data"):
