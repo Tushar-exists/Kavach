@@ -97,6 +97,7 @@ td > a { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; 
 .flow a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .flow ul:first-child { padding-right: 12px; } .flow ul:last-child { padding-left: 12px; } .flow > div { position: relative; }
 .flow > div > div { position: absolute !important; inset: 0; }
+.flow svg { position: absolute; width: 100%; height: 100%; } .flow path { fill: none; stroke: #56636b; stroke-width: 1.5; vector-effect: non-scaling-stroke; } .flow .gateway { stroke: #8fb3c4; } .flow .around { stroke: var(--medium); } .flow path.bad { stroke: var(--critical); }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 20px; color: var(--soft); font-size: 13px; }
 .legend li::before { content: ""; display: inline-block; width: 16px; height: 2px; margin: 0 8px 4px 0; background: #56636b; } .legend .gateway::before { background: #8fb3c4; } .legend .around::before { background: var(--medium); } .legend .bad::before { background: var(--critical); }
 

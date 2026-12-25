@@ -1,6 +1,6 @@
 import { Activity, ArrowRight, Check, FolderOpen, GitBranch, KeyRound, Lock, Package, SquareCode, type LucideIcon } from "lucide-react";
 import { lazy, Suspense, useRef, useState, type FormEvent } from "react";
-import { systemMap } from "../map";
+import { systemMap, type SystemMap } from "../map";
 import { fromFolder, fromGitHub, repository } from "../source";
 import type { Decision, Files, Project } from "../types";
 import { Fallback, Section } from "../ui";
@@ -45,7 +45,7 @@ export default function Overview({ project, blocking, log, ready, scanning, onOp
           <div className="flow" style={{ minHeight: tall }}>
             <ul>{map.files.map((file) => <li key={file}><a href="#development" title={file} onClick={() => onFile(file)}>{file.split("/").at(-1)}</a></li>)}</ul>
             <div aria-hidden="true">
-              <Fallback to={null}><Suspense fallback={null}><Flow map={map} tall={tall} busy={scanning} /></Suspense></Fallback>
+              <Fallback to={<Lines map={map} tall={tall} />}><Suspense fallback={null}><Flow map={map} tall={tall} busy={scanning} /></Suspense></Fallback>
             </div>
             <ul>{map.targets.map(({ name, approved }) => <li key={name}><a href="#inventory" title={name} className={approved ? "" : "bad"}>{name}</a></li>)}</ul>
           </div>
@@ -54,6 +54,17 @@ export default function Overview({ project, blocking, log, ready, scanning, onOp
     </div>
   );
 }
+
+/** The same map without WebGL. */
+const Lines = ({ map, tall }: { map: SystemMap; tall: number }) => (
+  <svg viewBox={`0 0 100 ${tall}`} preserveAspectRatio="none">
+    {map.links.map(({ from, to }) => {
+      const [y1, y2] = [from, to].map((row) => ROW * (row + 0.5));
+      const { approved, route } = map.targets[to];
+      return <path key={`${from}-${to}`} className={approved ? route : "bad"} d={`M0 ${y1}C50 ${y1} 50 ${y2} 100 ${y2}`} />;
+    })}
+  </svg>
+);
 
 const Stage = ({ href, name, icon: Icon, count, state }: { href: string; name: string; icon: LucideIcon; count: number; state: string }) => (
   <li className={state}><a href={href}><Icon size={18} /><b>{name}</b><strong>{state === "done" && !count ? <Check size={26} aria-label="Clear" /> : count || "–"}</strong></a></li>
