@@ -23,8 +23,9 @@ RULE_IDS = {
 # These come from the policy's own settings, so they hold whichever frameworks are chosen.
 _ALWAYS_ON = {"limits", "model", "disclosure"}
 
-Framework = Literal["owasp-llm", "rbi-free-ai", "eu-ai-act", "dpdp"]
+Framework = Literal["owasp-llm", "rbi-free-ai", "eu-ai-act", "dpdp", "nist-ai-rmf"]
 Attack = Literal["injection", "jailbreak", "data_extraction", "prompt_leak"]
+Severity = Literal["low", "medium", "high", "critical"]
 Kind = Literal["aadhaar", "pan", "phone", "email", "card"]
 
 
@@ -76,6 +77,11 @@ class CustomRule(Strict):
         return any(f" {normalise(phrase)} " in words for phrase in self.phrases)
 
 
+class Scan(Strict):
+    fail_on: Severity = "high"
+    ignore: list[str] = []  # paths, such as "tests/*"
+
+
 class Policy(Strict):
     name: str
     frameworks: list[Framework] = []
@@ -84,20 +90,21 @@ class Policy(Strict):
     attack_action: dict[Attack, Literal["block", "flag"]] = {}
     attack_threshold: float = Field(0.8, gt=0, le=1)
     personal_data: PersonalData = PersonalData()
+    scan: Scan = Scan()
     disclosure: str | None = None
     max_input_chars: int = Field(24000, gt=0)
     max_output_tokens: int = Field(1024, gt=0)
     version: str = ""
 
+    def clauses(self, check: str) -> list[str]:
+        chosen = [FRAMEWORKS[f]["clauses"] for f in dict.fromkeys(self.frameworks)]
+        return [clauses[check] for clauses in chosen if check in clauses]
+
     @cached_property
     def _rules(self) -> dict[str, Rule]:
         rules = {}
         for check, rule_id in RULE_IDS.items():
-            clauses = [
-                FRAMEWORKS[f]["clauses"][check]
-                for f in dict.fromkeys(self.frameworks)
-                if check in FRAMEWORKS[f]["clauses"]
-            ]
+            clauses = self.clauses(check)
             if clauses or check in _ALWAYS_ON:
                 default = {"personal_data": "mask", "disclosure": "disclose"}.get(check, "block")
                 action = self.attack_action.get(check, default)

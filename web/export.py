@@ -9,6 +9,7 @@ from kavach.classifier import screen
 from kavach.detect import LANGS, detect
 from kavach.policy import FRAMEWORKS, load_policy
 from kavach.redteam import NAMES, score, total, wilson
+from kavach.scan import RULES, output, read_project, scan
 
 SRC = Path(__file__).parent / "src"
 SHOWN = ("name", "edition", "status", "source", "clauses")
@@ -65,6 +66,16 @@ def results(holdout: dict) -> dict:
     }
 
 
+def sample(folder: Path) -> dict:
+    """The sample project, already scanned, so the console has something to show at once."""
+    files = read_project(folder)
+    report = scan(files, load_policy(folder / "policy.yaml"))
+    result = {**report.as_dict(), "rules": RULES}
+    result["html"] = output.as_html(report, folder.name)
+    result["sarif"] = output.as_sarif(report)
+    return {"name": folder.name, "files": files, "report": result}
+
+
 def save(name: str, data: dict) -> None:
     text = json.dumps(data, ensure_ascii=False, indent=1)
     (SRC / name).write_text(text + "\n", encoding="utf-8")
@@ -74,3 +85,4 @@ if __name__ == "__main__":
     prompts = (SRC.parents[1] / "redteam/holdout.yaml").read_text(encoding="utf-8")
     save("results.json", results(yaml.safe_load(prompts)))
     save("frameworks.json", {i: {k: f[k] for k in SHOWN} for i, f in FRAMEWORKS.items()})
+    save("sample.json", sample(SRC.parents[1] / "examples/loan-agent"))

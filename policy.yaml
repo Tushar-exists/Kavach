@@ -21,3 +21,7 @@ personal_data:
 disclosure: null        # text added to the first reply, such as "You're talking to an AI."
 max_input_chars: 24000
 max_output_tokens: 1024
+
+scan:
+  fail_on: high         # low, medium, high or critical
+  ignore: ["tests/*", "examples/*", "redteam/*", "README.md", "web/src/*"]   # made-up values

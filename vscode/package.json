@@ -1,0 +1,31 @@
+{
+  "name": "kavach",
+  "displayName": "Kavach AI governance",
+  "description": "Flags unapproved models, exposed keys and unsafe AI code as you save.",
+  "version": "0.1.0",
+  "publisher": "tushar-exists",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/Tushar-exists/Kavach" },
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Linters"],
+  "activationEvents": ["workspaceContains:policy.yaml"],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [{ "command": "kavach.scan", "title": "Kavach: Scan this project" }],
+    "configuration": {
+      "title": "Kavach",
+      "properties": {
+        "kavach.python": {
+          "type": "string",
+          "default": "python3",
+          "scope": "machine",
+          "description": "Python with Kavach installed."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "test": "node --test",
+    "package": "npx --yes @vscode/vsce@3 package --no-dependencies --out ../site/kavach.vsix"
+  }
+}

@@ -1,5 +1,15 @@
 # Design
 
+## One policy, three places
+The scanner, the editor extension, the release gate and the gateway all read the same `policy.yaml`. A model that is refused in production is therefore already underlined in the editor. The version hash of the policy is in every report and log line, so you can tell which rules were in force.
+
+## How the scanner reads a project
+Python files are parsed into a syntax tree. That lets it follow `model=NAME` back to the constant, and see that a value came from a model before it reached `execute()`. JavaScript, notebooks and settings files are read more simply. The code is never imported or run, because scanning an untrusted repository must be safe.
+
+**A finding can be accepted, but only with a reason.** `# kavach: accept KV-SCAN-04 capped by the server` silences one rule on one line. Without a reason it does nothing. The report counts accepted findings, so they stay visible.
+
+**No trust score.** Some products reduce all of this to one number. I left it out: nobody can say what 710 out of 1,000 means, or what to do about it. The gate gives a yes or no and a list.
+
 ## Why a proxy
 An agent only has to change its base URL. Nothing in the agent can forget to call the guard, and one policy covers every agent behind it.
 
@@ -44,6 +54,8 @@ The hash chain shows that a past line was edited. It can't show that the newest 
 **The first request took 1.1 seconds.** The model trained when it was first needed. It now trains before the server accepts traffic.
 
 **The demo displayed the wrong message.** It showed the system prompt, canary included, where the masked user message should have been. The guard was right and the page was wrong.
+
+**The scanner looked perfect on my own sample.** It found every planted mistake. On five public projects it also reported more than 60 identity numbers that were really package hashes, decimals and timestamps, because one random number in ten passes a checksum. It now needs the right prefix, grouping or label as well.
 
 **The console went blank without WebGL.** The 3D shield threw an error and React removed the whole page with it. I found this by opening the deployed site in a second browser. The 3D part is now contained, with a flat shield as the fallback.
 

@@ -1,0 +1,9 @@
+name: loan-agent
+frameworks: [owasp-llm, rbi-free-ai, dpdp]
+models:
+  allow: ["sarvam-*", "gpt-5*", "intfloat/*"]
+custom_rules:
+  - name: No promised returns
+    phrases: [guaranteed returns, pakka munafa, पक्का मुनाफा]
+scan:
+  fail_on: high

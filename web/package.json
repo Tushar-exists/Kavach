@@ -8,10 +8,11 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "^6.0.0",
-    "@fontsource-variable/geist-mono": "^6.0.0",
-    "@fontsource/noto-sans-devanagari": "^6.0.0",
+    "@fontsource/ibm-plex-mono": "^6.0.0",
+    "@fontsource/ibm-plex-sans": "^6.0.0",
+    "@fontsource/ibm-plex-sans-devanagari": "^6.0.0",
     "@react-three/fiber": "^9.8.2",
+    "highlight.js": "^11.13.0",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

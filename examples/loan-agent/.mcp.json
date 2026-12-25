@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "loan-database": { "command": "npx", "args": ["-y", "sqlite-mcp", "loans.db"] }
+  }
+}

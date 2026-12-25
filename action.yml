@@ -1,0 +1,44 @@
+name: Kavach AI governance scan
+description: Checks the models, prompts and AI code in a repository against your policy
+branding:
+  icon: shield
+  color: orange
+inputs:
+  path:
+    description: Folder to scan
+    default: "."
+  policy:
+    description: Policy file. Defaults to policy.yaml inside the folder
+    default: ""
+  fail:
+    description: Fail the job when a finding reaches the policy's fail_on level
+    default: "true"
+outputs:
+  sarif:
+    description: Report for GitHub code scanning
+    value: ${{ steps.scan.outputs.sarif }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - shell: bash
+      run: python -m venv "$RUNNER_TEMP/kavach" && "$RUNNER_TEMP/kavach/bin/pip" install -q "$GITHUB_ACTION_PATH"
+    - id: scan
+      shell: bash
+      env:
+        SCAN_PATH: ${{ inputs.path }}
+        POLICY: ${{ inputs.policy }}
+        FAIL: ${{ inputs.fail }}
+      run: |
+        kavach="$RUNNER_TEMP/kavach/bin/python -m kavach scan"
+        options=("$SCAN_PATH")
+        if [ -n "$POLICY" ]; then options+=(--policy "$POLICY"); fi
+        $kavach "${options[@]}" --report-only --format sarif --output "$RUNNER_TEMP/kavach.sarif" > /dev/null
+        $kavach "${options[@]}" --report-only --format html --output "$RUNNER_TEMP/kavach.html" > /dev/null
+        echo "sarif=$RUNNER_TEMP/kavach.sarif" >> "$GITHUB_OUTPUT"
+        if [ "$FAIL" != "true" ]; then options+=(--report-only); fi
+        $kavach "${options[@]}" | tee "$RUNNER_TEMP/kavach.txt" || code=$?
+        { echo '```'; cat "$RUNNER_TEMP/kavach.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        exit "${code:-0}"

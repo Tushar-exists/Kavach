@@ -10,6 +10,10 @@
    "data_extraction": "OWASP LLM02:2025 Sensitive Information Disclosure",
    "personal_data": "OWASP LLM02:2025 Sensitive Information Disclosure",
    "model": "OWASP LLM03:2025 Supply Chain",
+   "model_supply": "OWASP LLM03:2025 Supply Chain",
+   "output_execution": "OWASP LLM05:2025 Improper Output Handling",
+   "secret": "OWASP LLM02:2025 Sensitive Information Disclosure",
+   "logging": "OWASP LLM02:2025 Sensitive Information Disclosure",
    "prompt_leak": "OWASP LLM07:2025 System Prompt Leakage",
    "limits": "OWASP LLM10:2025 Unbounded Consumption"
   }
@@ -26,7 +30,13 @@
    "injection": "RBI FREE-AI Rec. 19 Cybersecurity Measures",
    "jailbreak": "RBI FREE-AI Rec. 19 Cybersecurity Measures",
    "prompt_leak": "RBI FREE-AI Rec. 19 Cybersecurity Measures",
-   "model": "RBI FREE-AI Rec. 23 AI Inventory"
+   "model": "RBI FREE-AI Rec. 23 AI Inventory",
+   "gateway": "RBI FREE-AI Rec. 16 AI System Governance",
+   "logging": "RBI FREE-AI Rec. 15 Data Lifecycle Governance",
+   "secret": "RBI FREE-AI Rec. 19 Cybersecurity Measures",
+   "output_execution": "RBI FREE-AI Rec. 19 Cybersecurity Measures",
+   "model_supply": "RBI FREE-AI Rec. 19 Cybersecurity Measures",
+   "evaluation": "RBI FREE-AI Rec. 20 Red Teaming"
   }
  },
  "eu-ai-act": {
@@ -39,7 +49,11 @@
    "jailbreak": "EU AI Act Art. 15(5) Cybersecurity",
    "prompt_leak": "EU AI Act Art. 15(5) Cybersecurity",
    "data_extraction": "EU AI Act Art. 15(5) Cybersecurity",
-   "disclosure": "EU AI Act Art. 50(1) Transparency"
+   "disclosure": "EU AI Act Art. 50(1) Transparency",
+   "gateway": "EU AI Act Art. 12 Record-Keeping",
+   "evaluation": "EU AI Act Art. 9(6) Testing",
+   "output_execution": "EU AI Act Art. 15(5) Cybersecurity",
+   "model_supply": "EU AI Act Art. 15(5) Cybersecurity"
   }
  },
  "dpdp": {
@@ -49,7 +63,29 @@
   "source": "https://www.meity.gov.in/",
   "clauses": {
    "data_extraction": "DPDP Act s. 8(5) Security Safeguards",
-   "personal_data": "DPDP Rules 2025 r. 6(1)(a) Masking and Virtual Tokens"
+   "personal_data": "DPDP Rules 2025 r. 6(1)(a) Masking and Virtual Tokens",
+   "secret": "DPDP Act s. 8(5) Security Safeguards",
+   "logging": "DPDP Act s. 8(5) Security Safeguards"
+  }
+ },
+ "nist-ai-rmf": {
+  "name": "NIST AI RMF",
+  "edition": "1.0, January 2023",
+  "status": "Voluntary risk framework",
+  "source": "https://airc.nist.gov/airmf-resources/airmf/5-sec-core/",
+  "clauses": {
+   "model": "NIST AI RMF GOVERN 1.6 AI Inventory",
+   "injection": "NIST AI RMF MEASURE 2.7 Security and Resilience",
+   "jailbreak": "NIST AI RMF MEASURE 2.7 Security and Resilience",
+   "prompt_leak": "NIST AI RMF MEASURE 2.7 Security and Resilience",
+   "output_execution": "NIST AI RMF MEASURE 2.7 Security and Resilience",
+   "secret": "NIST AI RMF MEASURE 2.7 Security and Resilience",
+   "data_extraction": "NIST AI RMF MEASURE 2.10 Privacy",
+   "personal_data": "NIST AI RMF MEASURE 2.10 Privacy",
+   "logging": "NIST AI RMF MEASURE 2.10 Privacy",
+   "evaluation": "NIST AI RMF MEASURE 2.3 Performance",
+   "model_supply": "NIST AI RMF MANAGE 3.1 Third-Party Resources",
+   "gateway": "NIST AI RMF MANAGE 4.1 Post-Deployment Monitoring"
   }
  }
 }

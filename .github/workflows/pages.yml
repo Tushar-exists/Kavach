@@ -2,7 +2,7 @@ name: Demo
 on:
   push:
     branches: [main]
-    paths: ["web/**", "kavach/**", "policy.yaml", ".github/workflows/pages.yml"]
+    paths: ["web/**", "kavach/**", "policy.yaml", "vscode/**", "redteam/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,7 +24,9 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci && npm run build
         working-directory: web
-      - run: zip -qr site/kavach.zip kavach policy.yaml
+      - run: zip -qr site/kavach.zip kavach policy.yaml redteam/holdout.yaml
+      - run: npm run package
+        working-directory: vscode
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

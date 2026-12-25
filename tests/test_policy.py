@@ -2,6 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from kavach.policy import FRAMEWORKS, RULE_IDS, load_policy, parse_policy
+from kavach.scan import RULES
 
 
 def policy(text: str):
@@ -38,8 +39,9 @@ def test_frameworks_decide_which_checks_run_and_which_clauses_are_cited():
 
 
 def test_every_framework_only_names_known_checks():
+    known = RULE_IDS.keys() | {rule["check"] for rule in RULES.values()}
     for framework in FRAMEWORKS.values():
-        assert framework["clauses"].keys() <= RULE_IDS.keys()
+        assert framework["clauses"].keys() <= known
 
 
 @pytest.mark.parametrize(

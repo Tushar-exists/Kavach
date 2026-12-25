@@ -1,0 +1,73 @@
+# What the project scanner looks for. "check" names the clause to cite in frameworks.yaml.
+KV-SCAN-01:
+  title: Model is not in the approved registry
+  check: model
+  severity: high
+  why: An unapproved model can receive customer data that nobody agreed to share with it.
+  fix: Use an approved model, or have this one reviewed and added to models.allow.
+KV-SCAN-02:
+  title: API key written in the code
+  check: secret
+  severity: critical
+  why: Anyone who can read the repository can use the key, and it stays in the Git history.
+  fix: Revoke the key, then read a new one from the environment or a secret manager.
+KV-SCAN-03:
+  title: Model call goes around the gateway
+  check: gateway
+  severity: medium
+  why: Runtime checks and the audit log only cover calls that pass through the gateway.
+  fix: Set base_url on the client, or OPENAI_BASE_URL for the project, to the Kavach address.
+KV-SCAN-04:
+  title: No limit on output tokens
+  check: limits
+  severity: medium
+  why: One request can run up a large bill or hold a connection open.
+  fix: Pass max_tokens or the provider's equivalent.
+KV-SCAN-05:
+  title: Model output is executed
+  check: output_execution
+  severity: critical
+  why: A prompt injection becomes code running on your server.
+  fix: Parse the output into a fixed schema and act on known values only.
+KV-SCAN-06:
+  title: A value is placed inside the system prompt
+  check: injection
+  severity: medium
+  why: The model treats system text as instructions, so if a user controls this value, they can give it orders.
+  fix: Send the value in its own user message and keep the system prompt constant.
+KV-SCAN-07:
+  title: Model file can run code when loaded
+  check: model_supply
+  severity: high
+  why: Pickle files and trust_remote_code execute whatever their author put inside.
+  fix: Load safetensors, set weights_only=True, or remove trust_remote_code.
+KV-SCAN-08:
+  title: Model version is not pinned
+  check: model_supply
+  severity: low
+  why: The publisher can change the weights and your evaluation no longer describes what runs.
+  fix: Pass revision with a commit hash.
+KV-SCAN-09:
+  title: Prompt or reply written to the logs
+  check: logging
+  severity: medium
+  why: Customers type personal details into prompts, and logs are rarely protected like a database.
+  fix: Log an id, the decision and the token count instead of the text.
+KV-SCAN-10:
+  title: Personal data in the repository
+  check: personal_data
+  severity: high
+  why: A real identity number in a file is copied to every clone.
+  fix: Remove it from the file and the Git history, and use generated test values.
+KV-SCAN-11:
+  title: No evaluation found
+  check: evaluation
+  severity: high
+  why: Nothing shows how often the system is wrong or whether a change made it worse.
+  fix: Add a labelled test set and a script that scores it, then run it in CI.
+KV-SCAN-12:
+  title: No automatic checks before release
+  check: evaluation
+  severity: medium
+  why: A failing test that nobody runs doesn't stop a bad release.
+  fix: Add a workflow that runs the tests and "kavach scan" on every pull request.
