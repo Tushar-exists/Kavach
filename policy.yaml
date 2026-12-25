@@ -4,6 +4,7 @@ name: voice-agent-default
 models: ["*"]          # allowed model names; "*" allows any
 max_input_chars: 24000
 max_output_tokens: 1024
+attack_threshold: 0.8   # lower catches more attacks and blocks more normal requests
 
 personal_data:
   mask: [aadhaar, pan, phone, email, card]

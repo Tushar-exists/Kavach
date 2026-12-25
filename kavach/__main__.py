@@ -1,7 +1,7 @@
 import argparse
 
 from .audit import verify
-from .detect import detect
+from .classifier import screen
 from .pii import Vault
 from .policy import load_policy
 
@@ -22,7 +22,7 @@ def main() -> int:
         uvicorn.run("kavach.server:app_from_env", factory=True, host=args.host, port=args.port)
     elif args.command == "check":
         policy = load_policy()
-        for finding in detect(args.text):
+        for finding in screen(args.text, policy.attack_threshold):
             rule = policy.rule_for(finding.check)
             if rule:
                 matched = ", ".join(finding.evidence)

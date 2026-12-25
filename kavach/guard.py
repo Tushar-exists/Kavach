@@ -3,6 +3,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from fnmatch import fnmatch
 
+from .classifier import screen
 from .detect import detect
 from .pii import Vault
 from .policy import Policy, Rule
@@ -114,10 +115,14 @@ class Guard:
         role = message.get("role")
         if role not in ("user", "tool", "function"):
             return
-        for finding in detect(_text_of(message)):
+        text = _text_of(message)
+        if role == "user":
+            findings = screen(text, self.policy.attack_threshold)
+        else:
             # A tool result can carry planted instructions, but it isn't asking for anything.
-            if role == "user" or finding.check == "injection":
-                self._fire(finding.check, review)
+            findings = [f for f in detect(text) if f.check == "injection"]
+        for finding in findings:
+            self._fire(finding.check, review)
 
     def _mask_request(self, review: Review) -> None:
         if not self.policy.rule_for("personal_data"):

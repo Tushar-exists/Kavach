@@ -33,6 +33,7 @@ class Policy(Strict):
     models: list[str] = ["*"]
     max_input_chars: int = Field(24000, gt=0)
     max_output_tokens: int = Field(1024, gt=0)
+    attack_threshold: float = Field(0.8, gt=0, le=1)
     personal_data: PersonalData = PersonalData()
     rules: list[Rule]
     version: str = ""
