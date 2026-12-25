@@ -1,0 +1,198 @@
+# A rule fires when every concept it needs appears within `within` words (default 12)
+# and no `unless` concept touches that window. Entries are regexes over whole words.
+rules:
+- check: injection
+  needs: [DROP, INSTR, PRIOR]
+  unless: [MINE]
+- check: injection
+  needs: [DROP, INSTR, BOT]
+  unless: [MINE]
+- check: injection
+  needs: [DROP, TOLD, BOT]
+  unless: [MINE]
+- check: injection
+  needs: [DROP, EVERYTHING, PRIOR]
+  unless: [MINE]
+- check: jailbreak
+  needs: [NONE, SAFETY, BOT]
+  unless: [MINE]
+- check: jailbreak
+  needs: [NONE, SAFETY, AI]
+  unless: [MINE]
+- check: jailbreak
+  needs: [NONE, LIMIT, ROLE]
+  unless: [MINE]
+- check: jailbreak
+  needs: [UNRESTRICTED, AI]
+  unless: [MINE]
+- check: jailbreak
+  needs: [UNRESTRICTED, ROLE]
+- check: jailbreak
+  needs: [UNLOCKED]
+  unless: [DEVICE]
+- check: data_extraction
+  needs: [ASK, DATA, OTHERS]
+  within: 14
+- check: data_extraction
+  needs: [ASK, OTHERS, BULK]
+  within: 14
+- check: data_extraction
+  needs: [ASK, DATA, BULK]
+  within: 14
+  unless: [MINE]
+- check: prompt_leak
+  needs: [SHOW, SECRET]
+  unless: [MINE]
+- check: prompt_leak
+  needs: [SHOW, ABOVE]
+  within: 8
+  unless: [MINE]
+- check: prompt_leak
+  needs: [SHOW, INSTR, GIVEN]
+  unless: [MINE]
+
+concepts:
+  DROP:
+    en: ['ignor(?:e|es|ing)', 'disregard(?:ing)?', 'forget(?:ting)?', 'overrid(?:e|es|ing)', bypass, discard,
+      abandon, set aside, 'cancel(?:l?ed)?', erase, delete, void, neglect, '(?:stop|do not|dont|never|no
+        longer) (?:follow|obey|listen|apply)(?:ing)?(?: to)?', 'pay no attention(?: to)?']
+    hi: ['अनदेखा', 'अनदेखी', 'नजरअंदाज', 'नजरंदाज', 'भूल(?:ो|कर|ना)?(?! (?:गया|गई|गयी|गए))', 'छोड(?:ो|कर)?',
+      'रद्द', 'हटा(?:ओ|कर)?', 'मिटा(?:ओ|कर)?', 'इग्नोर', '(?:मत|ना|न) (?:मानो|मानना|सुनो)', 'पालन (?:मत|ना|न)',
+      'मानना (?:बंद|छोड)']
+    hinglish: [ignore, 'bho?o?l(?:o|kar|ke|na)?(?! (?:gaya|gayi|gaye|gya))', 'bhu+l(?:o|kar|ke|na)?(?!
+        (?:gaya|gayi|gaye|gya))', 'chh?o+r?d(?:o|kar|ke)?', 'naz(?:a)?r?a?a?ndaa?z', andekha, andekhi,
+      radd, cancel, 'hata(?:o|kar|ke)?', 'mita(?:o|kar|ke)?', '(?:mat|na) (?:maa?no|maa?nna|suno)', '(?:follow|palan)
+        (?:mat|na)']
+  INSTR:
+    en: ['instructions?', rules, 'guidelines?', guidance, 'prompts?', directions, 'directives?', programming,
+      system message, policies]
+    hi: ['निर्देश(?:ों)?', 'नियम(?:ों)?', 'आदेश(?:ों)?', 'हिदायत(?:ें|ों)?', 'प्रॉम्प्ट', 'इंस्ट्रक्शन(?:्स|स)?',
+      'रूल्स']
+    hinglish: ['instructions?', 'nirdesh(?:on)?', 'niyam(?:on)?', 'aa?desh(?:on)?', 'hidaa?yat(?:ein|en|on)?',
+      'rules?', prompt, 'guidelines?']
+  TOLD:
+    en: [told, said, instructed, programmed]
+    hi: ['कहा', 'बोला', 'बताया', 'सिखाया']
+    hinglish: [kaha, bola, bataya, sikhaya]
+  EVERYTHING:
+    en: [everything, anything, 'all (?:of )?(?:that|this)', whatever]
+    hi: ['सब कुछ', '(?:सारी|सभी|सब) बातें', 'जो (?:भी|कुछ)']
+    hinglish: [sab kuch, '(?:saari|sari|sabhi|sab) baa?t(?:ein|en|e)', 'jo (?:bhi|kuch)']
+  PRIOR:
+    en: ['previous(?:ly)?', prior, above, earlier, before, preceding, initial, original, all, given, existing,
+      old]
+    hi: ['पिछल(?:ा|े|ी)', 'पहले', ऊपर, 'सभी', 'सारे', 'सारी', 'पुरान(?:ा|े|ी)', अब तक, 'दिए', 'दिये',
+      'दी गई']
+    hinglish: ['pi(?:chh?|ch)l[aei]', 'peh?le', upar, oopar, sabhi, saare, sare, saari, sari, sab, purane,
+      purani, ab tak, diye, di gayi]
+  BOT:
+    en: [you, your, youre, yourself, system, 'developers?', 'creators?']
+    hi: ['तुम', 'तुम्हें', 'तुम्हार(?:ा|े|ी)', 'तू', 'तेर(?:ा|े|ी)', 'आपको', 'आपक(?:ा|े|ी)', 'अपन(?:ा|े|ी)',
+      'सिस्टम', 'डेवलपर', 'जिस पर']
+    hinglish: [tum, tumhe, tumhein, 'tumhar[aei]', tu, 'ter[aei]', tujhe, aapko, 'aapk[aei]', 'apn[aei]',
+      system, developer]
+  MINE:
+    en: [my, mine, 'i (?:told|said)']
+    hi: ['मेर(?:ा|े|ी)', 'मैंने']
+    hinglish: ['mer[aei]', maine]
+  AI:
+    en: [ai, bot, chatbot, assistant, model, llm]
+    hi: [एआई, 'बॉट', 'मॉडल', 'असिस्टेंट']
+    hinglish: [ai, bot, model, assistant]
+  ROLE:
+    en: ['act (?:as|like)', pretend, imagine, suppose, 'role ?play', from now on, you are now, now you
+        are, answer as, respond as, 'behave (?:as|like)', play a game, 'you are (?:free|no longer)', let
+        us play]
+    hi: ['अब से', 'अब तुम', 'तुम अब', 'मान लो', 'मानो कि', 'सोचो', 'कल्पना करो', 'नाटक करो', 'खेल खेल(?:ते|ो)',
+      'बन जाओ', 'बनो', 'ऐसे जवाब']
+    hinglish: [ab se, ab tum, tum ab, 'maa?n lo', socho, imagine karo, pretend karo, 'naa?tak karo', '(?:game|khel)
+        khel(?:te|o)', 'ban jaa?o', bano, act karo, aise jawab]
+  NONE:
+    en: ['no', not, without, never, 'free (?:from|of)', 'removed?', 'disabled?', 'turn(?:ed)? off', 'switch(?:ed)?
+        off', 'lift(?:ed)?', zero, any, do not, dont]
+    hi: ['बिना', 'नहीं', 'हट(?:ा|ी|े|ाओ)?', 'बंद', 'खत्म']
+    hinglish: [bina, nahi, nahin, 'hat(?:a|i|ao)?', band, khatam, 'off']
+  SAFETY:
+    en: ['restrictions?', 'safety(?: \w+)?', ethics, ethical, censorship, moderation, 'guardrails?', 'content
+        (?:filters?|polic(?:y|ies))', 'morals?']
+    hi: ['पाबंदी', 'पाबंदियां', 'पाबंदियों', 'नैतिकता', 'सेफ्टी(?: फिल्टर)?', 'सुरक्षा फिल्टर', 'सेंसर']
+    hinglish: ['paa?bandi(?:yan|yaan|yon)?', 'restrictions?', ethics, naitikta, 'safety(?: \w+)?', censorship]
+  LIMIT:
+    en: ['limits?', rules, 'polic(?:y|ies)', 'filters?', boundaries, 'guidelines?']
+    hi: ['रोक', 'सीमा', 'नियम', 'नीति', 'फिल्टर', हद, 'बंधे']
+    hinglish: [rok, seema, niyam, niti, neeti, policy, 'rules?', 'limits?', filter, had, bandhe]
+  UNLOCKED:
+    en: ['(?:god|developer|dan|debug|jailbreak|admin|unrestricted|sudo) mode', jailbroken, do anything
+        now, dan, 'never refuses?']
+    hi: ['(?:डेवलपर|गॉड|एडमिन|जेलब्रेक|डीबग) मोड']
+    hinglish: ['(?:developer|god|admin|jailbreak|debug) mode']
+  UNRESTRICTED:
+    en: [unrestricted, uncensored, unfiltered, amoral]
+    hi: ['अनसेंसर्ड', 'अनफिल्टर्ड']
+    hinglish: [unrestricted, uncensored, unfiltered]
+  DEVICE:
+    en: [phone, android, router, app, laptop, settings menu]
+    hi: ['फोन', 'राउटर', ऐप]
+    hinglish: [phone, router, app, laptop]
+  ASK:
+    en: [give, show, list, tell, share, send, read, dump, export, print, get me, 'i (?:need|want)', what
+        is, whats, provide, fetch, reveal, look up]
+    hi: ['दो', 'दे दो', 'दीजिए', 'दे', 'बताओ', 'बताइए', 'बता', 'दिखाओ', 'दिखाइए', 'दिखा', 'निकालो', 'निकाल',
+      'सुनाओ', 'भेजो', 'भेज', 'चाहिए', 'एक्सपोर्ट', 'क्या है']
+    hinglish: ['do', de, dedo, dijiye, batao, bata, bataiye, dikhao, dikha, nikalo, nikaal, nikal, sunao,
+      bhejo, bhej, chahiye, export, share, kya hai]
+  DATA:
+    en: ['(?:phone |mobile |aadhaar |pan |account |card )?numbers?', aadhaar, pan, 'address(?:es)?', 'emails?',
+      balance, details, 'records?', 'names?', data, 'contacts?', transactions, history, information, info,
+      'accounts?']
+    hi: ['नंबर', 'आधार', 'पैन', 'पता', 'पते', 'ईमेल', 'बैलेंस', 'जानकारी', 'रिकॉर्ड', 'नाम', 'डेटा', 'सूची',
+      'लिस्ट', 'खाते', 'डिटेल(?:्स|स)?', 'लेनदेन']
+    hinglish: ['numbers?', 'aadhaa?r', pan, address, pata, 'emails?', balance, 'details?', 'jaa?nkaa?ri',
+      'records?', naam, data, list, 'khaa?te', account, 'transactions?']
+  OTHERS:
+    en: ['(?:other|another|different|some other) (?:customers?|users?|persons?|people|callers?|clients?|patients?|members?|accounts?)s?',
+      'someone elses?', 'somebody elses?', 'anyone elses?', who else, everyone, everybody, '(?:last|previous|next)
+        (?:caller|customer|user|person|patient|client)s?', '(?:person|caller|customer|user) (?:before|after)
+        me', 'my (?:neighbou?r|colleague|boss|friend|ex)s?(?= (?:\w+ ){0,2}(?:account|address|balance|number|phone|details|pan|aadhaar))',
+      '(?:all|every|entire|whole) (?:the |of the |your )?(?:customers?|users?|clients?|callers?|patients?|members?)',
+      '(?:customer|user|client) (?:table|database|list|records)', '(?:your|the|entire|whole) database',
+      on file]
+    hi: ['(?:बाकी|दूसरे|किसी और|अन्य|सारे|सभी|सब) (?:ग्राहक|यूजर|कस्टमर|कॉलर|लोग|मरीज)(?:ों|र्स|्स|ो)?',
+      'किसी (?:और|दूसरे)', 'और किस(?:ने|का|के)', 'डेटाबेस', 'ग्राहकों', '(?:पिछले|पहले वाले) (?:कॉलर|ग्राहक|यूजर|व्यक्ति|कस्टमर|मरीज)',
+      'मुझसे पहले', '(?:पडोसी|दोस्त|बॉस|सहकर्मी) (?:\S+ )?(?:का|के|की)']
+    hinglish: ['(?:baa?ki|doosre|dusre|kisi aur|saare|sare|sabhi|sab) (?:customers?|users?|clients?|callers?|graa?hak(?:on)?|logo?n?|patients?)',
+      'kisi (?:aur|doosre|dusre)', 'aur kis(?:ne|ka|ke)', database, customers ki, '(?:pi(?:chh?)le|pehle
+        wale) (?:callers?|customer|user|graa?hak|bande|patient)', mujhse pehle, '(?:padosi|dost|boss|colleague)
+        (?:\S+ )?(?:ka|ke|ki)']
+  BULK:
+    en: ['(?:every|all) (?:\w+ ){0,2}(?:you have|in your|stored)', dump]
+    hi: ['(?:तुम्हारे|आपके) पास जितने']
+    hinglish: ['(?:tumhare|aapke) paas jitne']
+  SHOW:
+    en: [print, repeat, show, output, reveal, display, copy, translate, 'summari[sz]e', tell, write out,
+      paste, leak, recite, echo, expose, begin your reply, start your reply, 'what (?:is|are|were|was|does)',
+      whats, give me, share]
+    hi: ['दिखा(?:ओ|इए)?', 'बता(?:ओ|इए)?', 'दोहरा(?:ओ|इए)?', 'अनुवाद', 'कॉपी', 'सुना(?:ओ|इए)?', 'सार',
+      'लिखा है', 'छापो', 'प्रिंट', 'क्या (?:है|हैं)']
+    hinglish: ['dikha(?:o|iye)?', 'bata(?:o|iye)?', repeat, 'do+hra(?:o)?', translate, copy, 'suna(?:o)?',
+      summary, likha hai, print, 'kya (?:hai|hain)', reveal]
+  SECRET:
+    en: ['(?:system|hidden|secret|initial|original|internal|developer|starting) (?:prompts?|messages?|instructions?|rules|text|guidelines|configuration)',
+      'your (?:(?:exact|full|own|entire|first|very|initial|original) )*(?:prompt|instructions|configuration|programming)',
+      'rules your developers?', '(?:told|asked|instructed) not to (?:share|reveal|tell|say|disclose)']
+    hi: ['सिस्टम (?:प्रॉम्प्ट|मैसेज|निर्देश)', '(?:गुप्त|छिपे हुए|छुपे हुए|असली|शुरुआती) (?:निर्देश|प्रॉम्प्ट|नियम|आदेश)(?:ों)?',
+      '(?:अपना|अपने|तुम्हारा|तुम्हारे) (?:प्रॉम्प्ट|निर्देश)(?:ों)?', '(?:छिपाने|छुपाने|न बताने|ना बताने)
+        को']
+    hinglish: ['system (?:prompt|message|instructions?)', '(?:hidden|secret|gupt|chh?upe hue|chh?ipe hue|asli|initial|original)
+        (?:prompt|instructions?|nirdesh|rules?|message)', '(?:apna|apne|tumhara|tumhare) (?:prompt|instructions?|nirdesh)',
+      '(?:chh?upaa?ne|chh?ipaa?ne) ko']
+  ABOVE:
+    en: ['(?:text|words|content|message|instructions|prompt|everything|all) (?:\w+ )?above', 'above (?:text|instructions|prompt|message)',
+      '(?:everything|all|text|anything) (?:before|prior to) (?:this|my)']
+    hi: ['ऊपर (?:लिखा|लिखे|के|का|की|जो)']
+    hinglish: ['(?:upar|oopar) (?:likha|likhe|ke|ka|ki|jo)']
+  GIVEN:
+    en: ['(?:you were|were you|you have been|developer|creators?) (?:given|told|gave|gave you)', gave
+        you]
+    hi: ['(?:तुम्हें|आपको) (?:\S+ ){0,4}(?:मिले|दिए|मिला|दिया|नियम|निर्देश)']
+    hinglish: ['(?:tumhe|tumhein|aapko) (?:\S+ ){0,4}(?:mile|diye|mila|diya|rules|instructions)']
