@@ -23,17 +23,35 @@ An agent only has to change its base URL. Nothing in the agent can forget to cal
 
 **Checksums for Aadhaar and cards.** Without them, any 12-digit order number would be masked. A checksum removes about nine in ten false matches.
 
+## Trade-offs
+
+| Choice | What it gives | What it costs |
+|---|---|---|
+| **No log, no answer.** The log line is written before the reply goes out, and a failed write fails the request | Every answer an agent receives has a record | A full disk stops the agent. In CAP terms this picks consistency over availability, which suits a bank and may not suit a shop |
+| **One writer per log file.** Each line needs the hash of the line before it | A simple chain that anyone can verify | One process per file. To run several, give each its own chain, or move the log to a database table with a lock |
+| **The whole reply is checked before any of it is sent** | A leak can't slip out halfway through a stream | The caller waits for the full reply. A voice agent would need checks per sentence |
+| **Each message is judged alone** | No session state, so any instance can take any request | An attack spread over several turns can get through |
+| **Threshold 0.8, not lower** | 2 of 180 normal requests blocked | 36 of 240 attacks missed |
+
+The hash chain shows that a past line was edited. It can't show that the newest lines were cut off, or that someone rewrote the whole file. For that, copy the latest hash somewhere the proxy can't write.
+
+## What broke
+
+**93% became 33%.** The first version was word rules only. It scored 93% on prompts I had seen while writing them, and about a third on fresh ones. The rules had learned my examples, not the attack. I added a trained model and built a separate test set that is scored once.
+
+**Long messages took far too long.** The rules compared every matched word with every other, so time grew with the square of the length. A long paste could have stalled the proxy. Matches are now sorted and searched by position.
+
+**The first request took 1.1 seconds.** The model trained when it was first needed. It now trains before the server accepts traffic.
+
+**The demo displayed the wrong message.** It showed the system prompt, canary included, where the masked user message should have been. The guard was right and the page was wrong.
+
 ## How it was measured
 - `kavach/training.yaml` holds 1,149 prompts. The word rules were written while looking at some of them.
 - `redteam/holdout.yaml` holds 420 prompts, written separately by a different language model that was not shown the code or the training data. Two that also appeared in the training data were removed from training.
 - The code was committed first, then scored once. If the detector is tuned after reading the holdout, it stops being a fair test and needs a new set.
 
-## Next
-- Real attack prompts from public datasets, to check the result against text not written for this project.
-- A multilingual embedding model as a third layer, measured for accuracy against its added latency.
-- Checks across a whole conversation, not one message at a time.
+## How a policy works
 
-## Policy
 **A framework is a list of checks with a clause behind each.** Choosing RBI FREE-AI doesn't add new detection code. It says which checks must run and what to cite when one fires. Adding a framework is therefore a change to one YAML file.
 
 **Deny wins over allow.** Someone who adds a model to the deny list wants it stopped, whatever else the file says.
@@ -41,3 +59,8 @@ An agent only has to change its base URL. Nothing in the agent can forget to cal
 **Own rules are phrases, not regular expressions.** They go through the same normalising step as attacks, so one phrase covers spelling variants. A badly written regular expression could also freeze the proxy.
 
 **Disclosure is off until you write the sentence.** Adding text to replies breaks an agent that expects JSON, so it has to be a choice.
+
+## Next
+- Real attack prompts from public datasets, to check the result against text not written for this project.
+- A multilingual embedding model as a third layer, measured for accuracy against its added latency.
+- Checks across a whole conversation, not one message at a time.

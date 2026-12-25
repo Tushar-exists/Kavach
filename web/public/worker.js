@@ -20,10 +20,14 @@ def check(text, model, policy_text):
         "action": review.action,
         "sees": None if review.blocked else review.body["messages"][-1]["content"],
         "found": [
-            {"check": f.check, "words": [w for w in f.evidence if not w.startswith("model ")]}
+            {
+                "check": f.check,
+                "words": [w for w in f.evidence if not w.startswith("model ")],
+                "confidence": next((w[6:] for w in f.evidence if w.startswith("model ")), None),
+            }
             for f in screen(text, policy.attack_threshold)
         ],
-        "rules": [{"id": r.id, "check": r.check, "clauses": r.clauses} for r in review.fired],
+        "rules": [{"id": r.id, "check": r.check, "action": r.action, "clauses": r.clauses} for r in review.fired],
         "version": policy.version,
         "ms": round(ms, 1),
     })

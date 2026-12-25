@@ -16,6 +16,8 @@ jobs:
       - run: ruff check . && ruff format --check .
       - run: pytest -q
       - run: python -m kavach.redteam --min-block 0.8 --max-false 0.05
+      - name: The console shows the current scores
+        run: python web/export.py && git diff --exit-code web/src
   studio:
     runs-on: ubuntu-latest
     defaults:

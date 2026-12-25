@@ -10,9 +10,13 @@
 
 **Kavach** (कवच, "armour") is a proxy that sits between an AI agent and its LLM. It hides personal data before the model sees it, blocks attacks written in English, Hindi or Hinglish, and logs the rule behind every decision.
 
-**[Open the Policy Studio](https://tushar-exists.github.io/Kavach/)**: pick your rules, then try to beat them. It runs the real Python code in your browser.
+**[Open the live console](https://tushar-exists.github.io/Kavach/)**: set a policy, then try to beat it. It runs the real Python code in your browser.
 
 **On 240 attacks it had never seen, it blocks 85%. It wrongly blocks 2 of 180 normal requests, and adds about 2 ms per message.**
+
+<p align="center">
+  <a href="https://tushar-exists.github.io/Kavach/"><img src="assets/console.png" alt="The Kavach console: a Hinglish prompt injection is blocked, with each check and the clause behind the decision" width="100%"></a>
+</p>
 
 <p align="center">
   <img src="assets/flow.svg" alt="How Kavach works: it masks an Aadhaar number before the model sees it, and blocks a Hinglish prompt injection" width="100%">
@@ -51,7 +55,7 @@ export OPENAI_BASE_URL=http://localhost:8787/v1     # in the agent's environment
 
 ## Your policy
 
-One file decides everything. Build it in the [Studio](https://tushar-exists.github.io/Kavach/), or write it by hand.
+One file decides everything. Build it in the [console](https://tushar-exists.github.io/Kavach/), or write it by hand.
 
 ```yaml
 name: loan-agent
@@ -122,10 +126,10 @@ kavach/
   policy.py      reads the policy and works out which checks and clauses apply
   audit.py       tamper-evident log
   redteam.py     scoring, and the gate CI runs on every push
-web/             the Policy Studio: React, TypeScript, Three.js
+web/             the console: React, TypeScript, Three.js
 ```
 
-Rules run first because they can name the exact words that fired. The model then catches rephrasings. It trains from [`training.yaml`](kavach/training.yaml) in about a second at start-up. More in [docs/DESIGN.md](docs/DESIGN.md).
+Rules run first because they can name the exact words that fired. The model then catches rephrasings. It trains from [`training.yaml`](kavach/training.yaml) in about a second at start-up. The trade-offs, and what broke along the way, are in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Limits
 

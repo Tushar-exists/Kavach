@@ -1,36 +1,37 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Throw, Verdict } from "./types";
+import type { Decision, Verdict } from "./types";
 
-type Status = "loading" | "ready" | "failed";
-interface Request {
-  text: string;
-  model: string;
-  policy: string;
-}
+export type Status = "loading" | "ready" | "failed";
+type Pending = Omit<Decision, "verdict">;
 
 export function useKavach() {
   const worker = useRef<Worker | null>(null);
-  const sent = useRef<{ id: number; text: string }>({ id: 0, text: "" });
+  const pending = useRef<Pending | null>(null);
+  const count = useRef(0);
   const [status, setStatus] = useState<Status>("loading");
-  const [last, setLast] = useState<Throw | null>(null);
+  const [progress, setProgress] = useState("Starting");
+  const [log, setLog] = useState<Decision[]>([]);
 
   useEffect(() => {
     const instance = new Worker(new URL("worker.js", document.baseURI));
     instance.onmessage = ({ data }) => {
+      if (data.progress) setProgress(data.progress);
       if (data.ready) setStatus("ready");
       if (data.failed) setStatus("failed");
-      if (data.result && !data.result.error && data.id === sent.current.id) {
-        setLast({ ...sent.current, verdict: data.result as Verdict });
+      const asked = pending.current;
+      if (data.result && !data.result.error && asked && data.id === asked.id) {
+        setLog((old) => [{ ...asked, verdict: data.result as Verdict }, ...old].slice(0, 200));
+        pending.current = null;
       }
     };
     worker.current = instance;
     return () => instance.terminate();
   }, []);
 
-  const check = useCallback(({ text, model, policy }: Request) => {
-    sent.current = { id: sent.current.id + 1, text };
-    worker.current?.postMessage({ id: sent.current.id, text, model, policy });
+  const check = useCallback((text: string, model: string, policy: string) => {
+    pending.current = { id: ++count.current, at: new Date(), text, model };
+    worker.current?.postMessage({ id: count.current, text, model, policy });
   }, []);
 
-  return { status, last, check, setLast };
+  return { status, progress, log, check };
 }

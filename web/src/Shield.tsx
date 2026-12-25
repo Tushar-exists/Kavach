@@ -2,10 +2,10 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import type { Action, Throw } from "./types";
+import type { Action, Decision } from "./types";
 
 const COLORS: Record<Action | "idle", string> = {
-  idle: "#ffb000", allow: "#1fbf78", mask: "#ffb000", flag: "#ff8a1f", block: "#ff3d1f",
+  idle: "#f5a300", allow: "#12a56b", mask: "#f5a300", flag: "#f5a300", block: "#e5352b",
 };
 const SHARDS = 700;
 const FLIGHT = 0.42;
@@ -29,10 +29,10 @@ function shieldGeometry() {
 function letterTexture() {
   const canvas = Object.assign(document.createElement("canvas"), { width: 512, height: 512 });
   const pen = canvas.getContext("2d")!;
-  pen.font = "800 400px 'Anek Devanagari Variable'";
+  pen.font = "800 400px 'Noto Sans Devanagari'";
   pen.textAlign = "center";
   pen.fillStyle = "#11131f";
-  pen.fillText("क", 256, 395);
+  pen.fillText("क", 256, 385);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
@@ -49,7 +49,7 @@ function Reflections() {
   return null;
 }
 
-function Body({ last, loading }: { last: Throw | null; loading: boolean }) {
+function Body({ last, loading }: { last: Decision | null; loading: boolean }) {
   const group = useRef<THREE.Group>(null!);
   const material = useRef<THREE.MeshPhysicalMaterial>(null!);
   const hitAt = useRef(-10);
@@ -94,7 +94,7 @@ function Body({ last, loading }: { last: Throw | null; loading: boolean }) {
 }
 
 /** The message as a swarm: it shatters when blocked, and re-forms on the far side when it isn't. */
-function Swarm({ last }: { last: Throw | null }) {
+function Swarm({ last }: { last: Decision | null }) {
   const mesh = useRef<THREE.InstancedMesh>(null!);
   const startedAt = useRef(-10);
   const { clock } = useThree();
@@ -114,7 +114,7 @@ function Swarm({ last }: { last: Throw | null }) {
     const { action } = last.verdict;
     seeds.forEach((seed, i) => {
       const hidden = action === "mask" && seed.a > 0.55 && seed.a < 0.8;
-      mesh.current.setColorAt(i, tint.set(action === "block" ? "#ff3d1f" : hidden ? "#ffb000" : "#11131f"));
+      mesh.current.setColorAt(i, tint.set(action === "block" ? "#ff5a4d" : hidden ? "#f5a300" : "#c9cfda"));
     });
     if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true;
   }, [last, clock, seeds, tint]);
@@ -128,7 +128,7 @@ function Swarm({ last }: { last: Throw | null }) {
       const start = seed.a * 0.12;
       const flight = Math.min(1, Math.max(0, (t - start) / FLIGHT));
       const after = Math.max(0, t - start - FLIGHT);
-      let x = -4.6 + (4.6 - 0.75) * flight ** 2.2 - seed.a * 0.9 * (1 - flight);
+      let x = -6.4 + (6.4 - 0.75) * flight ** 2.2 - seed.a * 0.9 * (1 - flight);
       let y = seed.y * (0.75 - flight * 0.25);
       let z = seed.z * 0.5 + 0.3;
       let size = 0.055;
@@ -139,7 +139,7 @@ function Swarm({ last }: { last: Throw | null }) {
         z += seed.lift * spread;
         size *= Math.max(0, 1 - after / 1.1);
       } else if (after > 0) {
-        x += (1 - Math.exp(-4 * after)) * 5.6;
+        x += (1 - Math.exp(-4 * after)) * 7.4;
         z += Math.sin(Math.min(1, after * 2.4) * Math.PI) * 0.6;
         size *= Math.max(0, 1 - after / 1.05);
       }
@@ -160,9 +160,9 @@ function Swarm({ last }: { last: Throw | null }) {
   );
 }
 
-export default function Shield(props: { last: Throw | null; loading: boolean }) {
+export default function Shield(props: { last: Decision | null; loading: boolean }) {
   return (
-    <Canvas className="canvas" camera={{ position: [0, 0, 5.2], fov: 38 }} dpr={[1, 2]} gl={{ toneMapping: THREE.NoToneMapping }} aria-hidden="true">
+    <Canvas className="canvas" camera={{ position: [0, 0, 5.4], fov: 27 }} dpr={[1, 2]} gl={{ toneMapping: THREE.NoToneMapping }} aria-hidden="true">
       <Reflections />
       <directionalLight position={[3, 5, 6]} intensity={1.5} />
       <Body {...props} />

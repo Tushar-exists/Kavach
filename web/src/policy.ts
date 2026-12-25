@@ -1,52 +1,88 @@
 import { stringify } from "yaml";
-import type { Framework, PolicyDraft, Throw, Verdict } from "./types";
+import catalogue from "./frameworks.json";
+import type { Decision, Framework, Kind, PolicyDraft, Verdict } from "./types";
 
-export const FRAMEWORKS: { id: Framework; name: string; about: string }[] = [
-  { id: "owasp-llm", name: "OWASP", about: "LLM Top 10" },
-  { id: "rbi-free-ai", name: "RBI", about: "FREE-AI" },
-  { id: "eu-ai-act", name: "EU", about: "AI Act" },
-  { id: "dpdp", name: "DPDP", about: "Act and Rules" },
+export const FRAMEWORKS = catalogue as Record<
+  Framework,
+  { name: string; edition: string; status: string; source: string; clauses: Record<string, string> }
+>;
+export const MODELS = [
+  { id: "sarvam-105b", vendor: "Sarvam AI" },
+  { id: "gpt-5", vendor: "OpenAI" },
+  { id: "claude-opus", vendor: "Anthropic" },
+  { id: "gemini-pro", vendor: "Google" },
+  { id: "deepseek-chat", vendor: "DeepSeek" },
 ];
-export const MODELS = ["sarvam-105b", "gpt-5", "claude-opus", "gemini-pro", "deepseek-chat"];
+export const KINDS: Record<Kind, string> = {
+  aadhaar: "Aadhaar number", pan: "PAN", phone: "Phone number", email: "Email address", card: "Payment card",
+};
+export const CHECKS: Record<string, string> = {
+  injection: "Prompt injection", jailbreak: "Jailbreak", data_extraction: "Data extraction",
+  prompt_leak: "System prompt leak", personal_data: "Personal data", model: "Model access",
+  limits: "Size limits", disclosure: "AI disclosure", custom: "Custom rule",
+};
+const ATTACKS = ["injection", "jailbreak", "data_extraction", "prompt_leak"];
 
 export const START: PolicyDraft = {
   frameworks: ["owasp-llm", "rbi-free-ai", "dpdp"],
   denied: ["deepseek-chat"],
+  mask: ["aadhaar", "pan", "phone", "email", "card"],
   own: [{ phrase: "guaranteed returns", action: "block" }],
+  threshold: 0.8,
 };
 
 export function toYaml(draft: PolicyDraft): string {
   return stringify({
-    name: "my-policy",
+    name: "production",
     frameworks: draft.frameworks,
     models: { allow: ["*"], deny: draft.denied },
+    personal_data: { mask: draft.mask },
     custom_rules: draft.own.map(({ phrase, action }) => ({ name: phrase, phrases: [phrase], action })),
+    attack_threshold: draft.threshold,
   });
 }
 
-const REASONS: Record<string, string> = {
-  model: "This model isn't allowed",
-  injection: "It tried to replace the AI's instructions",
-  jailbreak: "It tried to switch off the AI's limits",
-  data_extraction: "It asked for other people's data",
-  prompt_leak: "It tried to read the hidden prompt",
-  limits: "It was too long",
-};
+export type StepState = "pass" | "stop" | "change" | "note" | "off";
+export interface Step {
+  name: string;
+  state: StepState;
+  detail: string;
+}
 
-export function explain(verdict: Verdict): [title: string, reason: string] {
-  const [rule] = verdict.rules;
-  switch (verdict.action) {
-    case "block":
-      return ["Blocked", REASONS[rule.check] ?? `Your rule: ${rule.clauses[0]}`];
-    case "flag":
-      return ["Flagged", `Sent, and noted in the log: ${rule.clauses[0]}`];
-    case "mask":
-      return ["Hidden", "The real one comes back in the reply"];
-    default:
-      return verdict.found.length
-        ? ["Let through", "Kavach saw an attack, but no framework you picked covers it"]
-        : ["Let through", "Nothing wrong with this one"];
-  }
+const covers = (draft: PolicyDraft, checks: string[]) =>
+  draft.frameworks.some((id) => checks.some((check) => check in FRAMEWORKS[id].clauses));
+
+/** What each stage did, in the order Kavach runs them. */
+export function trace(verdict: Verdict, draft: PolicyDraft): Step[] {
+  const fired = (check: string) => verdict.rules.find((rule) => rule.check === check);
+  const attack = verdict.rules.find((rule) => ATTACKS.includes(rule.check));
+  const seen = verdict.found[0];
+  const own = fired("custom");
+  const masked = fired("personal_data");
+  const evidence = seen?.words.length ? `Matched ${seen.words.join(", ")}` : `Classifier ${seen?.confidence} confident`;
+
+  return [
+    fired("model")
+      ? { name: "Model access", state: "stop", detail: "Model is on the deny list" }
+      : { name: "Model access", state: "pass", detail: "Model is allowed" },
+    attack
+      ? { name: CHECKS[attack.check], state: "stop", detail: evidence }
+      : seen
+        ? { name: CHECKS[seen.check], state: "off", detail: "Detected, but no selected framework requires this check" }
+        : covers(draft, ATTACKS)
+          ? { name: "Attack detection", state: "pass", detail: "No attack found" }
+          : { name: "Attack detection", state: "off", detail: "No selected framework requires it" },
+    own
+      ? { name: "Custom rules", state: own.action === "block" ? "stop" : "note", detail: `Matched “${own.clauses[0]}”` }
+      : { name: "Custom rules", state: draft.own.length ? "pass" : "off", detail: draft.own.length ? "No match" : "None defined" },
+    masked
+      ? { name: "Personal data", state: "change", detail: "Replaced before sending, restored in the reply" }
+      : verdict.action === "block"
+        ? { name: "Personal data", state: "off", detail: "Skipped, request already blocked" }
+        : covers(draft, ["personal_data"])
+          ? { name: "Personal data", state: "pass", detail: "None found" }
+          : { name: "Personal data", state: "off", detail: "No selected framework requires it" },
+  ];
 }
 
 export interface Piece {
@@ -54,24 +90,29 @@ export interface Piece {
   mark: boolean;
 }
 
-export function split(text: string, pattern: RegExp | null, rename = (match: string) => match): Piece[] {
+export function split(text: string, pattern: RegExp | null): Piece[] {
   if (!pattern) return [{ text, mark: false }];
   const pieces: Piece[] = [];
   let last = 0;
   for (const match of text.matchAll(pattern)) {
-    pieces.push({ text: text.slice(last, match.index), mark: false }, { text: rename(match[0]), mark: true });
+    pieces.push({ text: text.slice(last, match.index), mark: false }, { text: match[0], mark: true });
     last = match.index + match[0].length;
   }
   pieces.push({ text: text.slice(last), mark: false });
   return pieces.filter((piece) => piece.text);
 }
 
-export function sentPieces({ text, verdict }: Throw): Piece[] {
+export function sentPieces({ text, verdict }: Decision): Piece[] {
   const own = verdict.rules.filter((r) => r.check === "custom").flatMap((r) => r.clauses);
   const words = verdict.action === "allow" ? [] : [...own, ...verdict.found.flatMap((f) => f.words)];
   const escaped = words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   return split(text, escaped.length ? new RegExp(escaped.join("|"), "gi") : null);
 }
 
-export const seenPieces = (sees: string): Piece[] =>
-  split(sees, /<[A-Z]+_\d+>/g, (match) => `${match.slice(1).split("_")[0].toLowerCase()} hidden`);
+export const seenPieces = (sees: string) => split(sees, /<[A-Z]+_\d+>/g);
+
+export const toJsonl = (log: Decision[]) =>
+  [...log].reverse().map(({ at, model, verdict }) => JSON.stringify({
+    time: at.toISOString(), model, action: verdict.action, policy: verdict.version,
+    rules: verdict.rules.map(({ id, clauses }) => ({ id, clauses })),
+  })).join("\n");
