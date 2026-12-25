@@ -2,7 +2,7 @@ import { Check, CircleMinus, Flag, Play, ScanEye, X, type LucideIcon } from "luc
 import { lazy, Suspense, useState } from "react";
 import { MODELS, seenPieces, sentPieces, trace, type Piece, type StepState } from "../policy";
 import type { Decision, PolicyDraft } from "../types";
-import { Badge, Card, Empty } from "../ui";
+import { Badge, Card, Empty, Fallback, Mark } from "../ui";
 import type { Status } from "../useKavach";
 
 const Shield = lazy(() => import("../Shield"));
@@ -35,8 +35,10 @@ export default function Playground({ draft, last, status, progress, onSend }: Pr
 
   return (
     <>
-      <div className="hero">
-        <Suspense fallback={null}><Shield last={last} loading={status === "loading"} /></Suspense>
+      <div className={`hero ${last?.verdict.action ?? ""}`}>
+        <Fallback to={<Mark />}>
+          <Suspense fallback={null}><Shield last={last} loading={status === "loading"} /></Suspense>
+        </Fallback>
         <span>Request</span><span>Model</span>
         {status !== "ready" && (
           <p role="status">{status === "loading" ? `${progress}…` : "Python couldn't start in this browser. Try a recent Chrome, Firefox or Safari."}</p>

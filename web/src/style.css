@@ -20,7 +20,7 @@ svg { flex: none; }
 .shell { display: grid; grid-template-columns: 224px minmax(0, 1fr); min-height: 100dvh; }
 nav { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 20px; padding: 16px 12px; border-right: 1px solid var(--line); background: var(--panel); }
 .brand { display: flex; align-items: center; gap: 9px; padding: 4px 8px; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
-.brand svg { width: 20px; fill: #f5a300; }
+.mark { width: 20px; fill: #f5a300; }
 .menu { display: none !important; }
 nav li a { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 7px; color: var(--soft); font-weight: 500; }
 nav li a:hover { background: var(--hover); color: var(--ink); }
@@ -81,6 +81,7 @@ pre { padding: 14px 16px; overflow: auto; line-height: 1.65; }
 
 .hero { position: relative; height: 210px; margin-bottom: 16px; border-radius: 10px; overflow: hidden; background: #10131b linear-gradient(90deg, transparent, rgb(245 163 0 / 0.09) 50%, transparent); color: #aeb6c6; }
 .canvas { position: absolute !important; inset: 0; }
+.hero .mark { position: absolute; inset: 0; margin: auto; width: 130px; } .hero.block .mark { fill: #e5352b; } .hero.allow .mark { fill: #12a56b; }
 .hero span { position: absolute; top: 14px; left: 18px; font-size: 13px; } .hero span + span { left: auto; right: 18px; }
 .hero p { position: absolute; inset: auto 0 12px; text-align: center; font-size: 13px; }
 .samples { border-top: 1px solid var(--line); padding: 6px; margin-top: auto; }

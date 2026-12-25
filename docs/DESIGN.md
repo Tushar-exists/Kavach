@@ -45,6 +45,8 @@ The hash chain shows that a past line was edited. It can't show that the newest 
 
 **The demo displayed the wrong message.** It showed the system prompt, canary included, where the masked user message should have been. The guard was right and the page was wrong.
 
+**The console went blank without WebGL.** The 3D shield threw an error and React removed the whole page with it. I found this by opening the deployed site in a second browser. The 3D part is now contained, with a flat shield as the fallback.
+
 ## How it was measured
 - `kavach/training.yaml` holds 1,149 prompts. The word rules were written while looking at some of them.
 - `redteam/holdout.yaml` holds 420 prompts, written separately by a different language model that was not shown the code or the training data. Two that also appeared in the training data were removed from training.

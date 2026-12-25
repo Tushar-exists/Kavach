@@ -6,6 +6,7 @@ import Evaluation from "./pages/Evaluation";
 import Playground from "./pages/Playground";
 import Policy from "./pages/Policy";
 import type { PolicyDraft } from "./types";
+import { Mark } from "./ui";
 import { useKavach } from "./useKavach";
 
 const PAGES = {
@@ -38,9 +39,7 @@ export default function App() {
   return (
     <div className="shell">
       <nav className={open ? "open" : ""} aria-label="Main">
-        <a className="brand" href="#playground">
-          <svg viewBox="-1 -1.1 2 2.3" aria-hidden="true"><path d="M0-1C.3-.83.62-.75.86-.74V-.04C.86.5.46.86 0 1.06-.46.86-.86.5-.86-.04V-.74C-.62-.75-.3-.83 0-1Z" /></svg>Kavach
-        </a>
+        <a className="brand" href="#playground"><Mark />Kavach</a>
         <button className="icon menu" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}><Menu size={18} /></button>
         <ul>
           {(Object.keys(PAGES) as Page[]).map((id) => {
