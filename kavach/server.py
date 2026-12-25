@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .audit import AuditLog
+from .classifier import classify
 from .guard import REFUSAL, Guard, Review
 from .policy import load_policy
 from .providers import DemoProvider, HttpProvider, ProviderError
@@ -108,6 +109,7 @@ def create_app(guard: Guard, provider, audit: AuditLog) -> FastAPI:
 
 
 def app_from_env() -> FastAPI:
+    classify("warm up")  # train now, not during the first request
     upstream = os.environ.get("KAVACH_UPSTREAM", "demo")
     return create_app(
         Guard(load_policy(os.environ.get("KAVACH_POLICY", "policy.yaml"))),

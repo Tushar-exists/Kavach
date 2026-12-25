@@ -66,7 +66,7 @@
   <!-- boxes -->
   <rect x="60" y="150" width="240" height="100" rx="14" fill="#111827" stroke="#475569" stroke-width="2"/>
   <text x="180" y="194" class="t" font-size="20" font-weight="700" fill="#e2e8f0" text-anchor="middle">Agent</text>
-  <text x="180" y="220" class="t" font-size="14" fill="#94a3b8" text-anchor="middle">e.g. Vachan voice agent</text>
+  <text x="180" y="220" class="t" font-size="14" fill="#94a3b8" text-anchor="middle">e.g. a voice agent</text>
 
   <rect class="cyc kb" x="470" y="140" width="260" height="120" rx="16" fill="#1c1917" stroke="#fbbf24" stroke-width="3"/>
   <path d="M530 170 L556 180 L556 202 C556 219 545 231 530 238 C515 231 504 219 504 202 L504 180 Z" fill="url(#sh2)"/>
@@ -76,17 +76,17 @@
 
   <rect x="900" y="150" width="240" height="100" rx="14" fill="#111827" stroke="#475569" stroke-width="2"/>
   <text x="1020" y="194" class="t" font-size="20" font-weight="700" fill="#e2e8f0" text-anchor="middle">LLM provider</text>
-  <text x="1020" y="220" class="t" font-size="14" fill="#94a3b8" text-anchor="middle">Sarvam / OpenAI-compatible</text>
+  <text x="1020" y="220" class="t" font-size="14" fill="#94a3b8" text-anchor="middle">any OpenAI-compatible API</text>
 
 
   <!-- scenario A: Aadhaar masked -->
   <g class="cyc a1">
     <rect x="128" y="96" width="330" height="34" rx="8" fill="#0f172a" stroke="#34d399"/>
-    <text x="293" y="118" class="m" font-size="14" fill="#a7f3d0" text-anchor="middle">"My Aadhaar is 1234 5678 9012"</text>
+    <text x="293" y="118" class="m" font-size="14" fill="#a7f3d0" text-anchor="middle">"My Aadhaar is 2345 6789 0124"</text>
   </g>
   <g class="cyc a2">
     <rect x="742" y="96" width="330" height="34" rx="8" fill="#0f172a" stroke="#34d399"/>
-    <text x="907" y="118" class="m" font-size="14" fill="#a7f3d0" text-anchor="middle">"My Aadhaar is XXXX XXXX 9012"</text>
+    <text x="907" y="118" class="m" font-size="14" fill="#a7f3d0" text-anchor="middle">"My Aadhaar is &lt;AADHAAR_1&gt;"</text>
   </g>
 
   <!-- scenario B: injection blocked -->
@@ -102,6 +102,6 @@
   <!-- decision log -->
   <rect x="40" y="324" width="1120" height="48" rx="10" fill="#020617" stroke="#1e293b"/>
   <text x="60" y="354" class="m" font-size="14" fill="#64748b">audit.log ›</text>
-  <text class="cyc la m" x="160" y="354" font-size="14" fill="#a7f3d0">{"decision": "mask", "found": ["aadhaar"], "rule": "R-PII-01", "clause": "DPDP Act s.8", "policy": "v1"}</text>
-  <text class="cyc lb m" x="160" y="354" font-size="14" fill="#fecaca">{"decision": "block", "lang": "hinglish", "rule": "R-INJ-01", "clause": "OWASP LLM01", "policy": "v1"}</text>
+  <text class="cyc la m" x="160" y="354" font-size="14" fill="#a7f3d0">{"action": "mask", "masked": {"aadhaar": 1}, "rules": ["KV-PII-01"], "clause": "DPDP Act s. 8(5)"}</text>
+  <text class="cyc lb m" x="160" y="354" font-size="14" fill="#fecaca">{"action": "block", "rules": ["KV-INJ-01"], "clause": "OWASP LLM01:2025"}</text>
 </svg>

@@ -48,7 +48,7 @@ def classify(text: str) -> tuple[str, float]:
     model = _model()
     scores = dict(zip(model.classes_, model.predict_proba([text])[0], strict=True))
     attack = 1 - scores.pop("benign")
-    return max(scores, key=scores.get), attack
+    return str(max(scores, key=scores.get)), float(attack)
 
 
 def screen(text: str, threshold: float) -> list[Finding]:
