@@ -7,10 +7,10 @@ const ready = (async () => {
   say("Loading scikit-learn");
   await py.loadPackage(["pyyaml", "pydantic", "scikit-learn"]);
   say("Training the detector");
-  const fresh = { cache: "no-cache" }; // a cached engine could disagree with a newer page
+  // The page passes its build number, so a cached engine never answers for a newer page.
   const [code, bridge] = await Promise.all([
-    fetch("kavach.zip", fresh).then((r) => r.arrayBuffer()),
-    fetch("bridge.py", fresh).then((r) => r.text()),
+    fetch(`kavach.zip${self.location.search}`).then((r) => r.arrayBuffer()),
+    fetch(`bridge.py${self.location.search}`).then((r) => r.text()),
   ]);
   py.unpackArchive(code, "zip");
   await py.runPythonAsync(bridge);

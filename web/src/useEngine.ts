@@ -12,7 +12,7 @@ export function useEngine() {
   const [progress, setProgress] = useState("Starting");
 
   useEffect(() => {
-    const instance = new Worker(new URL("worker.js", document.baseURI));
+    const instance = new Worker(new URL(`worker.js?build=${__BUILD__}`, document.baseURI));
     instance.onmessage = ({ data }) => {
       if (data.progress) setProgress(data.progress);
       if (data.ready) setStatus("ready");
