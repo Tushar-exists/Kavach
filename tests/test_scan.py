@@ -8,7 +8,7 @@ from kavach.scan import RULES, read_project, scan
 from kavach.scan.output import as_html, as_json, as_sarif
 
 ROOT = Path(__file__).parents[1]
-SAMPLE = ROOT / "examples/loan-agent"
+SAMPLE = ROOT / "tests/sample"
 POLICY = parse_policy(b"name: t\nframeworks: [owasp-llm]\nmodels: {allow: ['good-*', 'gpt-5*']}")
 CALL = "from openai import OpenAI\nc = OpenAI(base_url=URL)\n"
 
@@ -71,6 +71,8 @@ def test_sound_code_is_left_alone(code):
             "import os\nr = c.responses.create(input=x, max_output_tokens=1)\nos.system(r.text)",
             "KV-SCAN-05",
         ),
+        ("ChatGoogleGenerativeAI(model='gpt-5')", "KV-SCAN-03"),
+        ("ChatGoogleGenerativeAI(model='gpt-5')", "KV-SCAN-04"),
         ("def f(q):\n    c.messages.create(system='Help ' + q, max_tokens=1)", "KV-SCAN-06"),
     ],
 )

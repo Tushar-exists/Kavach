@@ -26,7 +26,7 @@ _AADHAAR_LABEL = re.compile(r"aadhaa?r|uidai|आधार", re.I)
 _JS_IMPORT = re.compile(r"""(?:from|require\(|import)\s*["']([^"']+)["']""")
 _JS_MODEL = re.compile(r"""\bmodel\w*["']?\s*[:=(]\s*["'`]([\w./:-]+)["'`]""", re.I)
 _CONFIG_MODEL = re.compile(r"""model\w*["']?\s*[:=]\s*["']?([\w./:-]+)["']?\s*,?\s*$""", re.I)
-_JS_CLIENT = re.compile(r"new\s+(OpenAI|Anthropic|Groq)\s*\(")
+_JS_CLIENT = re.compile(r"new\s+(OpenAI|Anthropic|Groq|GoogleGenerativeAI|GoogleGenAI)\s*\(")
 _JS_EXEC = re.compile(r"\beval\s*\(\s*(?:completion|response|reply|answer|result)\b")
 
 Hit = tuple[str, int, str]

@@ -1,6 +1,6 @@
 import { parse, parseDocument } from "yaml";
 import catalogue from "./frameworks.json";
-import sample from "./sample.json";
+import start from "../start-policy.yaml?raw";
 import type { Kind, OwnRule, Policy, Severity } from "./types";
 
 export const FRAMEWORKS: Record<
@@ -20,7 +20,7 @@ export const CHECKS: Record<string, string> = {
   logging: "Logging", evaluation: "Evaluation",
 };
 
-export const START: string = sample.files["policy.yaml"];
+export const START: string = start;
 
 const list = <T,>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
 

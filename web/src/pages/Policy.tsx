@@ -17,7 +17,7 @@ export default function Policy({ text, policy, error, version, onChange }: Props
   return (
     <div className="policy">
       <div className="forms">
-        {policy ? <Forms policy={policy} set={(path, value) => onChange(change(text, path, value))} /> : <p className="pad soft">Fix the file on the right to bring the settings back.</p>}
+        {policy ? <Forms policy={policy} set={(path, value) => onChange(change(text, path, value))} /> : <p className="pad soft">Fix the file to bring the settings back.</p>}
       </div>
       <div className="source">
         <div className="tab">policy.yaml<span>
@@ -26,7 +26,7 @@ export default function Policy({ text, policy, error, version, onChange }: Props
         </span></div>
         <input ref={upload} type="file" hidden accept=".yaml,.yml" onChange={async (e) => { const file = e.target.files?.[0]; if (file) onChange(await file.text()); e.target.value = ""; }} />
         <textarea value={text} onChange={(e) => onChange(e.target.value)} spellCheck={false} aria-label="Policy file" />
-        <p role="status" className={error ? "error" : ""}>{error || (version ? `Valid. Version ${version}` : "Checked once the engine is ready")}</p>
+        <p role="status" className={error ? "error" : ""}>{error || (version ? `Valid, ${version}` : "Checking")}</p>
       </div>
     </div>
   );
@@ -35,26 +35,26 @@ export default function Policy({ text, policy, error, version, onChange }: Props
 function Forms({ policy, set }: { policy: PolicyValues; set: (path: string[], value: unknown) => void }) {
   return (
     <>
-      <Section title="Frameworks" note="Each one switches on the checks it calls for, and is named in every decision.">
+      <Section title="Frameworks">
         <table>
           <tbody>
             {Object.entries(FRAMEWORKS).map(([id, { name, edition, status, source, clauses }]) => (
               <tr key={id}>
-                <td><a href={source}>{name}<ExternalLink size={12} /></a><small>{edition}. {status}.</small>
-                  <details><summary>{Object.keys(clauses).length} checks</summary><dl>{Object.entries(clauses).map(([check, clause]) => <div key={check}><dt>{CHECKS[check]}</dt><dd>{clause}</dd></div>)}</dl></details></td>
+                <td><a href={source}>{name}<ExternalLink size={12} /></a>
+                  <details><summary>{Object.keys(clauses).length} checks</summary><small>{edition}. {status}.</small><dl>{Object.entries(clauses).map(([check, clause]) => <div key={check}><dt>{CHECKS[check]}</dt><dd>{clause}</dd></div>)}</dl></details></td>
                 <td className="end"><Switch label={name} checked={policy.frameworks.includes(id)} onChange={() => set(["frameworks"], toggle(policy.frameworks, id))} /></td>
               </tr>
             ))}
           </tbody>
         </table>
       </Section>
-      <Section title="Approved models" note="Names or patterns, such as gpt-5*. Anything else is flagged in code and refused in production.">
-        <Patterns values={policy.allow} placeholder="Model or pattern" onChange={(values) => set(["models", "allow"], values)} />
+      <Section title="Approved models">
+        <Patterns values={policy.allow} placeholder="gpt-5*" onChange={(values) => set(["models", "allow"], values)} />
       </Section>
-      <Section title="Blocked models" note="Blocked even if a pattern above would allow them.">
-        <Patterns values={policy.deny} placeholder="Model or pattern" onChange={(values) => set(["models", "deny"], values)} />
+      <Section title="Blocked models">
+        <Patterns values={policy.deny} placeholder="gpt-5*" onChange={(values) => set(["models", "deny"], values)} />
       </Section>
-      <Section title="Your own rules" note="Whole phrases, in any language or script.">
+      <Section title="Your own rules">
         <table>
           <tbody>
             {policy.own.map((rule, index) => (
@@ -67,7 +67,7 @@ function Forms({ policy, set }: { policy: PolicyValues; set: (path: string[], va
         </table>
         <NewRule onAdd={(rule) => set(["custom_rules"], [...policy.own, rule])} />
       </Section>
-      <Section title="Personal data" note="Swapped for placeholders before the model sees it, and put back in the reply.">
+      <Section title="Personal data">
         <div className="choices">
           {(Object.keys(KINDS) as Kind[]).map((kind) => (
             <div key={kind}>{KINDS[kind]}<Switch label={KINDS[kind]} checked={policy.mask.includes(kind)} onChange={() => set(["personal_data", "mask"], toggle(policy.mask, kind))} /></div>

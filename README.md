@@ -13,7 +13,7 @@
 **[Open the live console](https://tushar-exists.github.io/Kavach/)** and paste any public GitHub repository. The Python code runs inside your browser, so nothing is uploaded.
 
 <p align="center">
-  <a href="https://tushar-exists.github.io/Kavach/"><img src="assets/console.png" alt="The Kavach console showing a sample project that isn't ready to release, and which of its model calls go around the gateway" width="100%"></a>
+  <a href="https://tushar-exists.github.io/Kavach/"><img src="assets/console.png" alt="The Kavach console showing seven things to fix before Synapse can ship, and its model calls going around the gateway" width="100%"></a>
 </p>
 
 | Stage | What Kavach does | How you use it |
@@ -25,17 +25,19 @@
 ## Try it
 
 ```bash
-pip install git+https://github.com/Tushar-exists/Kavach
-git clone https://github.com/Tushar-exists/Kavach.git && cd Kavach
-python -m kavach scan examples/loan-agent
+git clone https://github.com/Tushar-exists/Kavach.git && cd Kavach && pip install .
+git clone https://github.com/Tushar-exists/Minor_Syn.git synapse
+python -m kavach scan synapse --policy web/start-policy.yaml
 ```
 
+This is Synapse, my own final-year project, and it doesn't pass:
+
 ```
-critical KV-SCAN-02  app/agent.py:6     API key written in the code. OpenAI key ending in 1TaE
-critical KV-SCAN-05  app/reports.py:15  Model output is executed. Model output reaches database.execute()
-high     KV-SCAN-01  app/agent.py:17    Model is not in the approved registry. gpt-4o is not approved
+high    KV-SCAN-01  .../decision_extractor.py:32  Model is not in the approved registry. gemini-pro is not approved
+medium  KV-SCAN-03  .../decision_extractor.py:31  Model call goes around the gateway. ChatGoogleGenerativeAI() talks to the provider directly
+high    KV-SCAN-11  project                       No evaluation found. No folder or file for evaluation
 ...
-7 files, 16 findings: blocked by 10
+98 files, 14 findings: blocked by 7
 ```
 
 Add `--format html` for a report to file, or `--format sarif` for GitHub.

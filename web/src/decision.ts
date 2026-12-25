@@ -23,25 +23,25 @@ export function trace(verdict: Verdict, policy: Policy): Step[] {
 
   return [
     fired("model")
-      ? { name: "Model registry", state: "stop", detail: "This model is not approved" }
+      ? { name: "Model registry", state: "stop", detail: "Not approved" }
       : { name: "Model registry", state: "pass", detail: "Approved" },
     attack
       ? { name: CHECKS[attack.check], state: "stop", detail: evidence }
       : seen
-        ? { name: CHECKS[seen.check], state: "off", detail: "Seen, but no chosen framework covers it" }
+        ? { name: CHECKS[seen.check], state: "off", detail: "Seen, not covered by a framework" }
         : covers(policy, ATTACKS)
           ? { name: "Attack detection", state: "pass", detail: "Nothing found" }
-          : { name: "Attack detection", state: "off", detail: "No chosen framework covers it" },
+          : { name: "Attack detection", state: "off", detail: "Not covered by a framework" },
     own
       ? { name: "Own rules", state: own.action === "block" ? "stop" : "note", detail: own.clauses[0] }
       : { name: "Own rules", state: policy.own.length ? "pass" : "off", detail: policy.own.length ? "No match" : "None written" },
     fired("personal_data")
-      ? { name: "Personal data", state: "change", detail: "Replaced on the way out, restored in the reply" }
+      ? { name: "Personal data", state: "change", detail: "Hidden from the model" }
       : verdict.action === "block"
         ? { name: "Personal data", state: "off", detail: "Not reached" }
         : covers(policy, ["personal_data"])
           ? { name: "Personal data", state: "pass", detail: "None found" }
-          : { name: "Personal data", state: "off", detail: "No chosen framework covers it" },
+          : { name: "Personal data", state: "off", detail: "Not covered by a framework" },
   ];
 }
 

@@ -41,6 +41,7 @@ export default function App() {
   const [project, setProject] = useState<Project>(sample as unknown as Project);
   const [scanning, setScanning] = useState(false);
   const [log, setLog] = useState<Decision[]>([]);
+  const [file, setFile] = useState("");
 
   useEffect(() => {
     const follow = () => { setPage(current()); setOpen(false); };
@@ -113,12 +114,12 @@ export default function App() {
       <main>
         <header className="top">
           <h1>{PAGES[page].name}</h1>
-          <span className="project">{name}{name === sample.name && files === (sample.files as unknown as Files) && <em>Sample project</em>}</span>
-          <span className={`status ${status}`}>{status === "ready" ? "Engine ready" : status === "loading" ? progress : "Python couldn't start in this browser"}</span>
+          <span className="project">{name}{name === sample.name && files === (sample.files as unknown as Files) && <em>Example</em>}</span>
+          <span className={`status ${status}`}>{status === "ready" ? "Ready" : status === "loading" ? progress : "Python couldn't start in this browser"}</span>
         </header>
-        {page === "overview" && <Overview project={project} blocking={blocking} log={log} ready={status === "ready"} scanning={scanning} onOpen={openProject} />}
-        {page === "development" && <Development project={project} />}
-        {page === "release" && <Release project={project} policy={text} blocking={blocking} engine={engine} />}
+        {page === "overview" && <Overview project={project} blocking={blocking} log={log} ready={status === "ready"} scanning={scanning} onOpen={openProject} onFile={setFile} />}
+        {page === "development" && <Development key={file} project={project} file={file} />}
+        {page === "release" && <Release project={project} policy={text} blocking={blocking} engine={engine} onFile={setFile} />}
         {page === "production" && policy && <Production policy={policy} log={log} ready={status === "ready" && !error} onSend={send} />}
         {page === "production" && !policy && <p className="page">The policy file has a mistake. Fix it on the Policy page first.</p>}
         {page === "policy" && <PolicyPage text={text} policy={policy} error={error} version={version} onChange={setText} />}

@@ -67,13 +67,13 @@ def results(holdout: dict) -> dict:
 
 
 def sample(folder: Path) -> dict:
-    """The sample project, already scanned, so the console has something to show at once."""
+    """The example project, already scanned, so the console has something to show at once."""
     files = read_project(folder)
-    report = scan(files, load_policy(folder / "policy.yaml"))
+    report = scan(files, load_policy(SRC.parent / "start-policy.yaml"))
     result = {**report.as_dict(), "rules": RULES}
     result["html"] = output.as_html(report, folder.name)
     result["sarif"] = output.as_sarif(report)
-    return {"name": folder.name, "files": files, "report": result}
+    return {"name": "Synapse", "files": files, "report": result}
 
 
 def save(name: str, data: dict) -> None:
@@ -85,4 +85,4 @@ if __name__ == "__main__":
     prompts = (SRC.parents[1] / "redteam/holdout.yaml").read_text(encoding="utf-8")
     save("results.json", results(yaml.safe_load(prompts)))
     save("frameworks.json", {i: {k: f[k] for k in SHOWN} for i, f in FRAMEWORKS.items()})
-    save("sample.json", sample(SRC.parents[1] / "examples/loan-agent"))
+    save("sample.json", sample(SRC.parents[1] / "synapse"))

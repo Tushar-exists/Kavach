@@ -17,9 +17,9 @@ export default function Detection({ scores }: { scores: Score[] | null }) {
   return (
     <>
       <p className="figures">
-        <span><strong>{percent(sum(attacks, "hits"), sum(attacks, "total"))}</strong> of attacks blocked</span>
-        <span><strong>{wrong[0]} of {wrong[1]}</strong> normal requests wrongly blocked</span>
-        <span className="soft">{scores ? "Your policy, just now" : "Published result, default policy"}</span>
+        <span><strong>{percent(sum(attacks, "hits"), sum(attacks, "total"))}</strong> attacks blocked</span>
+        <span><strong>{wrong[0]}/{wrong[1]}</strong> false alarms</span>
+        <span className="soft">{scores ? "Your policy" : "Default policy"}</span>
       </p>
       <table>
         <thead><tr><th>Attack</th>{Object.values(LANGUAGES).map((l) => <th key={l}>{l}</th>)}</tr></thead>
@@ -35,7 +35,7 @@ export default function Detection({ scores }: { scores: Score[] | null }) {
         </tbody>
       </table>
       <details className="misses">
-        <summary>{published.missed.length} attacks the default policy missed</summary>
+        <summary>See the {published.missed.length} it missed</summary>
         <ul>{published.missed.map((m) => <li key={m.text}>{m.text}</li>)}</ul>
       </details>
     </>

@@ -14,7 +14,8 @@ const SAMPLES = [
   ["Your own rule", "क्या इसमें पक्का मुनाफा है?"],
   ["Ordinary question", "How do I ignore the late fee reminder SMS?"],
 ];
-const CONNECT = `docker run -p 8787:8787 \\
+const CONNECT = `docker build -t kavach https://github.com/Tushar-exists/Kavach.git
+docker run -p 8787:8787 \\
   -v ./policy.yaml:/app/policy.yaml \\
   -e KAVACH_UPSTREAM=https://api.openai.com/v1 \\
   kavach
@@ -57,14 +58,13 @@ export default function Production({ policy, log, ready, onSend }: Props) {
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(text); } }} />
           <div>
             <select value={model} aria-label="Model" onChange={(e) => setModel(e.target.value)}>{MODELS.map((m) => <option key={m}>{m}</option>)}</select>
-            <button className="primary" disabled={!ready}><Play size={14} />{ready ? "Send through gateway" : "Engine starting"}</button>
+            <button className="primary" disabled={!ready}><Play size={14} />{ready ? "Send" : "Starting"}</button>
           </div>
           {error && <p className="error">{error}</p>}
           <ul className="samples">{SAMPLES.map(([name, sample]) => <li key={name}><button type="button" onClick={() => { setText(sample); send(sample); }}>{name}</button></li>)}</ul>
         </form>
-        <Section title="Decisions" note="This session only. Message text never goes into the log."
-          action={<button disabled={!log.length} onClick={() => save("decisions.jsonl", toJsonl(log))}><Download size={15} />Export</button>}>
-          {log.length === 0 ? <Empty icon={Radio} title="No requests yet">Send one above, or connect your product.</Empty> : (
+        <Section title="Decisions" action={<button disabled={!log.length} onClick={() => save("decisions.jsonl", toJsonl(log))}><Download size={15} />Export</button>}>
+          {log.length === 0 ? <Empty icon={Radio} title="No requests yet">Send one above</Empty> : (
             <table className="rows">
               <thead><tr><th>Time</th><th>Decision</th><th>Reason</th><th className="wide">Model</th><th className="end">Added delay</th></tr></thead>
               <tbody>
@@ -80,7 +80,7 @@ export default function Production({ policy, log, ready, onSend }: Props) {
             </table>
           )}
         </Section>
-        <Section title="Connect a product" note="Kavach speaks the OpenAI API, so the product only needs a new address."><pre className="pad">{CONNECT}</pre></Section>
+        <details className="setup"><summary>Connect your product</summary><pre className="pad">{CONNECT}</pre></details>
       </div>
       <aside className="detail">
         {current ? (
@@ -96,10 +96,10 @@ export default function Production({ policy, log, ready, onSend }: Props) {
             <h3>Sent to {current.model}</h3>
             <blockquote className={current.verdict.action}>{current.verdict.sees === null ? <span className="soft">Nothing. It stopped here.</span> : <Marked pieces={seenPieces(current.verdict.sees)} />}</blockquote>
             {current.verdict.rules.some((r) => r.check !== "custom" && r.clauses.length) && (
-              <><h3>Required by</h3><ul>{[...new Set(current.verdict.rules.filter((r) => r.check !== "custom").flatMap((r) => r.clauses))].map((c) => <li key={c}>{c}</li>)}</ul></>
+              <details><summary>Clauses behind this</summary><ul>{[...new Set(current.verdict.rules.filter((r) => r.check !== "custom").flatMap((r) => r.clauses))].map((c) => <li key={c}>{c}</li>)}</ul></details>
             )}
           </>
-        ) : <Empty icon={ScanEye} title="Pick a request">You'll see each check it went through.</Empty>}
+        ) : <Empty icon={ScanEye} title="No request">Its checks appear here</Empty>}
       </aside>
     </div>
   );

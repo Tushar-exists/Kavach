@@ -16,7 +16,12 @@ jobs:
       - run: ruff check . && ruff format --check .
       - run: pytest -q
       - run: python -m kavach.redteam --min-block 0.8 --max-false 0.05
-      - name: The console shows the current scores
+      - uses: actions/checkout@v4
+        with:
+          repository: Tushar-exists/Minor_Syn
+          ref: 39f26181d53cee60652adc0e7bdbb2de7f2f97bd
+          path: synapse
+      - name: The console shows current results
         run: python web/export.py && git diff --exit-code web/src
   studio:
     runs-on: ubuntu-latest
@@ -44,7 +49,7 @@ jobs:
         uses: ./
         continue-on-error: true
         with:
-          path: examples/loan-agent
+          path: tests/sample
       - run: test "${{ steps.sample.outcome }}" = failure
       - run: npm test
         working-directory: vscode

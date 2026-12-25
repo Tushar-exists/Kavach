@@ -1,4 +1,4 @@
-import { Check, Crosshair, Download, FileText, X } from "lucide-react";
+import { BadgeCheck, Boxes, Check, Crosshair, DoorClosedLocked, DoorOpen, Download, FileText, FlaskConical, Gauge, IdCard, KeyRound, ScrollText, ShieldAlert, Syringe, Terminal, Waypoints, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { CHECKS } from "../policy";
 import type { Project, Score } from "../types";
@@ -23,14 +23,20 @@ jobs:
         with:
           sarif_file: \${{ steps.kavach.outputs.sarif }}`;
 
+const ICONS: Record<string, LucideIcon> = {
+  model: BadgeCheck, secret: KeyRound, gateway: Waypoints, limits: Gauge, output_execution: Terminal,
+  injection: Syringe, model_supply: Boxes, logging: ScrollText, personal_data: IdCard, evaluation: FlaskConical,
+};
+
 interface Props {
   project: Project;
   policy: string;
   blocking: number;
   engine: Engine;
+  onFile: (path: string) => void;
 }
 
-export default function Release({ project, policy, blocking, engine }: Props) {
+export default function Release({ project, policy, blocking, engine, onFile }: Props) {
   const { report } = project;
   const [scores, setScores] = useState<Score[] | null>(null);
   const [running, setRunning] = useState(false);
@@ -57,36 +63,32 @@ export default function Release({ project, policy, blocking, engine }: Props) {
   return (
     <div className="page">
       <div className="verdict">
-        <h2>{blocking ? `The gate is closed: ${blocking} to fix` : "The gate is open"}</h2>
-        <p>{report.files} files checked. A finding at <b>{report.fail_on}</b> or above stops the release.</p>
+        <h2 className={blocking ? "shut" : "clear"}>{blocking ? <DoorClosedLocked size={28} /> : <DoorOpen size={28} />}{blocking ? "Release blocked" : "Clear to release"}</h2>
         <div className="actions">
-          <button className="primary" onClick={() => save(`${file}-ai-governance.html`, report.html)}><FileText size={15} />Download report</button>
+          <button className="primary" onClick={() => save(`${file}-ai-governance.html`, report.html)}><FileText size={15} />Report</button>
           <button onClick={() => save(`${file}.sarif`, report.sarif)}><Download size={15} />SARIF</button>
         </div>
       </div>
-      <Section title="Release checks">
-        <table>
-          <thead><tr><th>Area</th><th>Result</th><th className="wide">What was found</th></tr></thead>
-          <tbody>
-            {areas.map(({ check, found, blocks }) => (
-              <tr key={check}>
-                <td>{CHECKS[check]}</td>
-                <td><span className={`result ${blocks ? "stop" : found.length ? "note" : "pass"}`}>{blocks ? <X size={14} /> : <Check size={14} />}{blocks ? "Fails" : found.length ? "Passes, with notes" : "Passes"}</span></td>
-                <td className="wide soft">{[...new Set(found.map((f) => f.detail))].slice(0, 3).join(". ") || "Nothing"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Section>
-      <Section title="Attack test" note="Sends 240 attacks and 180 normal requests, none of them used in training, through your current policy."
-        action={<button onClick={attack} disabled={engine.status !== "ready" || running}><Crosshair size={15} />{running ? "Running 420 prompts" : "Run attack test"}</button>}>
+      <ul className="gate">
+        {areas.map(({ check, found, blocks }) => {
+          const Icon = ICONS[check] ?? ShieldAlert;
+          return (
+            <li key={check} className={blocks ? "stop" : found.length ? "note" : "pass"}>
+              <a href={found.length ? "#development" : undefined} title={[...new Set(found.map((f) => f.detail))].join("\n")} onClick={() => found[0] && onFile(found[0].path)}>
+                <Icon size={18} /><b>{CHECKS[check]}</b><strong>{found.length || <Check size={18} aria-label="Passes" />}</strong>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+      <Section title="Attack test" action={<button onClick={attack} disabled={engine.status !== "ready" || running}><Crosshair size={15} />{running ? "Attacking" : "Run on my policy"}</button>}>
         {error && <p className="error pad">{error}</p>}
         <Detection scores={scores} />
       </Section>
-      <Section title="Block it in GitHub" note="Add this file as .github/workflows/kavach.yml. Findings then show up on the pull request."
-        action={<button onClick={() => save("kavach.yml", WORKFLOW)}><Download size={15} />Download</button>}>
+      <details className="setup"><summary>Add this gate to GitHub</summary>
+        <button onClick={() => save("kavach.yml", WORKFLOW)}><Download size={15} />.github/workflows/kavach.yml</button>
         <pre className="pad">{WORKFLOW}</pre>
-      </Section>
+      </details>
     </div>
   );
 }

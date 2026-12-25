@@ -24,7 +24,7 @@ export default function Inventory({ project, onApprove }: { project: Project; on
                   return (
                     <tr key={name}>
                       <td className="name">{kind === "model" ? <code>{name}</code> : name}</td>
-                      <td className="soft"><code>{uses.map((c) => `${c.path}:${c.line}`).slice(0, 3).join(", ")}{uses.length > 3 && ` and ${uses.length - 3} more`}</code></td>
+                      <td className="soft"><code>{[...new Set(uses.map((c) => c.path.split("/").at(-1)))].join(", ")}</code></td>
                       {kind === "model" && (
                         <td className="end">{approved
                           ? <span className="result pass"><Check size={14} />Approved</span>

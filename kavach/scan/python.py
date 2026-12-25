@@ -4,6 +4,8 @@ from collections.abc import Iterator
 from .catalogue import MODEL, component
 
 CLIENTS = {"OpenAI", "AsyncOpenAI", "Anthropic", "AsyncAnthropic", "Groq", "AsyncGroq"}
+CHAT_CLIENTS = {"ChatOpenAI", "ChatAnthropic", "ChatGoogleGenerativeAI", "ChatGroq"}  # LangChain
+ADDRESSES = {"base_url", "openai_api_base", "anthropic_api_url"}
 CALLS = (
     "chat.completions.create",
     "responses.create",
@@ -116,7 +118,9 @@ class PythonFile(ast.NodeVisitor):
             self._model(node.args[0], loaded=True)
         if is_model_call(node):
             self._model_call(node, given)
-        if last in CLIENTS and not {"base_url", None} & given.keys():
+        if last in CHAT_CLIENTS and not (LIMITS | {None}) & given.keys():
+            self._hit("KV-SCAN-04", node, f"{last}() sets no limit on output")
+        if last in CLIENTS | CHAT_CLIENTS and not (ADDRESSES | {None}) & given.keys():
             self._hit("KV-SCAN-03", node, f"{last}() talks to the provider directly")
         self._loading(node, name, last, given)
         self._execution(node, name, last)
