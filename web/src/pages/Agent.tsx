@@ -54,9 +54,9 @@ export default function Agent({ project, policy, text, engine: { status, call },
               <div key={result.decision + scene.name} className="flex flex-1 animate-step flex-col">
                 <strong className={`mb-2 flex items-center gap-3 text-[28px] leading-9 font-semibold ${decision.color}`}><decision.icon size={28} />{decision.label}</strong>
                 <p className="mb-6 text-base">{result.reason || "Nothing in your policy stops it."}</p>
-                {result.arguments && result.decision !== "stopped early" && <div className="mt-auto border-t border-line pt-4"><h3 className="mb-2 text-[13px] text-soft">{result.decision === "allow" ? "The tool gets" : "Even if a person approves, the tool gets"}</h3><Arguments values={result.arguments} /></div>}
+                {result.arguments && (result.decision === "allow" || result.decision === "ask") && <div className="mt-auto border-t border-line pt-4"><h3 className="mb-2 text-[13px] text-soft">{result.decision === "allow" ? "The tool gets" : "Even if a person approves, the tool gets"}</h3><Arguments values={result.arguments} /></div>}
               </div>
-            ) : <p className="text-soft">{error || (status === "failed" ? "Python couldn't start in this browser." : "Starting Python in your browser")}</p>}
+            ) : <p className="text-soft">{error || (status === "failed" ? "Python couldn't start in this browser." : status === "ready" ? "Checking" : "Starting Python in your browser")}</p>}
           </div>
         </div>
       </Section>
