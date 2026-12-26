@@ -11,7 +11,7 @@
 **[Open the live console](https://tushar-exists.github.io/Kavach/)** and paste any public GitHub repository. The Python code runs inside your browser, so nothing is uploaded.
 
 <p align="center">
-  <a href="https://tushar-exists.github.io/Kavach/"><img src="assets/console.png" alt="The Kavach console showing seven things to fix before Synapse can ship, and its model calls going around the gateway" width="100%"></a>
+  <a href="https://tushar-exists.github.io/Kavach/"><img src="assets/console.png" alt="The Kavach console. Seven things to fix before Synapse can ship, and an agent tricked by an email held before it can send an Aadhaar number" width="100%"></a>
 </p>
 
 | Stage | What Kavach does | How you use it |
@@ -167,7 +167,7 @@ kavach/
   pii.py         finds, masks and restores personal data
   audit.py       tamper-evident log
   redteam.py     scoring, and the gate CI runs on every push
-web/             the console: React, TypeScript, Three.js
+web/             the console: React, TypeScript, Tailwind
 vscode/          the editor extension
 action.yml       the GitHub Action
 ```

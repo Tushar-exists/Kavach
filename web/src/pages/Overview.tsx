@@ -1,123 +1,54 @@
-import { Activity, ArrowRight, Check, FolderOpen, GitBranch, KeyRound, Lock, Package, SquareCode, type LucideIcon } from "lucide-react";
-import { lazy, Suspense, useRef, useState, type FormEvent } from "react";
-import { systemMap, type SystemMap } from "../map";
-import { fromFolder, fromGitHub, repository } from "../source";
-import type { Decision, Files, Project } from "../types";
-import { Fallback, Section } from "../ui";
-
-const Flow = lazy(() => import("../Flow"));
-const ROW = 40;
+import { ArrowRight, Bot, Check, CodeXml, DoorClosed, DoorOpen, RotateCcw, type LucideIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Call } from "../Call";
+import { FindingDrawer, ProblemTable } from "../Finding";
+import held from "../held.json";
+import { SEVERITIES } from "../policy";
+import scenes from "../scenes.json";
+import type { Judged, Project } from "../types";
+import { Button, Empty, look, Mark, Section } from "../ui";
 
 interface Props {
   project: Project;
   blocking: number;
-  log: Decision[];
-  ready: boolean;
-  scanning: boolean;
-  onOpen: (name: string, files: Files) => Promise<void>;
-  onFile: (path: string) => void;
+  chosen: string;
+  onChoose: (key: string) => void;
 }
 
-export default function Overview({ project, blocking, log, ready, scanning, onOpen, onFile }: Props) {
-  const { report } = project;
-  const map = systemMap(report);
-  const tall = Math.max(5, map.files.length, map.targets.length) * ROW;
-
+export default function Overview({ project, blocking, chosen, onChoose }: Props) {
+  const [replay, setReplay] = useState(0);
+  const { findings, files } = project.report;
+  const worst = [...findings].sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity));
   return (
-    <div className="page">
-      <Connect ready={ready} onOpen={onOpen} />
-
-      <div className="verdict">
-        <h2>{blocking ? `${blocking} to fix before ${project.name} can ship` : `${project.name} can ship`}</h2>
-        {report.findings.length > 0 && <a className="button primary" href="#development">Start fixing<ArrowRight size={15} /></a>}
+    <>
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        <h2 className="text-[28px] leading-9 font-semibold tracking-[-0.01em]">{blocking ? <>{blocking} to fix before {project.name} can ship</> : <>{project.name} can ship</>}</h2>
+        {findings.length > 0 && <a className={look("main")} href="#development">Start fixing<ArrowRight size={16} /></a>}
       </div>
 
-      <ol className="stages">
-        <Stage href="#development" name="Development" icon={SquareCode} count={report.findings.length} state={report.findings.length ? "open" : "done"} />
-        <Stage href="#release" name="Pre-production" icon={Package} count={blocking} state={blocking ? "stop" : "done"} />
-        <Stage href="#production" name="Production" icon={Activity} count={log.length} state={log.length ? "done" : "idle"} />
+      <ol className="mb-12 grid md:grid-cols-[168px_168px_1fr]">
+        <Stop icon={CodeXml} name="Code" href="#development" line="bg-[#b9c5c7]"><b className="block text-[32px] leading-10 font-semibold">{findings.length}</b><span className="text-soft">{findings.length ? "findings" : "findings, all clear"}<br />in {files} files</span></Stop>
+        <Stop icon={blocking ? DoorClosed : DoorOpen} name="Release" href="#release" line="bg-safe" tone={blocking ? "bg-stop text-white" : "bg-pass text-white"}><b className={`block text-[32px] leading-10 font-semibold ${blocking ? "text-stop" : "text-pass"}`}>{blocking ? "Blocked" : "Clear"}</b><span className="text-soft">{blocking ? `by ${blocking} of them` : "to release"}</span></Stop>
+        <Stop icon={Bot} name="Live" href="#tools" tone="bg-safe text-white">
+          <Call key={replay} scene={scenes[0]} judged={held as Judged} />
+          <p className="mt-3 flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-soft"><Mark className="size-4" />An example attack, stopped by Kavach's own code</span>
+            <span className="flex gap-1"><Button look="quiet" icon={RotateCcw} onClick={() => setReplay(replay + 1)}>Replay</Button><a className={look()} href="#tools">Try your own</a></span></p>
+        </Stop>
       </ol>
 
-      {map.targets.length > 0 && (
-        <Section title="AI calls" action={<ul className="legend">
-          <li className="gateway">Protected</li><li className="around">Unprotected</li><li className="bad">Not approved</li>
-        </ul>}>
-          <div className="flow" style={{ minHeight: tall }}>
-            <ul>{map.files.map((file) => <li key={file}><a href="#development" title={file} onClick={() => onFile(file)}>{file.split("/").at(-1)}</a></li>)}</ul>
-            <div aria-hidden="true">
-              <Fallback to={<Lines map={map} tall={tall} />}><Suspense fallback={null}><Flow map={map} tall={tall} busy={scanning} /></Suspense></Fallback>
-            </div>
-            <ul>{map.targets.map(({ name, approved }) => <li key={name}><a href="#inventory" title={name} className={approved ? "" : "bad"}>{name}</a></li>)}</ul>
-          </div>
-        </Section>
-      )}
-    </div>
+      <Section title="Fix these first" action={findings.length > 0 && <a className={look("quiet")} href="#development">See all {findings.length}<ArrowRight size={16} /></a>}>
+        {findings.length ? <ProblemTable project={project} findings={worst} onChoose={onChoose} /> : <Empty icon={Check} title="Nothing to fix">{files} files checked</Empty>}
+      </Section>
+      {chosen && <FindingDrawer project={project} findings={worst} chosen={chosen} onChoose={onChoose} />}
+    </>
   );
 }
 
-/** The same map without WebGL. */
-const Lines = ({ map, tall }: { map: SystemMap; tall: number }) => (
-  <svg viewBox={`0 0 100 ${tall}`} preserveAspectRatio="none">
-    {map.links.map(({ from, to }) => {
-      const [y1, y2] = [from, to].map((row) => ROW * (row + 0.5));
-      const { approved, route } = map.targets[to];
-      return <path key={`${from}-${to}`} className={approved ? route : "bad"} d={`M0 ${y1}C50 ${y1} 50 ${y2} 100 ${y2}`} />;
-    })}
-  </svg>
+/** One stop on the line from code to live. The line runs across on a desk and down on a phone. */
+const Stop = ({ icon: Icon, name, href, tone = "bg-ink text-white", line, children }: { icon: LucideIcon; name: string; href: string; tone?: string; line?: string; children: ReactNode }) => (
+  <li className="relative pb-6 pl-14 md:pb-0 md:pl-0">
+    {line && <i className={`absolute top-9 bottom-0 left-[17px] w-0.5 md:top-[17px] md:right-0 md:bottom-auto md:left-9 md:h-0.5 md:w-auto ${line}`} />}
+    <a href={href} className="group mb-3 flex items-center gap-3 font-semibold md:mb-4"><span className={`relative grid size-9 place-items-center rounded-full max-md:absolute max-md:left-0 ${tone}`}><Icon size={18} /></span><span className="relative bg-white pr-3 group-hover:underline max-md:leading-9">{name}</span></a>
+    {children}
+  </li>
 );
-
-const Stage = ({ href, name, icon: Icon, count, state }: { href: string; name: string; icon: LucideIcon; count: number; state: string }) => (
-  <li className={state}><a href={href}><Icon size={18} /><b>{name}</b><strong>{state === "done" && !count ? <Check size={26} aria-label="Clear" /> : count || "–"}</strong></a></li>
-);
-
-function Connect({ ready, onOpen }: Pick<Props, "ready" | "onOpen">) {
-  const [input, setInput] = useState("");
-  const [token, setToken] = useState("");
-  const [secret, setSecret] = useState(false);
-  const [note, setNote] = useState("");
-  const [error, setError] = useState("");
-  const folder = useRef<HTMLInputElement>(null);
-
-  async function run(open: () => Promise<[string, Files]>) {
-    setError("");
-    try {
-      const [name, files] = await open();
-      setNote("Scanning");
-      await onOpen(name, files);
-    } catch (problem) {
-      setError((problem as Error).message);
-    }
-    setNote("");
-  }
-
-  function connect(event: FormEvent) {
-    event.preventDefault();
-    const repo = repository(input);
-    if (!repo) return setError("Enter a repository as owner/name, or paste its GitHub link.");
-    setNote("Asking GitHub");
-    run(async () => [repo, await fromGitHub(repo, token.trim(), setNote)]);
-  }
-
-  return (
-    <form className="connect" onSubmit={connect}>
-      <div className="field"><GitBranch size={16} />
-        <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Paste a GitHub link" aria-label="GitHub repository" spellCheck={false} />
-      </div>
-      {secret && (
-        <div className="field"><KeyRound size={16} />
-          <input type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Read-only access token" aria-label="GitHub access token" autoComplete="off" />
-        </div>
-      )}
-      <button className="primary" disabled={!ready || !!note}>{note || (ready ? "Scan" : "Starting")}</button>
-      <button type="button" disabled={!ready || !!note} onClick={() => folder.current?.click()}><FolderOpen size={15} />Folder</button>
-      <input ref={folder} type="file" hidden {...{ webkitdirectory: "" }} onChange={(e) => {
-        const chosen = e.target.files;
-        if (chosen?.length) run(async () => { const { name, files } = await fromFolder(chosen); return [name, files]; });
-      }} />
-      <p role="status" className={error ? "error" : ""}>
-        {error || <><Lock size={13} />Stays in your browser</>}
-        {!secret && <button type="button" className="link" onClick={() => setSecret(true)}>Private repo?</button>}
-      </p>
-    </form>
-  );
-}

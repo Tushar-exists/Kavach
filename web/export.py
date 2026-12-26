@@ -1,6 +1,7 @@
 """Writes the numbers and framework text the console shows, straight from the Python code."""
 
 import json
+import runpy
 from pathlib import Path
 
 import yaml
@@ -93,6 +94,14 @@ def agents() -> dict:
     }
 
 
+def held() -> dict:
+    """The first scene, decided by the real code, so the opening page needn't wait for Python."""
+    scene = json.loads((SRC / "scenes.json").read_text("utf-8"))[0]
+    agent = runpy.run_path(str(SRC.parent / "public/bridge.py"))["agent"]
+    policy = (SRC.parent / "start-policy.yaml").read_text("utf-8")
+    return agent(scene["said"], scene["read"], scene["tool"], scene["arguments"], policy)
+
+
 def save(name: str, data: dict) -> None:
     text = json.dumps(data, ensure_ascii=False, indent=1)
     (SRC / name).write_text(text + "\n", encoding="utf-8")
@@ -103,4 +112,5 @@ if __name__ == "__main__":
     save("results.json", results(yaml.safe_load(prompts)))
     save("frameworks.json", {i: {k: f[k] for k in SHOWN} for i, f in FRAMEWORKS.items()})
     save("agents.json", agents())
+    save("held.json", held())
     save("sample.json", sample(SRC.parents[1] / "synapse"))

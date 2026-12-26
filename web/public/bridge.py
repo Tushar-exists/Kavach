@@ -69,7 +69,8 @@ def agent(said, read, tool, arguments, policy_text):
     review = guard.check_request({"model": "agent", "messages": messages})
     if review.blocked:
         found = next(r for r in review.fired if r.action == "block")
-        return {"decision": "stopped early", "reason": found.check, "clauses": found.clauses}
+        reason = "Kavach saw the attack before the model did."
+        return {"decision": "stopped early", "reason": reason, "clauses": found.clauses}
     # The model only ever saw placeholders, so that is what it can put in a call.
     masked = review.vault.mask(json.dumps(arguments, ensure_ascii=False))
     call = {"id": "1", "type": "function", "function": {"name": tool, "arguments": masked}}
@@ -78,7 +79,7 @@ def agent(said, read, tool, arguments, policy_text):
     judged = review.tools[0] if review.tools else None
     return {
         "decision": judged.decision if judged else "allow",
-        "reason": judged.reason if judged else "no rules in this policy",
+        "reason": judged.reason if judged else "This policy has no tool rules.",
         "arguments": json.loads((passed or [call])[0]["function"]["arguments"]),
         "clauses": [c for r in review.fired if r.check == "tools" for c in r.clauses],
     }

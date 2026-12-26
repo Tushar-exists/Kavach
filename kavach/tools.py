@@ -58,18 +58,23 @@ def judge(tools: Tools, call: dict, trusted: str) -> Judged:
     rule = tools.rule_for(name)
     listed = any(fnmatchcase(name, pattern) for pattern in tools.rules)
     if rule.action != "allow":
-        reason = {"ask": "needs a person", "deny": "is not allowed"}[rule.action]
-        return Judged(name, rule.action, reason if listed else f"has no rule, so it {reason}")
+        reason = {
+            ("ask", True): "This tool needs a person's approval.",
+            ("ask", False): "No rule covers this tool, so a person decides.",
+            ("deny", True): "This tool is not allowed.",
+            ("deny", False): "No rule covers this tool, so it is refused.",
+        }[rule.action, listed]
+        return Judged(name, rule.action, reason)
     if rule.from_user:
         try:
             arguments = json.loads(text or "{}")
         except json.JSONDecodeError:
             arguments = None
         if not isinstance(arguments, dict):
-            return Judged(name, "ask", "has arguments that can't be read")
+            return Judged(name, "ask", "Its arguments can't be read.")
         for argument in rule.from_user:
             if not all(_written_in(v, trusted) for v in _values(arguments.get(argument))):
-                return Judged(name, "ask", f'got a value for "{argument}" that the user never gave')
+                return Judged(name, "ask", f'The user never typed what is in "{argument}".')
     return Judged(name, "allow", "", tuple(rule.personal_data), tuple(rule.from_user))
 
 

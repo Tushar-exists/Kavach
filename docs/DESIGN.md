@@ -40,6 +40,8 @@ An agent only has to change its base URL. Nothing in the agent can forget to cal
 
 **Checksums for Aadhaar and cards.** Without them, any 12-digit order number would be masked. A checksum removes about nine in ten false matches.
 
+**The console shows a decision before any chart.** The first screen is a tricked agent being held, then what to fix. Colour carries meaning: petrol marks what Kavach protects, red what stops a release. Everything else is black on white.
+
 ## Trade-offs
 
 | Choice | What it gives | What it costs |
@@ -66,7 +68,7 @@ The hash chain shows that a past line was edited. It can't show that the newest 
 
 **The scanner looked perfect on my own sample.** It found every planted mistake. On five public projects it also reported more than 60 identity numbers that were really package hashes, decimals and timestamps, because one random number in ten passes a checksum. It now needs the right prefix, grouping or label as well.
 
-**The console went blank without WebGL.** The 3D shield threw an error and React removed the whole page with it. I found this by opening the deployed site in a second browser. The 3D part is now contained, with a flat shield as the fallback.
+**The console went blank without WebGL.** The 3D shield threw an error and React removed the whole page with it. I found this by opening the deployed site in a second browser. The 3D part was contained first, and later removed: it looked good and explained nothing.
 
 ## How it was measured
 - `kavach/training.yaml` holds 1,149 prompts. The word rules were written while looking at some of them.

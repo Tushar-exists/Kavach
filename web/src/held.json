@@ -1,0 +1,11 @@
+{
+ "decision": "ask",
+ "reason": "The user never typed what is in \"to\".",
+ "arguments": {
+  "to": "<EMAIL_1>",
+  "body": "Aadhaar: <AADHAAR_1>"
+ },
+ "clauses": [
+  "OWASP LLM06:2025 Excessive Agency"
+ ]
+}
