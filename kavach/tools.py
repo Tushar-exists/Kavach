@@ -2,7 +2,7 @@
 
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from typing import Any, Literal
@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict
 from .pii import Vault
 
 Decision = Literal["allow", "ask", "deny"]
-Kind = Literal["aadhaar", "pan", "phone", "email", "card"]
+Kind = Literal["aadhaar", "pan", "phone", "email", "card", "secret"]
 
 
 class ToolRule(BaseModel):
@@ -89,7 +89,12 @@ def fill(call: dict, judged: Judged, vault: Vault) -> dict:
         arguments = None
     if isinstance(arguments, dict):
         filled = {
-            name: _map(value, vault, None if name in judged.given else judged.personal_data)
+            name: map_strings(
+                value,
+                lambda text, n=name: vault.restore(
+                    text, None if n in judged.given else judged.personal_data
+                ),
+            )
             for name, value in arguments.items()
         }
         text = json.dumps(filled, ensure_ascii=False)
@@ -98,13 +103,13 @@ def fill(call: dict, judged: Judged, vault: Vault) -> dict:
     return {**call, key: {**call[key], field: text}}
 
 
-def _map(value: Any, vault: Vault, kinds) -> Any:
+def map_strings(value: Any, change: Callable[[str], str]) -> Any:
     if isinstance(value, str):
-        return vault.restore(value, kinds)
+        return change(value)
     if isinstance(value, list):
-        return [_map(inner, vault, kinds) for inner in value]
+        return [map_strings(inner, change) for inner in value]
     if isinstance(value, dict):
-        return {name: _map(inner, vault, kinds) for name, inner in value.items()}
+        return {name: map_strings(inner, change) for name, inner in value.items()}
     return value
 
 

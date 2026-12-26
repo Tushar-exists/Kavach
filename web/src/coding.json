@@ -1,0 +1,21 @@
+{
+ "mask": [
+  "secret",
+  "aadhaar",
+  "pan",
+  "card"
+ ],
+ "hold_commands": [
+  "rm -rf /",
+  "rm -rf ~",
+  "git push *--force",
+  "git push *-f",
+  "curl *| sh",
+  "curl *| bash",
+  "wget *| sh",
+  "wget *| bash",
+  "drop table",
+  "drop database",
+  "terraform destroy"
+ ]
+}

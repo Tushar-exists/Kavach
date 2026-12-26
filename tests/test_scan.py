@@ -121,3 +121,11 @@ def test_sarif_gives_every_result_a_file_and_a_known_rule(sample):
         place = result["locations"][0]["physicalLocation"]
         assert result["ruleId"] in known
         assert place["artifactLocation"]["uri"] and place["region"]["startLine"] > 0
+
+
+def test_files_come_in_the_same_order_on_every_system(tmp_path):
+    for name in ("b.py", "A.py", "aa.py", "C/z.py"):
+        path = tmp_path / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("x = 1\n", encoding="utf-8")
+    assert list(read_project(tmp_path)) == ["A.py", "C/z.py", "aa.py", "b.py"]

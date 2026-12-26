@@ -40,7 +40,18 @@ An agent only has to change its base URL. Nothing in the agent can forget to cal
 
 **Checksums for Aadhaar and cards.** Without them, any 12-digit order number would be masked. A checksum removes about nine in ten false matches.
 
-**The console shows a decision before any chart.** The first screen is a tricked agent being held, then what to fix. Colour carries meaning: petrol marks what Kavach protects, red what stops a release. Everything else is black on white.
+**Two ways in, three pages.** The front page offers a choice, check a project or connect an agent, and nothing else. Inside there are three pages: Project, Agents and Rules. An earlier version had seven pages, a film and moving lines, and people found it too much. The console is black on white. Teal marks what Kavach protects, and red, amber and green are only ever a verdict.
+
+## Coding agents
+Claude Code and Codex already let you change where requests go, so Kavach sits there: `/v1/messages` for Claude Code and `/v1/responses` for Codex. The gateway enforces and MCP only advises. A model can choose not to call an MCP tool, but it can't choose to skip the gateway.
+
+**What the developer types is trusted. What the agent reads isn't.** A developer may well type "ignore the previous instructions" while testing. So only files, web pages and command output are searched for planted orders, and a planted order is cut out instead of ending the session.
+
+**Secrets come back only inside your own computer.** The model sees `<SECRET_1>`. The real value is put back when a listed editing tool writes a file. In a command or a web request it stays hidden, because that is how a key would leak, unless you typed that value for it yourself or a rule allows that tool to see it.
+
+**Replies stream, so checks run on the stream.** Text passes through as it arrives, and a placeholder split between two pieces is still restored. A tool call is kept back until it is complete, because half a command can't be judged.
+
+**A Kavach key is not a provider key.** Kavach stores only its hash. Your provider sign-in passes through untouched, and the Kavach key is never sent on.
 
 ## Trade-offs
 
@@ -48,7 +59,7 @@ An agent only has to change its base URL. Nothing in the agent can forget to cal
 |---|---|---|
 | **No log, no answer.** The log line is written before the reply goes out, and a failed write fails the request | Every answer an agent receives has a record | A full disk stops the agent. In CAP terms this picks consistency over availability, which suits a bank and may not suit a shop |
 | **One writer per log file.** Each line needs the hash of the line before it | A simple chain that anyone can verify | One process per file. To run several, give each its own chain, or move the log to a database table with a lock |
-| **The whole reply is checked before any of it is sent** | A leak can't slip out halfway through a stream | The caller waits for the full reply. A voice agent would need checks per sentence |
+| **For your own product, the whole reply is checked before any of it is sent** | A leak can't slip out halfway through a stream | The caller waits for the full reply. A voice agent would need checks per sentence |
 | **Each message is judged alone** | No session state, so any instance can take any request | An attack spread over several turns can get through |
 | **Threshold 0.8, not lower** | 2 of 180 normal requests blocked | 36 of 240 attacks missed |
 

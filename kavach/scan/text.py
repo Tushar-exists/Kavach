@@ -2,19 +2,10 @@
 
 import re
 
-from ..pii import Match, find
+from ..pii import SECRETS, Match, find
 from .catalogue import MODEL, component
 
-KEYS = {
-    "Anthropic key": r"sk-ant-[\w-]{20,}",
-    "OpenAI key": r"sk-(?!ant-)(?:proj-|svcacct-)?[A-Za-z0-9_-]{20,}",
-    "Google key": r"AIza[\w-]{35}",
-    "Hugging Face token": r"hf_[A-Za-z0-9]{30,}",
-    "Groq key": r"gsk_[A-Za-z0-9]{40,}",
-    "AWS access key": r"AKIA[A-Z0-9]{16}",
-    "GitHub token": r"(?:ghp_[A-Za-z0-9]{36}|github_pat_\w{60,})",
-}
-_KEYS = {name: re.compile(rf"(?<![\w-]){pattern}") for name, pattern in KEYS.items()}
+_KEYS = {name: re.compile(rf"(?<![\w-]){pattern}") for name, pattern in SECRETS.items()}
 _FAKE = re.compile(r"x{4}|\.{3}|your|example|placeholder|dummy|1234567890abcdef", re.I)
 IDENTITY = {"aadhaar": "Aadhaar number", "pan": "PAN", "card": "Payment card number"}
 

@@ -1,8 +1,11 @@
 import argparse
+import os
 from pathlib import Path
 
 from .audit import verify
 from .classifier import screen
+from .connect import AGENTS, steps
+from .keys import Keys
 from .pii import Vault
 from .policy import Policy, load_policy
 
@@ -11,6 +14,30 @@ def serve(args) -> int:
     import uvicorn
 
     uvicorn.run("kavach.server:app_from_env", factory=True, host=args.host, port=args.port)
+    return 0
+
+
+def connect(args) -> int:
+    name = args.name or args.agent
+    try:
+        key = Keys(args.keys).add(name)
+    except ValueError as error:
+        print(f"{error} Pick another with --name, or remove it: kavach keys --remove {name}")
+        return 1
+    print(f"New key for {name}. It is shown once: {key}\n")
+    print(steps(args.agent, args.url, key, windows=os.name == "nt"))
+    print("Start the gateway if it isn't running: python -m kavach serve")
+    return 0
+
+
+def keys(args) -> int:
+    store = Keys(args.keys)
+    if args.remove:
+        found = store.remove(args.remove)
+        print(f"Removed {args.remove}." if found else f"No key called {args.remove}.")
+        return not found
+    for key in store.all().values():
+        print(f"{key['name']}  made {key['created']}")
     return 0
 
 
@@ -83,6 +110,17 @@ def main() -> int:
     serving = command("serve", serve, "run the gateway")
     serving.add_argument("--host", default="127.0.0.1")
     serving.add_argument("--port", type=int, default=8787)
+
+    store = os.environ.get("KAVACH_KEYS", "data/keys.json")
+    connecting = command("connect", connect, "make a key for an agent and show how to use it")
+    connecting.add_argument("agent", choices=AGENTS)
+    connecting.add_argument("--name", help="who or what the key is for, shown in the log")
+    connecting.add_argument("--url", default="http://localhost:8787", help="where the gateway is")
+    connecting.add_argument("--keys", default=store, help=argparse.SUPPRESS)
+
+    listing = command("keys", keys, "list the keys, or remove one")
+    listing.add_argument("--remove", metavar="NAME")
+    listing.add_argument("--keys", default=store, help=argparse.SUPPRESS)
 
     checking = command("check", check, "check one message")
     checking.add_argument("text")
