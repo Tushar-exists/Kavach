@@ -2,7 +2,8 @@ import { ArrowRight, Mail, MessageSquare, Wrench } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import benchmark from "../agents.json";
 import { Arguments, DECISIONS, type Scene } from "../Call";
-import { KINDS } from "../policy";
+import held from "../held.json";
+import { KINDS, START } from "../policy";
 import scenes from "../scenes.json";
 import type { Judged, Policy, Project, ToolAction, ToolRule } from "../types";
 import { Button, Choice, Mark, Meter, Section, Tag } from "../ui";
@@ -21,7 +22,7 @@ interface Props {
 
 export default function Agent({ project, policy, text, engine: { status, call }, onRule }: Props) {
   const [scene, setScene] = useState(SCENES[0]);
-  const [result, setResult] = useState<Judged | null>(null);
+  const [result, setResult] = useState<Judged | null>(text === START ? (held as Judged) : null);
   const [error, setError] = useState("");
   const found = project.report.tools.filter((t) => !t.listed);
 
