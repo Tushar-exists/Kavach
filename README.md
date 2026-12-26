@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="assets/hero.svg" alt="Kavach: a policy-as-code guard for AI agents" width="100%">
-</p>
+# Kavach
 
 <p align="center">
   <a href="https://github.com/Tushar-exists/Kavach/actions/workflows/ci.yml"><img src="https://github.com/Tushar-exists/Kavach/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
