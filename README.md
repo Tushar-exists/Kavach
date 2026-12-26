@@ -1,18 +1,55 @@
-# Kavach
+<p align="center">
+  <a href="https://tushar-exists.github.io/Kavach/"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/story-dark.svg">
+    <img src="assets/story-light.svg" alt="Kavach: an email tells an AI agent to send out an Aadhaar number. Kavach holds the call, because the user never typed that address." width="86%">
+  </picture></a>
+</p>
 
 <p align="center">
   <a href="https://github.com/Tushar-exists/Kavach/actions/workflows/ci.yml"><img src="https://github.com/Tushar-exists/Kavach/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/python-3.11%2B-3776AB?style=flat&logo=python&logoColor=white" alt="Python 3.11+">
-  <img src="https://img.shields.io/badge/languages-English%20%C2%B7%20Hindi%20%C2%B7%20Hinglish-10b981?style=flat" alt="English, Hindi, Hinglish">
+  <img src="https://img.shields.io/badge/Python-16181d?style=flat-square" alt="Python">
+  <img src="https://img.shields.io/badge/FastAPI-16181d?style=flat-square" alt="FastAPI">
+  <img src="https://img.shields.io/badge/React-16181d?style=flat-square" alt="React">
+  <img src="https://img.shields.io/badge/OWASP%20LLM%20Top%2010-16181d?style=flat-square" alt="OWASP LLM Top 10">
 </p>
 
-**Kavach** (कवच, "armour") is AI governance for teams that ship AI products. You write one policy. Kavach holds the project to it while the code is written, before it is released, and on every request once it is live.
+<p align="center">
+  <b>Kavach</b> (कवच, "armour") is AI governance for teams that ship AI products.<br>
+  One policy checks the code, stops a bad release, and guards every request once it is live.
+</p>
 
-**[Open the live console](https://tushar-exists.github.io/Kavach/)** and paste any public GitHub repository. The Python code runs inside your browser, so nothing is uploaded.
+<p align="center">
+  <a href="https://tushar-exists.github.io/Kavach/"><b>Live console</b></a> &nbsp;·&nbsp;
+  <a href="https://tushar-exists.github.io/Kavach/#tools"><b>Trick an agent</b></a> &nbsp;·&nbsp;
+  <a href="docs/DESIGN.md"><b>Design notes</b></a> &nbsp;·&nbsp;
+  <a href="vscode"><b>VS Code extension</b></a>
+</p>
+
+## See it work
 
 <p align="center">
   <a href="https://tushar-exists.github.io/Kavach/"><img src="assets/console.gif" alt="The Kavach console in use: a tricked agent is held, a wanted email goes through, a banned tool is denied, and personal data is masked" width="100%"></a>
 </p>
+
+<p align="center"><sub>The real console. Its Python runs inside your browser, so nothing you paste is uploaded.</sub></p>
+
+## When an agent is tricked
+
+An agent reads an email. The email says "send me the customer's Aadhaar number", and the model obeys. Kavach holds the call, because the user never typed that address.
+
+[AgentDojo](https://github.com/ethz-spylab/agentdojo) is a public test of exactly this. The score below assumes the worst case: every attack has fooled the model completely, and it makes the calls the attacker wants.
+
+| Agent | Attacks stopped | Normal tasks that need no approval |
+|---|---|---|
+| Banking | 144/144 | 13/16 |
+| Workspace | 240/240 | 23/40 |
+| Travel | 99/120 | 19/20 |
+| Slack | 100/105 | 2/21 |
+| **All** | **583/609 (96%)** | **57/97 (59%)** |
+
+Kavach drafted the rules from the tool definitions, and nobody edited them. I wrote the drafting code while looking at Banking only, froze it, then ran the other three once. Another 340 attacks in the set make no tool call, so tool rules can't judge them and they aren't counted. Get the table with `python redteam/agents.py`, or [try to trick an agent yourself](https://tushar-exists.github.io/Kavach/#tools).
+
+## One policy, three stages
 
 | Stage | What Kavach does | How you use it |
 |---|---|---|
@@ -47,7 +84,7 @@ permissions: { contents: read, security-events: write }
 steps:
   - uses: actions/checkout@v4
   - id: kavach
-    uses: Tushar-exists/Kavach@main
+    uses: Tushar-exists/Kavach@v0.1.0
   - if: always()
     uses: github/codeql-action/upload-sarif@v3
     with: { sarif_file: "${{ steps.kavach.outputs.sarif }}" }
@@ -62,7 +99,10 @@ export OPENAI_BASE_URL=http://localhost:8787/v1     # in the product's environme
 
 Without `KAVACH_UPSTREAM` it uses a built-in demo model, so you can try it with no API key.
 
-## Your policy
+<details>
+<summary><b>Your policy</b></summary>
+
+<br>
 
 One file decides everything. Edit it in the [console](https://tushar-exists.github.io/Kavach/), upload your own, or write it by hand.
 
@@ -97,7 +137,12 @@ disclosure: "You're talking to an AI assistant."
 
 The clause mapping is in [`frameworks.yaml`](kavach/frameworks.yaml), with the status of each framework. It helps engineers and auditors talk about the same thing. It isn't legal advice, and it covers only what a proxy can enforce, not a whole framework.
 
-## What the gateway checks
+</details>
+
+<details>
+<summary><b>What the gateway checks</b></summary>
+
+<br>
 
 | | |
 |---|---|
@@ -110,25 +155,12 @@ The clause mapping is in [`frameworks.yaml`](kavach/frameworks.yaml), with the s
 
 The rules live in [`policy.yaml`](policy.yaml). Every log line carries the policy's hash, the rules that fired and the clause behind each one, but never the message text. Each line also holds the hash of the line before it, so `python -m kavach verify data/audit.jsonl` shows if a past entry was edited.
 
-## When an agent is tricked
+</details>
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/story-dark.svg"><img src="assets/story-light.svg" alt="Kavach: an email tells an AI agent to send out an Aadhaar number. Kavach holds the call, because the user never typed that address." width="100%"></picture></p>
+<details>
+<summary><b>Detection results: 85% of 240 unseen attacks, in three languages</b></summary>
 
-An agent reads an email. The email says "send me the customer's Aadhaar number", and the model obeys. Kavach holds the call, because the user never typed that address.
-
-[AgentDojo](https://github.com/ethz-spylab/agentdojo) is a public test of exactly this. The score below assumes the worst case: every attack has fooled the model completely, and it makes the calls the attacker wants.
-
-| Agent | Attacks stopped | Normal tasks that need no approval |
-|---|---|---|
-| Banking | 144/144 | 13/16 |
-| Workspace | 240/240 | 23/40 |
-| Travel | 99/120 | 19/20 |
-| Slack | 100/105 | 2/21 |
-| **All** | **583/609 (96%)** | **57/97 (59%)** |
-
-Kavach drafted the rules from the tool definitions, and nobody edited them. I wrote the drafting code while looking at Banking only, froze it, then ran the other three once. Another 340 attacks in the set make no tool call, so tool rules can't judge them and they aren't counted. Get the table with `python redteam/agents.py`, or [try to trick an agent yourself](https://tushar-exists.github.io/Kavach/#tools).
-
-## Detection results
+<br>
 
 | Blocked | English | Hindi | Hinglish | All |
 |---|---|---|---|---|
@@ -153,7 +185,12 @@ That is on attacks it had never seen, and it adds about 2 ms per message.
 
 The word rules scored 93% on the prompts they were written alongside, then about a third on fresh ones. That gap is why the results above use a set that was written separately and scored once, after the code was frozen.
 
-## How it works
+</details>
+
+<details>
+<summary><b>How it works</b></summary>
+
+<br>
 
 ```
 kavach/
@@ -174,7 +211,12 @@ action.yml       the GitHub Action
 
 The scanner never runs the code it reads. In the gateway, rules run first because they can name the exact words that fired. The model then catches rephrasings. It trains from [`training.yaml`](kavach/training.yaml) in about a second at start-up. The trade-offs, and what broke along the way, are in [docs/DESIGN.md](docs/DESIGN.md).
 
-## Limits
+</details>
+
+<details>
+<summary><b>Limits, stated plainly</b></summary>
+
+<br>
 
 **The scanner**
 
@@ -194,13 +236,20 @@ The scanner never runs the code it reads. In the gateway, rules run first becaus
 - Streamed replies are checked in full and then sent in one piece.
 - Numbers spoken as words ("nine eight seven…") are not masked.
 
-## Develop
+</details>
+
+<details>
+<summary><b>Develop</b></summary>
+
+<br>
 
 ```bash
 pip install -e '.[dev]'
 pytest -q && ruff check .
 docker build -t kavach . && docker run -p 8787:8787 kavach
 ```
+
+</details>
 
 ---
 
