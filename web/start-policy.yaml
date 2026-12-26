@@ -1,7 +1,7 @@
 name: company-policy
 frameworks: [owasp-llm, rbi-free-ai, dpdp]
 models:
-  allow: ["gemini-2.5*", "gemini-3*", "gpt-5*", "sarvam-*"]
+  allow: ["claude-*", "gemini-2.5*", "gemini-3*", "gpt-5*", "sarvam-*"]
 custom_rules:
   - name: No promised returns
     phrases: [guaranteed returns, pakka munafa, पक्का मुनाफा]

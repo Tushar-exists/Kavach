@@ -48,8 +48,26 @@ def _digits(s: str) -> str:
     return re.sub(r"\D", "", s)
 
 
+# The formats providers use for their keys. Also read by the scanner.
+SECRETS = {
+    "Anthropic key": r"sk-ant-[\w-]{20,}",
+    "OpenAI key": r"sk-(?!ant-)(?:proj-|svcacct-)?[A-Za-z0-9_-]{20,}",
+    "Google key": r"AIza[\w-]{35}",
+    "Hugging Face token": r"hf_[A-Za-z0-9]{30,}",
+    "Groq key": r"gsk_[A-Za-z0-9]{40,}",
+    "AWS access key": r"AKIA[A-Z0-9]{16}",
+    "GitHub token": r"(?:ghp_[A-Za-z0-9]{36}|github_pat_\w{60,})",
+}
 # Earlier kinds claim their span first.
 _PATTERNS = {
+    "secret": (
+        re.compile(
+            rf"(?<![\w-])(?:{'|'.join(SECRETS.values())})"
+            r"|-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----",
+            re.S,
+        ),
+        None,
+    ),
     "email": (re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), None),
     "card": (
         re.compile(r"(?<![\d+])\d(?:[ -]?\d){12,18}(?!\d)", re.ASCII),
@@ -87,6 +105,8 @@ class Match:
 def find(text: str, kinds) -> list[Match]:
     plain, taken = _ascii_digits(text), []
     for kind, (pattern, valid) in _PATTERNS.items():
+        if kind == "secret" and kind not in kinds:
+            continue
         for m in pattern.finditer(plain):
             if valid and not valid(m.group()):
                 continue
@@ -132,6 +152,8 @@ class Vault:
 
     @staticmethod
     def _key(kind: str, value: str) -> str:
+        if kind == "secret":
+            return value
         if kind in ("email", "pan"):
             return value.lower()
         digits = _digits(_ascii_digits(value))

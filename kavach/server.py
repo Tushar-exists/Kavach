@@ -3,15 +3,21 @@ import os
 import time
 from uuid import uuid4
 
-from fastapi import FastAPI, Header
+from fastapi import FastAPI, Header, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .audit import AuditLog
 from .classifier import classify
+from .gateway import Upstreams, key_owner, routes
 from .guard import REFUSAL, Guard, Review
+from .keys import PREFIX, Keys
 from .policy import load_policy
 from .providers import DemoProvider, HttpProvider, ProviderError
+
+ANTHROPIC, OPENAI = "https://api.anthropic.com", "https://api.openai.com/v1"
+CONSOLE = "https://tushar-exists.github.io"
 
 
 class ChatRequest(BaseModel):
@@ -59,8 +65,25 @@ def _as_stream(completion: dict):
     yield "data: [DONE]\n\n"
 
 
-def create_app(guard: Guard, provider, audit: AuditLog) -> FastAPI:
+def create_app(
+    guard: Guard,
+    provider,
+    audit: AuditLog,
+    keys: Keys | None = None,
+    upstreams: Upstreams | None = None,
+) -> FastAPI:
     app = FastAPI(title="Kavach")
+    keys = keys or Keys(audit.path.with_name("keys.json"))
+    upstreams = upstreams or Upstreams(ANTHROPIC, OPENAI, {})
+    app.include_router(routes(guard.policy, audit, keys, upstreams))
+    # The console is a web page. It may read recent decisions, and nothing else.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[CONSOLE],
+        allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
+        allow_methods=["GET"],
+        allow_headers=["x-kavach-key"],
+    )
     policy_version = f"{guard.policy.name}@{guard.policy.version}"
 
     def screen_reply(completion: dict, review: Review) -> None:
@@ -76,7 +99,12 @@ def create_app(guard: Guard, provider, audit: AuditLog) -> FastAPI:
         return {"status": "ok", "policy": policy_version}
 
     @app.post("/v1/chat/completions")
-    async def chat(request: ChatRequest, authorization: str | None = Header(None)):
+    async def chat(request: ChatRequest, http: Request, authorization: str | None = Header(None)):
+        key_owner(keys, http)
+        if authorization and authorization.startswith(f"Bearer {PREFIX}"):
+            # The provider must never see a Kavach key.
+            own = upstreams.keys.get("openai")
+            authorization = f"Bearer {own}" if own else None
         request_id = f"kavach-{uuid4().hex}"
         started = time.perf_counter()
         review = guard.check_request(request.model_dump(exclude_none=True))
@@ -117,8 +145,18 @@ def create_app(guard: Guard, provider, audit: AuditLog) -> FastAPI:
 def app_from_env() -> FastAPI:
     classify("warm up")  # train now, not during the first request
     upstream = os.environ.get("KAVACH_UPSTREAM", "demo")
+    log = AuditLog(os.environ.get("KAVACH_LOG", "data/audit.jsonl"))
     return create_app(
         Guard(load_policy(os.environ.get("KAVACH_POLICY", "policy.yaml"))),
         DemoProvider() if upstream == "demo" else HttpProvider(upstream),
-        AuditLog(os.environ.get("KAVACH_LOG", "data/audit.jsonl")),
+        log,
+        Keys(os.environ.get("KAVACH_KEYS", log.path.with_name("keys.json"))),
+        Upstreams(
+            os.environ.get("KAVACH_ANTHROPIC_UPSTREAM", ANTHROPIC),
+            os.environ.get("KAVACH_OPENAI_UPSTREAM", OPENAI),
+            {
+                "anthropic": os.environ.get("ANTHROPIC_API_KEY"),
+                "openai": os.environ.get("OPENAI_API_KEY"),
+            },
+        ),
     )

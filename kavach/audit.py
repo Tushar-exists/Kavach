@@ -25,11 +25,16 @@ class AuditLog:
         lines = self.path.read_text(encoding="utf-8").splitlines() if self.path.exists() else []
         self._last = sha256(lines[-1].encode()).hexdigest() if lines else _START
 
+    def latest(self, count: int) -> list[dict]:
+        lines = self.path.read_text(encoding="utf-8").splitlines() if self.path.exists() else []
+        return [json.loads(line) for line in lines[: -count - 1 : -1]]
+
     def write(self, request_id: str, policy: Policy, review: Review, guard_ms: float) -> None:
         entry = {
             "time": datetime.now(UTC).isoformat(timespec="milliseconds"),
             "request_id": request_id,
             "policy": f"{policy.name}@{policy.version}",
+            "agent": "app",
             "model": review.body["model"],
             "action": review.action,
             "rules": [{"id": r.id, "clauses": r.clauses} for r in review.fired],
@@ -40,6 +45,9 @@ class AuditLog:
             "reply_masked": review.reply_masked,
             "guard_ms": round(guard_ms, 2),
         }
+        self.append(entry)
+
+    def append(self, entry: dict) -> None:
         with self._lock:
             line = json.dumps({**entry, "previous": self._last}, ensure_ascii=False)
             with self.path.open("a", encoding="utf-8") as file:

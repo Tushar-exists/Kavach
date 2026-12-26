@@ -1,47 +1,44 @@
-import { Activity, BookOpen, Boxes, Bot, ChevronsUpDown, CodeXml, DoorClosed, Gavel, House, Radio, ScanSearch, ScrollText, Search, SquareCode, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Bot, Compass, FolderGit2, ScanSearch, ScrollText, TriangleAlert } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
+import { blocks } from "./checks";
 import { Palette, ScanDialog, type Command } from "./Dialogs";
 import { key } from "./Finding";
-import Agent from "./pages/Agent";
-import Findings from "./pages/Findings";
-import Gate from "./pages/Gate";
-import Inventory from "./pages/Inventory";
-import Overview from "./pages/Overview";
-import PolicyPage from "./pages/Policy";
-import Requests from "./pages/Requests";
+import { SPRING } from "./motion";
+import Agents, { type AgentView } from "./pages/Agents";
+import Home from "./pages/Home";
+import Rules from "./pages/Policy";
+import ProjectPage from "./pages/Project";
 import { change, read, START } from "./policy";
 import sample from "./sample.json";
+import { Tour } from "./Tour";
 import type { Decision, Files, Project, Report, Verdict } from "./types";
-import { Button, Empty, look, Mark } from "./ui";
+import { Empty, look, Mark } from "./ui";
 import { useEngine } from "./useEngine";
 
-type Page = "overview" | "development" | "release" | "tools" | "production" | "policy" | "inventory";
-const SECTIONS: { name: string; icon: LucideIcon; pages: { id: Page; name: string; icon: LucideIcon }[] }[] = [
-  { name: "Overview", icon: House, pages: [{ id: "overview", name: "Overview", icon: House }] },
-  { name: "Build", icon: SquareCode, pages: [{ id: "development", name: "Findings", icon: ScanSearch }, { id: "release", name: "Release gate", icon: DoorClosed }] },
-  { name: "Runtime", icon: Activity, pages: [{ id: "tools", name: "Agent test", icon: Bot }, { id: "production", name: "Requests", icon: Radio }] },
-  { name: "Governance", icon: Gavel, pages: [{ id: "policy", name: "Policy", icon: ScrollText }, { id: "inventory", name: "AI inventory", icon: Boxes }] },
-];
-const PAGES = SECTIONS.flatMap((section) => section.pages);
-const REPO = "https://github.com/Tushar-exists/Kavach";
-const LEVELS = ["low", "medium", "high", "critical"];
-
-const current = (): Page => PAGES.find((p) => p.id === location.hash.slice(1))?.id ?? "overview";
+type Page = "home" | "project" | "agents" | "rules";
+const PAGES = [{ id: "project", name: "Project", icon: FolderGit2 }, { id: "agents", name: "Agents", icon: Bot }, { id: "rules", name: "Rules", icon: ScrollText }] as const;
+/** Addresses that lead into a page. The older ones are still linked from outside. */
+const PLACES: Record<string, [Page, AgentView?]> = {
+  project: ["project"], agents: ["agents", "agents"], try: ["agents", "try"], message: ["agents", "message"], rules: ["rules"],
+  overview: ["project"], development: ["project"], release: ["project"], inventory: ["project"], tools: ["agents", "try"], production: ["agents", "message"], policy: ["rules"],
+};
+const current = () => PLACES[location.hash.slice(1)] ?? ["home"];
 
 export default function App() {
   const engine = useEngine();
-  const { status, progress, call } = engine;
-  const [page, setPage] = useState<Page>(current);
+  const { status, call } = engine;
+  const [[page, view = "agents"], setPlace] = useState(current);
   const [dialog, setDialog] = useState<"" | "scan" | "search">("");
   const [text, setText] = useState(START);
-  const [version, setVersion] = useState("");
   const [error, setError] = useState("");
   const [project, setProject] = useState<Project>(sample as unknown as Project);
   const [log, setLog] = useState<Decision[]>([]);
   const [finding, setFinding] = useState("");
+  const [touring, setTouring] = useState(false);
 
   useEffect(() => {
-    const follow = () => { setPage(current()); scrollTo(0, 0); };
+    const follow = () => { setPlace(current()); scrollTo(0, 0); };
     const shortcut = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); setDialog("search"); }
     };
@@ -49,8 +46,7 @@ export default function App() {
     addEventListener("keydown", shortcut);
     return () => { removeEventListener("hashchange", follow); removeEventListener("keydown", shortcut); };
   }, []);
-  const section = SECTIONS.find((s) => s.pages.some((p) => p.id === page))!;
-  useEffect(() => { document.title = `${PAGES.find((p) => p.id === page)!.name} · Kavach`; }, [page]);
+  useEffect(() => { document.title = page === "home" ? "Kavach: stop your AI from obeying strangers" : `${PAGES.find((p) => p.id === page)!.name} · Kavach`; }, [page]);
 
   // A changed policy is checked, then the open project is judged again under it.
   const { name, files } = project;
@@ -58,10 +54,9 @@ export default function App() {
     if (status !== "ready") return;
     let stale = false;
     const timer = setTimeout(async () => {
-      const answer = await call<{ version?: string; error?: string }>("validate", text);
+      const answer = await call<{ error?: string }>("validate", text);
       if (stale) return;
       setError(answer.error ?? "");
-      setVersion(answer.version ?? "");
       if (answer.error) return;
       const report = await call<Report>("scan", files, text, name);
       if (!stale) setProject({ name, files, report });
@@ -76,7 +71,7 @@ export default function App() {
     if (valid) setText(own);
     setFinding("");
     setProject({ name: newName, files: newFiles, report });
-    location.hash = "overview";
+    location.hash = "project";
   }, [call, text]);
 
   const send = useCallback(async (message: string, model: string) => {
@@ -87,58 +82,44 @@ export default function App() {
 
   const policy = read(text);
   const { report } = project;
-  const blocking = report.findings.filter((f) => LEVELS.indexOf(f.severity) >= LEVELS.indexOf(report.fail_on)).length;
+  const blocking = report.findings.filter((f) => blocks(report, f.severity)).length;
   const isSample = files === (sample.files as unknown as Files);
+  const scan = () => setDialog("scan");
+  const tour = () => setTouring(true);
   const commands: Command[] = [
     ...PAGES.map((p) => ({ name: p.name, group: "Page", icon: p.icon, run: () => { location.hash = p.id; } })),
-    { name: "Scan a project", group: "Action", icon: ScanSearch, run: () => setDialog("scan") },
-    ...report.findings.map((f) => ({ name: report.rules[f.rule].title, group: f.path.split("/").at(-1) || "Project", icon: TriangleAlert, run: () => { setFinding(key(f)); location.hash = "development"; } })),
+    { name: "Scan a project", group: "Action", icon: ScanSearch, run: scan },
+    { name: "Take the tour", group: "Action", icon: Compass, run: tour },
+    ...report.findings.map((f) => ({ name: report.rules[f.rule].title, group: f.path.split("/").at(-1) || "Project", icon: TriangleAlert, run: () => { setFinding(key(f)); location.hash = "project"; } })),
   ];
-  const broken = <Empty icon={ScrollText} title="The policy file has a mistake"><a className={look()} href="#policy">Fix it</a></Empty>;
+
+  const overlays = (
+    <>
+      <AnimatePresence>
+        {dialog === "scan" && <ScanDialog key="scan" ready={status === "ready"} onOpen={openProject} onClose={() => setDialog("")} />}
+        {dialog === "search" && <Palette key="search" commands={commands} onClose={() => setDialog((d) => (d === "search" ? "" : d))} />}
+      </AnimatePresence>
+      <AnimatePresence>{touring && <Tour onClose={() => setTouring(false)} />}</AnimatePresence>
+    </>
+  );
+  if (page === "home") return <><Home onScan={scan} onTour={tour} />{overlays}</>;
 
   return (
-    <div className="min-h-dvh md:pl-56">
-      <nav aria-label="Main" className="fixed inset-y-0 left-0 z-20 flex w-56 flex-col border-r border-line bg-wash p-3 max-md:hidden">
-        <a href="#overview" className="mb-4 flex h-9 items-center gap-2.5 px-2 text-lg font-semibold"><Mark />Kavach</a>
-        <button onClick={() => setDialog("scan")} className="mb-5 flex items-center justify-between gap-2 rounded-md border border-line bg-white px-3 py-1.5 text-left transition-colors duration-100 hover:border-[#b9c5c7]">
-          <span className="min-w-0"><span className="block truncate font-medium">{name}</span><span className="block text-[13px] leading-4 text-soft">{isSample ? "Example project" : `${report.files} files`}</span></span><ChevronsUpDown size={16} className="shrink-0 text-soft" />
-        </button>
-        <ul className="grid gap-0.5">{SECTIONS.map((s) => (
-          <li key={s.name}><a href={`#${s.pages[0].id}`} aria-current={s === section ? "page" : undefined} className="flex h-9 items-center gap-3 rounded-md px-2.5 text-soft transition-colors duration-100 hover:text-ink aria-[current]:bg-white aria-[current]:font-medium aria-[current]:text-ink aria-[current]:shadow-[0_0_0_1px_var(--color-line)]"><s.icon size={17} />{s.name}</a></li>
-        ))}</ul>
-        <ul className="mt-auto grid gap-0.5 text-soft">
-          <li><a className="flex h-9 items-center gap-3 px-2.5 hover:text-ink" href={`${REPO}/blob/main/docs/DESIGN.md`}><BookOpen size={17} />Design notes</a></li>
-          <li><a className="flex h-9 items-center gap-3 px-2.5 hover:text-ink" href={REPO}><CodeXml size={17} />Source code</a></li>
-        </ul>
-      </nav>
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
-        {SECTIONS.map((s) => <a key={s.name} href={`#${s.pages[0].id}`} aria-current={s === section ? "page" : undefined} className="flex h-16 flex-col items-center justify-center text-[12px] leading-5 text-soft aria-[current]:font-medium aria-[current]:text-ink"><s.icon size={20} />{s.name}</a>)}
-      </nav>
-
-      <header className="sticky top-0 z-10 flex h-14 items-center gap-6 border-b border-line bg-white px-4 md:px-8">
-        <h1 className="flex items-center gap-2 text-base font-semibold"><Mark className="size-5 md:hidden" />{section.name}</h1>
-        {section.pages.length > 1 && (
-          <ul className="flex h-full gap-5">{section.pages.map((p) => <li key={p.id} className="h-full"><a href={`#${p.id}`} aria-current={p.id === page ? "page" : undefined} className="flex h-full items-center border-b-2 border-transparent whitespace-nowrap text-soft hover:text-ink aria-[current]:border-ink aria-[current]:font-medium aria-[current]:text-ink">{p.name}</a></li>)}</ul>
-        )}
-        <div className="ml-auto flex items-center gap-2">
-          <span role="status" className="flex items-center gap-2 pr-2 text-[13px] text-soft max-lg:hidden"><i className={`size-2 rounded-full ${status === "ready" ? "bg-pass" : status === "failed" ? "bg-stop" : "bg-warn"}`} />{status === "ready" ? "Ready" : status === "failed" ? "Python couldn't start in this browser" : progress}</span>
-          <Button icon={Search} onClick={() => setDialog("search")} aria-label="Search" className="text-soft max-md:w-9 max-md:px-0!"><span className="max-md:hidden">Search</span><kbd className="font-mono text-[11px] max-md:hidden">Ctrl K</kbd></Button>
-          <Button icon={ScanSearch} onClick={() => setDialog("scan")} aria-label="Scan a project" className="max-md:w-9 max-md:px-0!"><span className="max-md:hidden">Scan a project</span></Button>
-        </div>
+    <>
+      <header className="sticky top-0 z-20 border-b border-line bg-white">
+        <nav aria-label="Main" className="mx-auto flex h-14 max-w-[960px] items-center gap-1 px-5">
+          <a href="#home" aria-label="Kavach home" className="mr-4 flex items-center gap-2 text-[16px] font-semibold tracking-[-0.02em]"><Mark /><span className="max-sm:hidden">Kavach</span></a>
+          {PAGES.map((p) => <a key={p.id} href={`#${p.id}`} aria-current={p.id === page ? "page" : undefined} className="relative flex h-14 items-center px-3 text-soft transition-colors duration-150 hover:text-ink aria-[current]:font-medium aria-[current]:text-ink">{p.name}{p.id === page && <motion.i layoutId="nav" className="absolute inset-x-3 -bottom-px h-0.5 bg-ink" transition={SPRING} />}</a>)}
+          <button className="ml-auto text-soft hover:text-ink" onClick={tour}>Tour</button>
+        </nav>
       </header>
-
-      <main className="mx-auto max-w-[1216px] px-4 pt-6 pb-28 md:px-8 md:pt-8 md:pb-16">
-        {page === "overview" && <Overview project={project} blocking={blocking} chosen={finding} onChoose={setFinding} />}
-        {page === "development" && <Findings project={project} chosen={finding} onChoose={setFinding} />}
-        {page === "release" && <Gate project={project} policy={text} blocking={blocking} engine={engine} />}
-        {page === "tools" && (policy ? <Agent project={project} policy={policy} text={text} engine={engine} onRule={(tool, rule) => setText(change(text, ["tools", "rules", tool], rule))} /> : broken)}
-        {page === "production" && (policy ? <Requests policy={policy} log={log} ready={status === "ready" && !error} onSend={send} /> : broken)}
-        {page === "policy" && <PolicyPage text={text} policy={policy} error={error} version={version} onChange={setText} />}
-        {page === "inventory" && <Inventory project={project} onApprove={(model) => policy && setText(change(text, ["models", "allow"], [...policy.allow, model]))} />}
+      <main key={page} className="mx-auto max-w-[960px] animate-step px-5 pt-9 pb-24">
+        {status === "failed" && <p role="alert" className="mb-6 rounded-[10px] bg-stop/8 px-4 py-3 text-[#b81f13]">Python couldn't start in this browser, so you can look around but not scan or test.</p>}
+        {page === "project" && <ProjectPage project={project} sample={isSample} blocking={blocking} policy={text} chosen={finding} onChoose={setFinding} onScan={scan} onApprove={(model) => policy && setText(change(text, ["models", "allow"], [...policy.allow, model]))} />}
+        {page === "agents" && <Agents view={view} policy={policy} text={text} engine={engine} ready={status === "ready" && !error} log={log} onSend={send} broken={<Empty icon={ScrollText} title="Your rules have a mistake"><a className={look()} href="#rules">Fix it</a></Empty>} />}
+        {page === "rules" && <Rules text={text} policy={policy} error={error} project={project} engine={engine} onChange={setText} />}
       </main>
-
-      {dialog === "scan" && <ScanDialog ready={status === "ready"} onOpen={openProject} onClose={() => setDialog("")} />}
-      {dialog === "search" && <Palette commands={commands} onClose={() => setDialog((d) => (d === "search" ? "" : d))} />}
-    </div>
+      {overlays}
+    </>
   );
 }

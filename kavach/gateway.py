@@ -1,0 +1,241 @@
+"""The routes coding agents use: Claude Code, Codex, and any agent that asks over MCP."""
+
+import asyncio
+import json
+import time
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime
+from urllib.parse import urlsplit
+from uuid import uuid4
+
+import httpx
+from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.responses import JSONResponse, StreamingResponse
+
+from .agents import AgentGuard, MessagesReply, ResponsesReply
+from .audit import AuditLog
+from .keys import PREFIX, Keys
+from .mcp import Mcp
+from .policy import Policy
+from .tools import Judged
+
+# Everything else goes through unchanged, so new features of the agents keep working.
+_OURS = {
+    "host",
+    "content-length",
+    "connection",
+    "accept-encoding",
+    "transfer-encoding",
+    "cookie",
+    "origin",
+    "x-kavach-key",
+}
+_NOT_BACK = {"content-length", "content-encoding", "transfer-encoding", "connection", "set-cookie"}
+_LOCAL = {"localhost", "127.0.0.1", "::1"}
+
+
+class Upstreams:
+    """Where requests go, and the provider keys that people with a Kavach key may use."""
+
+    def __init__(self, anthropic: str, openai: str, keys: dict[str, str | None], transport=None):
+        self.urls = {"anthropic": anthropic.rstrip("/"), "openai": openai.rstrip("/")}
+        self.keys = keys
+        self.client = httpx.AsyncClient(timeout=httpx.Timeout(600, connect=15), transport=transport)
+
+    def headers(self, provider: str, request: Request) -> dict[str, str]:
+        sent = {k: v for k, v in request.headers.items() if k not in _OURS}
+        given = [sent.get("x-api-key", ""), sent.get("authorization", "")]
+        if not any(PREFIX in value for value in given):
+            return sent  # the caller's own login or key
+        sent.pop("x-api-key", None)
+        sent.pop("authorization", None)
+        key = self.keys.get(provider)
+        if not key:
+            raise HTTPException(401, f"The gateway has no {provider} key to use for you.")
+        if provider == "anthropic":
+            return {**sent, "x-api-key": key}
+        return {**sent, "authorization": f"Bearer {key}"}
+
+
+def key_owner(keys: Keys, request: Request) -> str:
+    """The name on the key. Once one key exists, every request needs one."""
+    bearer = request.headers.get("authorization", "").removeprefix("Bearer ")
+    given = [request.headers.get("x-kavach-key"), request.headers.get("x-api-key"), bearer]
+    key = next((k for k in given if k and k.startswith(PREFIX)), None)
+    if key is None and not keys.all():
+        return ""
+    owner = keys.owner(key) if key else None
+    if owner is None:
+        raise HTTPException(401, "This needs a Kavach key. Run: kavach connect claude")
+    return owner
+
+
+def _check_origin(request: Request) -> None:
+    # A web page must not be able to reach a gateway on someone's own machine.
+    origin = request.headers.get("origin")
+    if origin and urlsplit(origin).hostname not in _LOCAL:
+        raise HTTPException(403, "Requests from web pages are not accepted.")
+
+
+def _event(data: dict) -> str:
+    return f"event: {data['type']}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+async def _events(response: httpx.Response) -> AsyncIterator[str]:
+    """The data of each server-sent event."""
+    data: list[str] = []
+    async for line in response.aiter_lines():
+        if line.startswith("data:"):
+            data.append(line[5:].removeprefix(" "))
+        elif not line and data:
+            yield "\n".join(data)
+            data = []
+    if data:
+        yield "\n".join(data)
+
+
+def routes(policy: Policy, audit: AuditLog, keys: Keys, upstreams: Upstreams) -> APIRouter:
+    router, guard, mcp = APIRouter(), AgentGuard(policy), Mcp(policy)
+    formats = {
+        "anthropic": (guard.check_messages, MessagesReply),
+        "openai": (guard.check_responses, ResponsesReply),
+    }
+
+    def log(request_id: str, who: str, agent: str, model: str, **entry) -> None:
+        audit.append(
+            {
+                "time": datetime.now(UTC).isoformat(timespec="milliseconds"),
+                "request_id": request_id,
+                "policy": f"{policy.name}@{policy.version}",
+                "agent": agent,
+                "key": who,
+                "model": model,
+                **entry,
+            }
+        )
+
+    def refuse(provider: str, message: str, status: int) -> JSONResponse:
+        error = {"type": "permission_error", "message": message}
+        body = {"type": "error", "error": error} if provider == "anthropic" else {"error": error}
+        return JSONResponse(body, status)
+
+    async def forward(request: Request, provider: str, path: str, body: dict | None):
+        url = f"{upstreams.urls[provider]}{path}"
+        sending = upstreams.client.build_request(
+            request.method,
+            url,
+            params=request.query_params,
+            headers=upstreams.headers(provider, request),
+            json=body,
+        )
+        return await upstreams.client.send(sending, stream=True)
+
+    async def relay(request: Request, provider: str, path: str, record: bool = True):
+        who = key_owner(keys, request)
+        _check_origin(request)
+        try:
+            body = await request.json()
+            check, make_reply = formats[provider]
+            started = time.perf_counter()
+            body, review = await asyncio.to_thread(check, body)
+        except (ValueError, TypeError, AttributeError, KeyError):
+            return refuse(provider, "Kavach couldn't read this request.", 400)
+        request_id, model = f"kavach-{uuid4().hex}", str(body.get("model"))
+        name = "claude-code" if provider == "anthropic" else "codex"
+        allowed = policy.models.permits(model)
+        if record:
+            log(
+                request_id,
+                who,
+                name,
+                model,
+                action=review.action if allowed else "block",
+                rules=[] if allowed else ["KV-MODEL-01"],
+                masked=review.masked,
+                planted=review.planted,
+                guard_ms=round((time.perf_counter() - started) * 1000, 2),
+            )
+        if not allowed:
+            return refuse(provider, f"Your policy doesn't approve the model {model}.", 403)
+
+        def on_call(judged: Judged) -> None:
+            action = {"ask": "hold"}.get(judged.decision, judged.decision)
+            tool = {"name": judged.name, "decision": judged.decision, "reason": judged.reason}
+            log(request_id, who, name, model, action=action, tools=[tool])
+
+        review.on_call = on_call
+        try:
+            answer = await forward(request, provider, path, body)
+        except httpx.HTTPError as error:
+            return refuse(provider, f"Provider failed: {type(error).__name__}", 502)
+        headers = {k: v for k, v in answer.headers.items() if k not in _NOT_BACK}
+        if "text/event-stream" in answer.headers.get("content-type", ""):
+            checked = _stream(answer, make_reply(guard, review))
+            return StreamingResponse(checked, answer.status_code, headers)
+        raw = await answer.aread()
+        await answer.aclose()
+        if record and answer.is_success:
+            whole = make_reply(guard, review).whole(json.loads(raw))
+            raw = json.dumps(whole, ensure_ascii=False).encode()
+        return Response(raw, answer.status_code, headers)
+
+    async def _stream(answer: httpx.Response, reply) -> AsyncIterator[str]:
+        try:
+            async for data in _events(answer):
+                if data == "[DONE]":
+                    yield "data: [DONE]\n\n"
+                    continue
+                ready = reply.feed(json.loads(data))
+                # While a call is being checked the agent still hears something, so it waits.
+                yield "".join(map(_event, ready)) or ": checking\n\n"
+        finally:
+            await answer.aclose()
+
+    @router.post("/v1/messages")
+    async def messages(request: Request):
+        return await relay(request, "anthropic", "/v1/messages")
+
+    @router.post("/v1/messages/count_tokens")
+    async def count_tokens(request: Request):
+        return await relay(request, "anthropic", "/v1/messages/count_tokens", record=False)
+
+    @router.post("/v1/responses")
+    async def responses(request: Request):
+        return await relay(request, "openai", "/responses")
+
+    @router.get("/v1/models")
+    async def models(request: Request):
+        key_owner(keys, request)
+        provider = "anthropic" if "anthropic-version" in request.headers else "openai"
+        try:
+            answer = await forward(
+                request, provider, "/v1/models" if provider == "anthropic" else "/models", None
+            )
+        except httpx.HTTPError as error:
+            return refuse(provider, f"Provider failed: {type(error).__name__}", 502)
+        raw = await answer.aread()
+        await answer.aclose()
+        return Response(raw, answer.status_code, media_type="application/json")
+
+    @router.head("/api/hello")
+    def hello():
+        return Response()
+
+    @router.post("/mcp")
+    async def ask(request: Request):
+        key_owner(keys, request)
+        _check_origin(request)
+        try:
+            message = await request.json()
+        except ValueError:
+            message = {}
+        status, body = await asyncio.to_thread(mcp.handle, message)
+        return Response(status_code=status) if body is None else JSONResponse(body, status)
+
+    @router.get("/activity")
+    def activity(request: Request):
+        """The newest decisions, for the console. The log never holds message text."""
+        key_owner(keys, request)
+        return {"policy": f"{policy.name}@{policy.version}", "events": audit.latest(50)}
+
+    return router

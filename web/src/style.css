@@ -1,50 +1,55 @@
 @import "tailwindcss";
 
-/* Petrol means "protected by Kavach" and nothing else. Buttons are ink. */
+/* Black on white. Teal is what Kavach protects. Red, amber and green are only ever a verdict. */
 @theme {
-  --font-sans: "Mukta", "Nirmala UI", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
-  --color-ink: #172326;
-  --color-soft: #586669;
-  --color-line: #dfe5e6;
-  --color-wash: #f5f7f7;
-  --color-safe: #0b4f5c;
-  --color-stop: #b42318;
-  --color-warn: #945206;
-  --color-pass: #187a57;
-  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --animate-step: step 0.32s var(--ease-out) both;
-  --animate-drawer: drawer 0.24s var(--ease-out) both;
+  --font-sans: "Geist Variable", "Mukta", "Nirmala UI", sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --color-ink: #0c1a1d;
+  --color-soft: #536467;
+  --color-line: #e6eaeb;
+  --color-wash: #f6f8f8;
+  --color-safe: #08717c;
+  --color-fatal: #8d0f1c;
+  --color-stop: #d92b1e;
+  --color-warn: #9a5200;
+  --color-pass: #04764f;
+  --color-amber: #f0a020;
+  --shadow-control: 0 0 0 1px rgb(19 28 30 / 0.09), 0 1px 2px rgb(19 28 30 / 0.07);
+  --shadow-card: 0 0 0 1px var(--color-line);
+  --shadow-float: 0 0 0 1px rgb(19 28 30 / 0.07), 0 4px 10px rgb(19 28 30 / 0.05), 0 28px 64px -16px rgb(19 28 30 / 0.28);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: linear(0, 0.36 12%, 0.79 26%, 1.02 40%, 1.045 50%, 1.01 68%, 1);
+  --animate-step: step 0.5s var(--ease-out) both;
 }
 
-@keyframes step { from { opacity: 0; translate: -10px 0; } }
-@keyframes drawer { from { opacity: 0; translate: 32px 0; } }
+@keyframes step { from { opacity: 0; translate: 0 8px; } }
 
 @layer base {
-  html { color: var(--color-ink); background: #fff; font: 400 14px/22px var(--font-sans); -webkit-font-smoothing: antialiased; }
+  html { color: var(--color-ink); background: #fff; scrollbar-gutter: stable; font: 400 14px/21px var(--font-sans); -webkit-font-smoothing: antialiased; }
+  * { scrollbar-width: thin; scrollbar-color: rgb(19 28 30 / 0.2) transparent; }
+  [data-tour] { scroll-margin-top: 76px; }
+  h1, h2 { letter-spacing: -0.02em; text-wrap: balance; }
   button, summary, select { cursor: pointer; }
   button:disabled { cursor: default; opacity: 0.45; }
   :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
   ::placeholder { color: var(--color-soft); opacity: 1; }
+  ::selection { background: rgb(11 79 92 / 0.18); }
   code, pre { font: 400 12.5px/20px var(--font-mono); }
   dialog { margin: auto; }
-  dialog::backdrop { background: rgb(23 35 38 / 0.28); }
+  dialog::backdrop { background: rgb(19 28 30 / calc(0.34 * var(--shade, 1))); backdrop-filter: blur(calc(3px * var(--shade, 1))); }
+  details { interpolate-size: allow-keywords; }
+  details::details-content { height: 0; overflow: clip; opacity: 0; transition: height 0.32s var(--ease-out), opacity 0.24s, content-visibility 0.32s allow-discrete; }
+  details[open]::details-content { height: auto; opacity: 1; }
   summary { list-style: none; }
   summary::-webkit-details-marker { display: none; }
 }
 
 @utility field {
-  height: 36px; padding-inline: 12px; border: 1px solid var(--color-line); border-radius: 6px; background: #fff;
-  &:hover { border-color: #b9c5c7; }
+  height: 36px; padding-inline: 12px; border-radius: 9px; background: #fff; box-shadow: var(--shadow-control);
+  &:hover { box-shadow: 0 0 0 1px rgb(19 28 30 / 0.2), 0 1px 2px rgb(19 28 30 / 0.07); }
+  &:focus-within, &:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 0; }
 }
-
-@layer components {
-  .table { width: 100%; border-collapse: collapse; }
-  .table th { height: 36px; text-align: left; font-weight: 500; color: var(--color-soft); font-size: 13px; }
-  .table td { height: 48px; padding-block: 8px; border-top: 1px solid var(--color-line); }
-  .table :is(th, td) { padding-right: 20px; }
-  .table :is(th, td):last-child { padding-right: 0; }
-}
+@utility card { border-radius: 14px; background: #fff; box-shadow: var(--shadow-card); }
 
 .hljs-comment, .hljs-meta { color: #6d7b7e; }
 .hljs-string { color: #187a57; }

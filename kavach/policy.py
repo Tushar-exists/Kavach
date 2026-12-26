@@ -8,7 +8,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .text import normalise
-from .tools import Kind, Tools
+from .tools import Kind, ToolRule, Tools
 
 FRAMEWORKS = yaml.safe_load(Path(__file__).with_name("frameworks.yaml").read_text(encoding="utf-8"))
 RULE_IDS = {
@@ -78,6 +78,30 @@ class CustomRule(Strict):
         return any(f" {normalise(phrase)} " in words for phrase in self.phrases)
 
 
+class Coding(Strict):
+    """Claude Code, Codex and other agents that work on a developer's machine."""
+
+    mask: list[Kind] = ["secret", "aadhaar", "pan", "card"]
+    planted: Literal["remove", "ignore"] = "remove"  # orders found in what a tool read
+    hold_commands: list[str] = [
+        "rm -rf /",
+        "rm -rf ~",
+        "git push *--force",
+        "git push *-f",
+        "curl *| sh",
+        "curl *| bash",
+        "wget *| sh",
+        "wget *| bash",
+        "drop table",
+        "drop database",
+        "terraform destroy",
+    ]
+    edit_tools: list[str] = ["Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch*"]
+    tools: Tools = Tools(
+        default="allow", rules={"mcp__*send*": ToolRule(from_user=["to", "cc", "bcc", "recipient"])}
+    )
+
+
 class Scan(Strict):
     fail_on: Severity = "high"
     ignore: list[str] = []  # paths, such as "tests/*"
@@ -88,6 +112,7 @@ class Policy(Strict):
     frameworks: list[Framework] = []
     models: Models = Models()
     tools: Tools | None = None  # without it, calls pass, but never with personal data
+    coding: Coding = Coding()
     custom_rules: list[CustomRule] = []
     attack_action: dict[Attack, Literal["block", "flag"]] = {}
     attack_threshold: float = Field(0.8, gt=0, le=1)

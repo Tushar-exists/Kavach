@@ -1,7 +1,8 @@
 import { parse, parseDocument } from "yaml";
 import catalogue from "./frameworks.json";
+import agent from "./coding.json";
 import start from "../start-policy.yaml?raw";
-import type { Kind, OwnRule, Policy, Severity, ToolRule } from "./types";
+import type { AgentKind, Kind, OwnRule, Policy, Severity, ToolRule } from "./types";
 
 export const FRAMEWORKS: Record<
   string,
@@ -11,6 +12,7 @@ export const FRAMEWORKS: Record<
 export const KINDS: Record<Kind, string> = {
   aadhaar: "Aadhaar number", pan: "PAN", phone: "Phone number", email: "Email address", card: "Payment card",
 };
+export const AGENT_KINDS: Record<AgentKind, string> = { secret: "API keys", ...KINDS };
 export const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"];
 export const CHECKS: Record<string, string> = {
   injection: "Prompt injection", jailbreak: "Jailbreak", data_extraction: "Data extraction",
@@ -43,6 +45,8 @@ export function read(text: string): Policy | null {
     threshold: raw.attack_threshold ?? 0.8,
     failOn: raw.scan?.fail_on ?? "high",
     tools: (raw.tools?.rules ?? {}) as Record<string, ToolRule>,
+    agentMask: raw.coding?.mask ? list(raw.coding.mask) : agent.mask as AgentKind[],
+    hold: raw.coding?.hold_commands ? list(raw.coding.hold_commands) : agent.hold_commands,
   };
 }
 

@@ -1,6 +1,7 @@
 export type Action = "allow" | "mask" | "flag" | "block";
 export type Severity = "low" | "medium" | "high" | "critical";
 export type Kind = "aadhaar" | "pan" | "phone" | "email" | "card";
+export type AgentKind = Kind | "secret";
 export type Files = Record<string, string>;
 
 export type ToolAction = "allow" | "ask" | "deny";
@@ -40,6 +41,9 @@ export interface Policy {
   threshold: number;
   failOn: Severity;
   tools: Record<string, ToolRule>;
+  /** For Claude Code, Codex and other agents that connect with a key. */
+  agentMask: AgentKind[];
+  hold: string[];
 }
 
 export interface Finding {
