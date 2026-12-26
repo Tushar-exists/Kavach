@@ -73,12 +73,25 @@ def config_models(text: str) -> list[tuple[str, int]]:
     ]
 
 
+_JS_TOOL = re.compile(
+    # Vercel AI SDK and LangChain, then an OpenAI schema, then an MCP server
+    r"""(?:\b([\w$]+)\s*:\s*|\bconst\s+([\w$]+)\s*=\s*)(?:tool|createTool)\s*\("""
+    r"""|\bfunction\s*:\s*\{\s*name\s*:\s*["'`]([\w-]+)["'`]"""
+    r"""|\.(?:registerTool|tool)\(\s*["'`]([\w-]+)["'`]"""
+)
+
+
 class JavaScriptFile:
     # shortcut: reads line by line instead of parsing, so it can't follow values between lines
     def __init__(self, text: str):
         self.hits: list[Hit] = []
         self.models: list[tuple[str, int]] = []
         self.components: list[tuple[str, str, int]] = []
+        # The arguments are left out: without a parser they can't be read reliably.
+        self.tools = [
+            (next(filter(None, match.groups())), text.count("\n", 0, match.start()) + 1, ())
+            for match in _JS_TOOL.finditer(text)
+        ]
         lines = text.splitlines()
         for number, line in enumerate(lines, 1):
             if line.lstrip().startswith(("//", "*")):

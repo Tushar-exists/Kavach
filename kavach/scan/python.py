@@ -19,6 +19,10 @@ LOADERS = {"SentenceTransformer", "CrossEncoder", "pipeline", "from_pretrained",
 MODEL_ARGS = {"model", "model_name", "model_id", "llm_model", "embedding_model"}
 RUNNERS = {"eval", "exec", "os.system", "os.popen"}
 QUERIES = {"execute", "executemany", "executescript"}
+TOOL_MARKS = ("tool", "function_tool", "ai_function")  # @tool, @mcp.tool(), @function_tool
+TOOL_MAKERS = {"Tool", "StructuredTool", "FunctionTool", "from_function", "from_defaults"}
+# Frameworks pass these in. The model never fills them.
+INJECTED = {"self", "cls", "ctx", "context", "runtime", "state", "config", "run_manager"}
 LOG_METHODS = {"debug", "info", "warning", "error", "exception"}
 
 Hit = tuple[str, int, str]
@@ -51,6 +55,12 @@ class PythonFile(ast.NodeVisitor):
         self.hits: list[Hit] = []
         self.models: list[tuple[str, int]] = []
         self.components: list[tuple[str, str, int]] = []
+        self.tools: list[tuple[str, int, tuple[str, ...]]] = []
+        self.signatures = {
+            node.name: _arguments(node)
+            for node in ast.walk(tree)
+            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+        }
         self.constants = {
             target.id: node.value.value
             for node in tree.body
@@ -79,6 +89,13 @@ class PythonFile(ast.NodeVisitor):
             self.constants[argument.arg] = self._text(default)
             if argument.arg in MODEL_ARGS:
                 self._model(default)
+        for mark in node.decorator_list:
+            if name_of(mark).rsplit(".", 1)[-1] in TOOL_MARKS:
+                given = _keywords(mark) if isinstance(mark, ast.Call) else {}
+                name = self._text(given["name"]) if "name" in given else None
+                if isinstance(mark, ast.Call) and mark.args:
+                    name = name or self._text(mark.args[0])
+                self.tools.append((name or node.name, node.lineno, self.signatures[node.name]))
         self.generic_visit(node)
         self.outputs, self.parameters, self.constants = before
 
@@ -105,6 +122,7 @@ class PythonFile(ast.NodeVisitor):
             self._system_prompt(fields.get("content"))
         if "model" in fields:
             self._model(fields["model"])
+        self._tool_schema(fields)
         self.generic_visit(node)
 
     def visit_Call(self, node: ast.Call) -> None:
@@ -122,10 +140,30 @@ class PythonFile(ast.NodeVisitor):
             self._hit("KV-SCAN-04", node, f"{last}() sets no limit on output")
         if last in CLIENTS | CHAT_CLIENTS and not (ADDRESSES | {None}) & given.keys():
             self._hit("KV-SCAN-03", node, f"{last}() talks to the provider directly")
+        if last in TOOL_MAKERS:
+            self._tool_object(node, given)
         self._loading(node, name, last, given)
         self._execution(node, name, last)
         self._logging(node, name, last)
         self.generic_visit(node)
+
+    def _tool_schema(self, fields: dict) -> None:
+        """The form that OpenAI and Anthropic use: a name, a description and a JSON schema."""
+        name = self._text(fields["name"]) if "name" in fields else None
+        schema = fields.get("parameters") or fields.get("input_schema")
+        if not name or not isinstance(schema, ast.Dict):
+            return
+        properties = _items(schema).get("properties")
+        arguments = tuple(_items(properties)) if isinstance(properties, ast.Dict) else ()
+        self.tools.append((name, fields["name"].lineno, arguments))
+
+    def _tool_object(self, node: ast.Call, given: dict) -> None:
+        target = given.get("func") or given.get("fn") or (node.args[0] if node.args else None)
+        function = target.id if isinstance(target, ast.Name) else None
+        function = function if function in self.signatures else None
+        name = (self._text(given["name"]) if "name" in given else None) or function
+        if name:
+            self.tools.append((name, node.lineno, self.signatures.get(function, ())))
 
     def _model_call(self, node: ast.Call, given: dict) -> None:
         if not (LIMITS | {None}) & given.keys():  # None means **options, which may hold a limit
@@ -205,3 +243,17 @@ class PythonFile(ast.NodeVisitor):
         with_default = positional[len(positional) - len(args.defaults) :]
         yield from zip(with_default, args.defaults, strict=True)
         yield from ((a, d) for a, d in zip(args.kwonlyargs, args.kw_defaults, strict=True) if d)
+
+
+def _items(node: ast.Dict) -> dict[str, ast.AST]:
+    pairs = zip(node.keys, node.values, strict=True)
+    return {key.value: value for key, value in pairs if isinstance(key, ast.Constant)}
+
+
+def _keywords(node: ast.Call) -> dict[str, ast.AST]:
+    return {k.arg: k.value for k in node.keywords if k.arg}
+
+
+def _arguments(node: ast.FunctionDef | ast.AsyncFunctionDef) -> tuple[str, ...]:
+    listed = [*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs]
+    return tuple(a.arg for a in listed if a.arg not in INJECTED)

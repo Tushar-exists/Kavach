@@ -8,6 +8,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .text import normalise
+from .tools import Kind, Tools
 
 FRAMEWORKS = yaml.safe_load(Path(__file__).with_name("frameworks.yaml").read_text(encoding="utf-8"))
 RULE_IDS = {
@@ -19,14 +20,14 @@ RULE_IDS = {
     "disclosure": "KV-AI-01",
     "limits": "KV-USE-01",
     "model": "KV-MODEL-01",
+    "tools": "KV-TOOL-01",
 }
 # These come from the policy's own settings, so they hold whichever frameworks are chosen.
-_ALWAYS_ON = {"limits", "model", "disclosure"}
+_ALWAYS_ON = {"limits", "model", "disclosure", "tools"}
 
 Framework = Literal["owasp-llm", "rbi-free-ai", "eu-ai-act", "dpdp", "nist-ai-rmf"]
 Attack = Literal["injection", "jailbreak", "data_extraction", "prompt_leak"]
 Severity = Literal["low", "medium", "high", "critical"]
-Kind = Literal["aadhaar", "pan", "phone", "email", "card"]
 
 
 class Strict(BaseModel):
@@ -37,7 +38,7 @@ class Strict(BaseModel):
 class Rule(Strict):
     id: str
     check: str
-    action: Literal["block", "flag", "mask", "disclose"]
+    action: Literal["block", "deny", "hold", "flag", "mask", "disclose"]
     clauses: list[str] = []
 
 
@@ -86,6 +87,7 @@ class Policy(Strict):
     name: str
     frameworks: list[Framework] = []
     models: Models = Models()
+    tools: Tools | None = None  # without it, calls pass, but never with personal data
     custom_rules: list[CustomRule] = []
     attack_action: dict[Attack, Literal["block", "flag"]] = {}
     attack_threshold: float = Field(0.8, gt=0, le=1)

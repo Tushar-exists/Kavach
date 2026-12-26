@@ -31,6 +31,17 @@ class Component:
     approved: bool | None = None  # only models are approved or not
 
 
+@dataclass(frozen=True, order=True)
+class Tool:
+    """Something the code lets a model do."""
+
+    name: str
+    path: str
+    line: int
+    arguments: tuple[str, ...] = ()
+    listed: bool = False  # a rule in the policy covers it
+
+
 @dataclass
 class Report:
     policy: str
@@ -38,6 +49,7 @@ class Report:
     files: int
     findings: list[Finding] = field(default_factory=list)
     components: list[Component] = field(default_factory=list)
+    tools: list[Tool] = field(default_factory=list)
     accepted: int = 0  # findings with a written reason beside the line
     unread: list[str] = field(default_factory=list)  # Python files with syntax errors
 
@@ -56,4 +68,5 @@ class Report:
             "unread": self.unread,
             "findings": [{**asdict(f), "severity": f.severity} for f in self.findings],
             "components": [asdict(c) for c in self.components],
+            "tools": [asdict(t) for t in self.tools],
         }

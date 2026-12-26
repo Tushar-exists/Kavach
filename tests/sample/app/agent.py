@@ -25,3 +25,6 @@ def summarise(call: str) -> str:
         max_tokens=300,
     )
     return reply.choices[0].message.content
+
+
+TOOLS = [{"name": "approve_loan", "parameters": {"properties": {"account": {}}}}]

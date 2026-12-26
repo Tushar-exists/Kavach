@@ -68,6 +68,8 @@ def create_app(guard: Guard, provider, audit: AuditLog) -> FastAPI:
             choice["message"] = guard.check_reply(choice["message"], review)
             if review.blocked:
                 choice["finish_reason"] = "content_filter"
+            elif review.tools and "tool_calls" not in choice["message"]:
+                choice["finish_reason"] = "stop"
 
     @app.get("/health")
     def health():
@@ -100,6 +102,10 @@ def create_app(guard: Guard, provider, audit: AuditLog) -> FastAPI:
             "action": review.action,
             "policy": policy_version,
             "rules": [{"id": r.id, "clauses": r.clauses} for r in review.fired],
+            "tools": [
+                {"name": t.name, "decision": t.decision, "reason": t.reason} for t in review.tools
+            ],
+            "held": review.held,
         }
         if request.stream:
             return StreamingResponse(_as_stream(completion), media_type="text/event-stream")

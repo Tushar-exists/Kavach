@@ -4,7 +4,7 @@ from pathlib import Path
 from .audit import verify
 from .classifier import screen
 from .pii import Vault
-from .policy import load_policy
+from .policy import Policy, load_policy
 
 
 def serve(args) -> int:
@@ -46,6 +46,15 @@ def scan(args) -> int:
     return bool(report.blocking) and not args.report_only
 
 
+def tools(args) -> int:
+    from .scan import draft, read_project
+    from .scan import scan as run
+
+    found = run(read_project(Path(args.path)), Policy(name="tools")).tools
+    print(draft.as_yaml(found) if found else "No tools found.")
+    return 0
+
+
 def verify_log(args) -> int:
     broken = verify(args.path)
     print("intact" if broken is None else f"broken at line {broken}")
@@ -67,6 +76,9 @@ def main() -> int:
     scanning.add_argument("--format", choices=["text", "json", "sarif", "html"], default="text")
     scanning.add_argument("--output", help="write the report here and print a summary")
     scanning.add_argument("--report-only", action="store_true", help="always exit with 0")
+
+    drafting = command("tools", tools, "list what an agent can do and draft rules for it")
+    drafting.add_argument("path", nargs="?", default=".")
 
     serving = command("serve", serve, "run the gateway")
     serving.add_argument("--host", default="127.0.0.1")

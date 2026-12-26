@@ -33,6 +33,9 @@ class AuditLog:
             "model": review.body["model"],
             "action": review.action,
             "rules": [{"id": r.id, "clauses": r.clauses} for r in review.fired],
+            "tools": [
+                {"name": t.name, "decision": t.decision, "reason": t.reason} for t in review.tools
+            ],
             "masked": review.vault.counts(),
             "reply_masked": review.reply_masked,
             "guard_ms": round(guard_ms, 2),

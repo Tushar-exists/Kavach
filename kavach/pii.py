@@ -117,10 +117,11 @@ class Vault:
             last = m.end
         return "".join(out) + text[last:]
 
-    def restore(self, text: str) -> str:
-        if not self.values:
+    def restore(self, text: str, kinds=None) -> str:
+        wanted = [t for (kind, _), t in self._tokens.items() if kinds is None or kind in kinds]
+        if not wanted:
             return text
-        pattern = "|".join(re.escape(t) for t in self.values)
+        pattern = "|".join(re.escape(t) for t in wanted)
         return re.sub(pattern, lambda m: self.values[m.group()], text)
 
     def counts(self) -> dict[str, int]:

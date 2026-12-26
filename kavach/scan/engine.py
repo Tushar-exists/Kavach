@@ -1,12 +1,12 @@
 import ast
 import json
 import re
-from fnmatch import fnmatch
+from fnmatch import fnmatch, fnmatchcase
 from pathlib import Path
 
 from ..policy import Policy
 from . import text as plain
-from .findings import RULES, SEVERITIES, Component, Finding, Report
+from .findings import RULES, SEVERITIES, Component, Finding, Report, Tool
 from .project import CODE, notebook_code
 from .python import PythonFile
 
@@ -29,7 +29,13 @@ def scan(files: dict[str, str], policy: Policy) -> Report:
     report = Report(f"{policy.name}@{policy.version}", policy.scan.fail_on, len(files))
     found = []
     for path, text in files.items():
-        hits, models, components = _read(path, text, report)
+        hits, models, components, tools = _read(path, text, report)
+        for name, line, arguments in dict.fromkeys(tools):
+            rules = policy.tools.rules if policy.tools else {}
+            listed = any(fnmatchcase(name, pattern) for pattern in rules)
+            report.tools.append(Tool(name, path, line, arguments, listed))
+            if not listed:
+                hits.append(("KV-SCAN-13", line, f"{name} can be called by the model"))
         report.components += [Component(kind, n, path, line) for kind, n, line in components]
         for model, line in models:
             approved = policy.models.permits(model)
@@ -50,6 +56,7 @@ def scan(files: dict[str, str], policy: Policy) -> Report:
         report.findings.append(Finding(path, line, rule, detail, clauses))
     report.findings.sort(key=lambda f: (-SEVERITIES.index(f.severity), f))
     report.components = sorted(set(report.components))
+    report.tools.sort()
     return report
 
 
@@ -61,16 +68,16 @@ def _read(path: str, text: str, report: Report):
             tree = ast.parse(notebook_code(text) if suffix == ".ipynb" else text)
         except (SyntaxError, ValueError):
             report.unread.append(path)
-            return hits, [], []
+            return hits, [], [], []
         code = PythonFile(tree)
-        return hits + code.hits, code.models, code.components
+        return hits + code.hits, code.models, code.components, code.tools
     if suffix in CODE:
         code = plain.JavaScriptFile(text)
-        return hits + code.hits, code.models, code.components
+        return hits + code.hits, code.models, code.components, code.tools
     if suffix == ".json" and "mcpServers" in text:
-        return hits, [], _tool_servers(text)
+        return hits, [], _tool_servers(text), []
     models = [] if suffix in (".md", ".txt", ".csv") else plain.config_models(text)
-    return hits, models, []
+    return hits, models, [], []
 
 
 def _tool_servers(text: str) -> list[tuple[str, str, int]]:
