@@ -28,10 +28,10 @@
 ## See it work
 
 <p align="center">
-  <a href="https://tushar-exists.github.io/Kavach/"><img src="assets/console.gif" alt="The Kavach console in use: a tricked agent is held, a wanted email goes through, a banned tool is denied, and personal data is masked" width="100%"></a>
+  <a href="https://tushar-exists.github.io/Kavach/"><img src="assets/film.gif" alt="The Kavach film: a stranger's email orders an AI to send out an Aadhaar number and Kavach holds the call. Then the two ways to use it, checking a project and connecting an agent" width="100%"></a>
 </p>
 
-<p align="center"><sub>The real console. Its Python runs inside your browser, so nothing you paste is uploaded.</sub></p>
+<p align="center"><sub><a href="https://tushar-exists.github.io/Kavach/">Watch it with sound</a>, then try it. The console runs inside your browser, so nothing you paste is uploaded.</sub></p>
 
 ## When an agent is tricked
 

@@ -40,7 +40,7 @@ An agent only has to change its base URL. Nothing in the agent can forget to cal
 
 **Checksums for Aadhaar and cards.** Without them, any 12-digit order number would be masked. A checksum removes about nine in ten false matches.
 
-**Two ways in, three pages.** The front page offers a choice, check a project or connect an agent, and nothing else. Inside there are three pages: Project, Agents and Rules. An earlier version had seven pages, a film and moving lines, and people found it too much. The console is black on white. Teal marks what Kavach protects, and red, amber and green are only ever a verdict.
+**Two ways in, three pages.** The front page makes one promise, shows it in a 41 second film, and offers a choice: check a project or connect an agent. Inside there are three pages: Project, Agents and Rules. An earlier version had seven pages, and people found it too much. The film plays without sound until you ask, and all motion stops when your system asks for less of it. The console is black on white. Teal marks what Kavach protects, and red, amber and green are only ever a verdict.
 
 ## Coding agents
 Claude Code and Codex already let you change where requests go, so Kavach sits there: `/v1/messages` for Claude Code and `/v1/responses` for Codex. The gateway enforces and MCP only advises. A model can choose not to call an MCP tool, but it can't choose to skip the gateway.

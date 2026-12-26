@@ -101,10 +101,11 @@ export const More = ({ title, children }: { title: string; children: ReactNode }
   <details className="group border-line py-3 not-first:border-t"><summary className="flex justify-between font-medium">{title}<span className="text-soft transition-transform duration-200 group-open:rotate-45">+</span></summary><div className="pt-2 text-soft">{children}</div></details>
 );
 
-const PLATE = "M0-1C.3-.83.62-.75.86-.74V-.04C.86.5.46.86 0 1.06-.46.86-.86.5-.86-.04V-.74C-.62-.75-.3-.83 0-1Z";
+/** The two halves of the shield, left and right. */
+export const PLATES = ["M0-1V1.06C-.46.86-.86.5-.86-.04V-.74C-.62-.75-.3-.83 0-1Z", "M0-1V1.06C.46.86.86.5.86-.04V-.74C.62-.75.3-.83 0-1Z"];
 /** Two plates that meet at a ridge. */
 export const Mark = ({ className = "size-6" }: { className?: string }) => (
-  <svg className={className} width="24" height="24" viewBox="-1 -1.1 2 2.3" aria-hidden="true"><path fill="#08717c" d={PLATE} /><path fill="#5fc9d2" d="M0-1V1.06C-.46.86-.86.5-.86-.04V-.74C-.62-.75-.3-.83 0-1Z" /></svg>
+  <svg className={className} width="24" height="24" viewBox="-1 -1.1 2 2.3" aria-hidden="true"><path fill="#08717c" d={PLATES[1]} stroke="#08717c" strokeWidth="0.01" /><path fill="#5fc9d2" d={PLATES[0]} /></svg>
 );
 
 export function save(name: string, text: string) {
