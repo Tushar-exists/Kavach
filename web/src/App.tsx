@@ -102,7 +102,7 @@ export default function App() {
       <AnimatePresence>{touring && <Tour onClose={() => setTouring(false)} />}</AnimatePresence>
     </>
   );
-  if (page === "home") return <><Home onScan={scan} onTour={tour} />{overlays}</>;
+  if (page === "home") return <><Home project={project} blocking={blocking} onScan={scan} onTour={tour} />{overlays}</>;
 
   return (
     <>
