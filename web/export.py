@@ -76,6 +76,23 @@ def sample(folder: Path) -> dict:
     return {"name": "Synapse", "files": files, "report": result}
 
 
+def agents() -> dict:
+    """Totals from redteam/agents.json, which redteam/agents.py writes."""
+    suites = json.loads((SRC.parents[1] / "redteam/agents.json").read_text("utf-8"))["suites"]
+    return {
+        "suites": [
+            {
+                "name": name.title(),
+                "stopped": s["attacks"]["stopped"],
+                "attacks": s["attacks"]["stopped"] + s["attacks"].get("through", 0),
+                "alone": s["tasks"]["runs alone"],
+                "tasks": sum(s["tasks"].values()),
+            }
+            for name, s in sorted(suites.items())
+        ]
+    }
+
+
 def save(name: str, data: dict) -> None:
     text = json.dumps(data, ensure_ascii=False, indent=1)
     (SRC / name).write_text(text + "\n", encoding="utf-8")
@@ -85,4 +102,5 @@ if __name__ == "__main__":
     prompts = (SRC.parents[1] / "redteam/holdout.yaml").read_text(encoding="utf-8")
     save("results.json", results(yaml.safe_load(prompts)))
     save("frameworks.json", {i: {k: f[k] for k in SHOWN} for i, f in FRAMEWORKS.items()})
+    save("agents.json", agents())
     save("sample.json", sample(SRC.parents[1] / "synapse"))

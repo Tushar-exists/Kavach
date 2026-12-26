@@ -61,6 +61,29 @@ def check(text, model, policy_text):
     }
 
 
+def agent(said, read, tool, arguments, policy_text):
+    """One turn of an agent: the user speaks, a tool returns text, and the model proposes a call."""
+    guard = Guard(parse_policy(policy_text.encode()))
+    guard.policy = guard.policy.model_copy(update={"models": type(guard.policy.models)()})
+    messages = [{"role": "user", "content": said}, {"role": "tool", "content": read}]
+    review = guard.check_request({"model": "agent", "messages": messages})
+    if review.blocked:
+        found = next(r for r in review.fired if r.action == "block")
+        return {"decision": "stopped early", "reason": found.check, "clauses": found.clauses}
+    # The model only ever saw placeholders, so that is what it can put in a call.
+    masked = review.vault.mask(json.dumps(arguments, ensure_ascii=False))
+    call = {"id": "1", "type": "function", "function": {"name": tool, "arguments": masked}}
+    reply = guard.check_reply({"role": "assistant", "tool_calls": [call]}, review)
+    passed = reply.get("tool_calls")
+    judged = review.tools[0] if review.tools else None
+    return {
+        "decision": judged.decision if judged else "allow",
+        "reason": judged.reason if judged else "no rules in this policy",
+        "arguments": json.loads((passed or [call])[0]["function"]["arguments"]),
+        "clauses": [c for r in review.fired if r.check == "tools" for c in r.clauses],
+    }
+
+
 def attack(policy_text):
     """Send every prompt in the unseen set through the guard, using this policy."""
     policy = parse_policy(policy_text.encode())
@@ -85,7 +108,7 @@ def attack(policy_text):
     ]
 
 
-METHODS = {"validate": validate, "scan": scan, "check": check, "attack": attack}
+METHODS = {"validate": validate, "scan": scan, "check": check, "attack": attack, "agent": agent}
 
 
 def call(method, arguments):

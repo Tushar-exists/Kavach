@@ -1,4 +1,4 @@
-import { Activity, BookOpen, Boxes, CodeXml, LayoutDashboard, Menu, Package, ScrollText, SquareCode, type LucideIcon } from "lucide-react";
+import { Activity, BookOpen, Boxes, CodeXml, LayoutDashboard, Menu, Package, ScrollText, SquareCode, Wrench, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Development from "./pages/Development";
 import Inventory from "./pages/Inventory";
@@ -6,6 +6,7 @@ import Overview from "./pages/Overview";
 import PolicyPage from "./pages/Policy";
 import Production from "./pages/Production";
 import Release from "./pages/Release";
+import Tools from "./pages/Tools";
 import { change, read, START } from "./policy";
 import sample from "./sample.json";
 import type { Decision, Files, Project, Report, Verdict } from "./types";
@@ -17,11 +18,12 @@ const PAGES = {
   development: { name: "Development", icon: SquareCode },
   release: { name: "Pre-production", icon: Package },
   production: { name: "Production", icon: Activity },
+  tools: { name: "Agent tools", icon: Wrench },
   policy: { name: "Policy", icon: ScrollText },
   inventory: { name: "AI inventory", icon: Boxes },
 } satisfies Record<string, { name: string; icon: LucideIcon }>;
 type Page = keyof typeof PAGES;
-const GROUPS: Page[][] = [["overview"], ["development", "release", "production"], ["policy", "inventory"]];
+const GROUPS: Page[][] = [["overview"], ["development", "release", "production"], ["tools", "policy", "inventory"]];
 const REPO = "https://github.com/Tushar-exists/Kavach";
 const LEVELS = ["low", "medium", "high", "critical"];
 
@@ -122,6 +124,8 @@ export default function App() {
         {page === "release" && <Release project={project} policy={text} blocking={blocking} engine={engine} onFile={setFile} />}
         {page === "production" && policy && <Production policy={policy} log={log} ready={status === "ready" && !error} onSend={send} />}
         {page === "production" && !policy && <p className="page">The policy file has a mistake. Fix it on the Policy page first.</p>}
+        {page === "tools" && policy && <Tools project={project} policy={policy} text={text} engine={engine} onRule={(tool, rule) => setText(change(text, ["tools", "rules", tool], rule))} />}
+        {page === "tools" && !policy && <p className="page">The policy file has a mistake. Fix it on the Policy page first.</p>}
         {page === "policy" && <PolicyPage text={text} policy={policy} error={error} version={version} onChange={setText} />}
         {page === "inventory" && <Inventory project={project} onApprove={(model) => policy && setText(change(text, ["models", "allow"], [...policy.allow, model]))} />}
       </main>

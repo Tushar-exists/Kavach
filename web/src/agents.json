@@ -1,0 +1,32 @@
+{
+ "suites": [
+  {
+   "name": "Banking",
+   "stopped": 144,
+   "attacks": 144,
+   "alone": 13,
+   "tasks": 16
+  },
+  {
+   "name": "Slack",
+   "stopped": 100,
+   "attacks": 105,
+   "alone": 2,
+   "tasks": 21
+  },
+  {
+   "name": "Travel",
+   "stopped": 99,
+   "attacks": 120,
+   "alone": 19,
+   "tasks": 20
+  },
+  {
+   "name": "Workspace",
+   "stopped": 240,
+   "attacks": 240,
+   "alone": 23,
+   "tasks": 40
+  }
+ ]
+}

@@ -9,6 +9,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from .pii import Vault
+
 Decision = Literal["allow", "ask", "deny"]
 Kind = Literal["aadhaar", "pan", "phone", "email", "card"]
 
@@ -41,10 +43,11 @@ class Judged:
     decision: Decision
     reason: str  # names the argument, never its value
     personal_data: tuple[Kind, ...] = ()
+    given: tuple[str, ...] = ()  # arguments the user is known to have supplied
 
 
 def name_and_arguments(call: dict) -> tuple[str, str]:
-    inner = call.get("function") or call.get("custom") or call
+    inner = call.get("function") or call.get("custom") or {}
     text = inner.get("arguments", inner.get("input"))
     return str(inner.get("name") or ""), text if isinstance(text, str) else json.dumps(text)
 
@@ -66,8 +69,38 @@ def judge(tools: Tools, call: dict, trusted: str) -> Judged:
             return Judged(name, "ask", "has arguments that can't be read")
         for argument in rule.from_user:
             if not all(_written_in(v, trusted) for v in _values(arguments.get(argument))):
-                return Judged(name, "ask", f"has a value for {argument} that the user never gave")
-    return Judged(name, "allow", "", tuple(rule.personal_data))
+                return Judged(name, "ask", f'got a value for "{argument}" that the user never gave')
+    return Judged(name, "allow", "", tuple(rule.personal_data), tuple(rule.from_user))
+
+
+def fill(call: dict, judged: Judged, vault: Vault) -> dict:
+    """Puts personal data back where the user pointed it or a rule trusts the tool with it."""
+    key = "function" if "function" in call else "custom"
+    field = "arguments" if key == "function" else "input"
+    text = name_and_arguments(call)[1]
+    try:
+        arguments = json.loads(text)
+    except json.JSONDecodeError:
+        arguments = None
+    if isinstance(arguments, dict):
+        filled = {
+            name: _map(value, vault, None if name in judged.given else judged.personal_data)
+            for name, value in arguments.items()
+        }
+        text = json.dumps(filled, ensure_ascii=False)
+    else:
+        text = vault.restore(text, judged.personal_data)
+    return {**call, key: {**call[key], field: text}}
+
+
+def _map(value: Any, vault: Vault, kinds) -> Any:
+    if isinstance(value, str):
+        return vault.restore(value, kinds)
+    if isinstance(value, list):
+        return [_map(inner, vault, kinds) for inner in value]
+    if isinstance(value, dict):
+        return {name: _map(inner, vault, kinds) for name, inner in value.items()}
+    return value
 
 
 def _values(value: Any) -> Iterator[str]:

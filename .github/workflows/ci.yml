@@ -23,6 +23,16 @@ jobs:
           path: synapse
       - name: The console shows current results
         run: python web/export.py && git diff --exit-code web/src
+  agents:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e . agentdojo==0.1.35
+      - name: The published AgentDojo score is the real one
+        run: python redteam/agents.py --save && git diff --exit-code redteam/agents.json
   studio:
     runs-on: ubuntu-latest
     defaults:

@@ -6,7 +6,7 @@ from .classifier import screen
 from .detect import detect
 from .pii import Vault
 from .policy import Policy, Rule
-from .tools import Judged, judge, name_and_arguments
+from .tools import Judged, fill, judge, name_and_arguments
 
 REFUSAL = "Sorry, I can't help with that request."
 _BY_WEIGHT = ("block", "deny", "hold", "flag", "mask", "disclose")
@@ -134,10 +134,7 @@ class Guard:
             judged = judge(self.policy.tools, call, trusted)
             review.tools.append(judged)
             if judged.decision == "allow":
-                kinds = judged.personal_data
-                kept += _map_text(
-                    {"tool_calls": [call]}, lambda text, k=kinds: review.vault.restore(text, k)
-                )["tool_calls"]
+                kept.append(fill(call, judged, review.vault))
             else:
                 action = {"ask": "hold", "deny": "deny"}[judged.decision]
                 rule = self.policy.rule_for("tools").model_copy(update={"action": action})

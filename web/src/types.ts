@@ -3,6 +3,26 @@ export type Severity = "low" | "medium" | "high" | "critical";
 export type Kind = "aadhaar" | "pan" | "phone" | "email" | "card";
 export type Files = Record<string, string>;
 
+export type ToolAction = "allow" | "ask" | "deny";
+export interface ToolRule {
+  action?: ToolAction;
+  from_user?: string[];
+  personal_data?: Kind[];
+}
+export interface Tool {
+  name: string;
+  path: string;
+  line: number;
+  arguments: string[];
+  listed: boolean;
+}
+export interface Judged {
+  decision: ToolAction | "stopped early";
+  reason: string;
+  arguments?: Record<string, unknown>;
+  clauses: string[];
+}
+
 export interface OwnRule {
   name: string;
   phrases: string[];
@@ -19,6 +39,7 @@ export interface Policy {
   own: OwnRule[];
   threshold: number;
   failOn: Severity;
+  tools: Record<string, ToolRule>;
 }
 
 export interface Finding {
@@ -47,6 +68,7 @@ export interface Report {
   unread: string[];
   findings: Finding[];
   components: Component[];
+  tools: Tool[];
   rules: Record<string, { title: string; check: string; severity: Severity; why: string; fix: string }>;
   html: string;
   sarif: string;

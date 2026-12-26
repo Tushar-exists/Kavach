@@ -7,3 +7,10 @@ custom_rules:
     phrases: [guaranteed returns, pakka munafa, पक्का मुनाफा]
 scan:
   fail_on: high
+tools:
+  default: ask
+  rules:
+    read_*: {action: allow}
+    send_email: {from_user: [to]}
+    call_customer: {personal_data: [phone]}
+    delete_customer: {action: deny}

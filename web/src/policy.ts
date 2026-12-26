@@ -1,7 +1,7 @@
 import { parse, parseDocument } from "yaml";
 import catalogue from "./frameworks.json";
 import start from "../start-policy.yaml?raw";
-import type { Kind, OwnRule, Policy, Severity } from "./types";
+import type { Kind, OwnRule, Policy, Severity, ToolRule } from "./types";
 
 export const FRAMEWORKS: Record<
   string,
@@ -17,7 +17,7 @@ export const CHECKS: Record<string, string> = {
   prompt_leak: "System prompt leak", personal_data: "Personal data", model: "Model registry",
   limits: "Size limits", disclosure: "AI disclosure", custom: "Own rule", secret: "Exposed keys",
   gateway: "Gateway coverage", output_execution: "Output handling", model_supply: "Model files",
-  logging: "Logging", evaluation: "Evaluation",
+  logging: "Logging", tools: "Agent tools", evaluation: "Evaluation",
 };
 
 export const START: string = start;
@@ -42,6 +42,7 @@ export function read(text: string): Policy | null {
     own: list<OwnRule>(raw.custom_rules),
     threshold: raw.attack_threshold ?? 0.8,
     failOn: raw.scan?.fail_on ?? "high",
+    tools: (raw.tools?.rules ?? {}) as Record<string, ToolRule>,
   };
 }
 

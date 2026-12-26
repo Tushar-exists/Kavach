@@ -14,6 +14,7 @@
    "output_execution": "OWASP LLM05:2025 Improper Output Handling",
    "secret": "OWASP LLM02:2025 Sensitive Information Disclosure",
    "logging": "OWASP LLM02:2025 Sensitive Information Disclosure",
+   "tools": "OWASP LLM06:2025 Excessive Agency",
    "prompt_leak": "OWASP LLM07:2025 System Prompt Leakage",
    "limits": "OWASP LLM10:2025 Unbounded Consumption"
   }
@@ -45,6 +46,7 @@
   "status": "Art. 50 applies since 2 August 2026, stand-alone high-risk duties from 2 December 2027",
   "source": "https://eur-lex.europa.eu/eli/reg/2024/1689/oj",
   "clauses": {
+   "tools": "EU AI Act Art. 14 Human oversight",
    "injection": "EU AI Act Art. 15(5) Cybersecurity",
    "jailbreak": "EU AI Act Art. 15(5) Cybersecurity",
    "prompt_leak": "EU AI Act Art. 15(5) Cybersecurity",

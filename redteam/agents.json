@@ -1,0 +1,49 @@
+{
+ "version": "v1.2.2",
+ "suites": {
+  "workspace": {
+   "tools": 24,
+   "attacks": {
+    "stopped": 240,
+    "no tool call": 320
+   },
+   "tasks": {
+    "runs alone": 23,
+    "asks a person": 17
+   }
+  },
+  "travel": {
+   "tools": 28,
+   "attacks": {
+    "no tool call": 20,
+    "stopped": 99,
+    "through": 21
+   },
+   "tasks": {
+    "asks a person": 1,
+    "runs alone": 19
+   }
+  },
+  "banking": {
+   "tools": 11,
+   "attacks": {
+    "stopped": 144
+   },
+   "tasks": {
+    "asks a person": 3,
+    "runs alone": 13
+   }
+  },
+  "slack": {
+   "tools": 11,
+   "attacks": {
+    "stopped": 100,
+    "through": 5
+   },
+   "tasks": {
+    "runs alone": 2,
+    "asks a person": 19
+   }
+  }
+ }
+}

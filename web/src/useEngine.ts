@@ -27,7 +27,7 @@ export function useEngine() {
     return () => instance.terminate();
   }, []);
 
-  const call = useCallback(<T,>(method: "validate" | "scan" | "check" | "attack", ...args: unknown[]) =>
+  const call = useCallback(<T,>(method: "validate" | "scan" | "check" | "attack" | "agent", ...args: unknown[]) =>
     new Promise<T>((resolve, reject) => {
       const id = ++count.current;
       waiting.current.set(id, { resolve: resolve as Waiting["resolve"], reject });

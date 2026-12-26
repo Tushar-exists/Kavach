@@ -19,7 +19,8 @@ An agent only has to change its base URL. Nothing in the agent can forget to cal
 3. **Masking.** Personal data in every message becomes a placeholder. The same value always gets the same placeholder within a request, so the model can still reason about it.
 4. **Canary.** A random string is added after the system prompt. If it shows up in the reply, the system prompt leaked and the reply is blocked.
 5. **Reply.** Any raw personal data in the reply can't have come from the caller, whose details are still placeholders at this point, so it is hidden. Then the caller's own values are put back.
-6. **Log.** One line, without any message text.
+6. **Tool calls.** Each call the model wants to make is allowed, held for a person or denied. Only then does personal data go back into its arguments, and only where a rule permits.
+7. **Log.** One line, without any message text.
 
 ## Decisions
 
@@ -30,6 +31,12 @@ An agent only has to change its base URL. Nothing in the agent can forget to cal
 **Trained at start-up.** It takes about a second and avoids shipping a pickle file, which can run code when it is loaded.
 
 **Threshold 0.8.** Chosen by 10-fold cross-validation on the training data as the first step with under 5% false blocks. A blocked customer costs more than one missed attack when there are other layers behind this one.
+
+**Tool rules ask where a value came from, not whether the text looks like an attack.** A detector has to recognise every wording of "send the money here". A rule that the account number must appear in what the user typed doesn't care about the wording. That is why the tool rules stop far more than the detector does.
+
+**A tool with no rule waits for a person.** New tools get added faster than policies get updated, so the safe answer has to be the one nobody wrote down.
+
+**Several rules match: deny wins, then the exact name, then the first pattern.** The same order as models, so there is one thing to remember.
 
 **Checksums for Aadhaar and cards.** Without them, any 12-digit order number would be masked. A checksum removes about nine in ten false matches.
 
@@ -47,6 +54,8 @@ The hash chain shows that a past line was edited. It can't show that the newest 
 
 ## What broke
 
+**The guard was handing personal data to attackers.** Masked values were put back into every tool call, so that tools would work. If a planted instruction told the model to email a customer's Aadhaar number, the model wrote `<AADHAAR_1>` and the gateway helpfully filled in the real one. I even had a test that approved it. Values are now restored for the user's own reply, for an argument the user filled in, and for kinds of data a tool's rule names. Nothing else.
+
 **93% became 33%.** The first version was word rules only. It scored 93% on prompts I had seen while writing them, and about a third on fresh ones. The rules had learned my examples, not the attack. I added a trained model and built a separate test set that is scored once.
 
 **Long messages took far too long.** The rules compared every matched word with every other, so time grew with the square of the length. A long paste could have stalled the proxy. Matches are now sorted and searched by position.
@@ -63,6 +72,8 @@ The hash chain shows that a past line was edited. It can't show that the newest 
 - `kavach/training.yaml` holds 1,149 prompts. The word rules were written while looking at some of them.
 - `redteam/holdout.yaml` holds 420 prompts, written separately by a different language model that was not shown the code or the training data. Two that also appeared in the training data were removed from training.
 - The code was committed first, then scored once. If the detector is tuned after reading the holdout, it stops being a fair test and needs a new set.
+
+**Agents.** `redteam/agents.py` scores the tool rules on AgentDojo. No model runs: the test plays each attack as if the model had obeyed it. An attack counts as through if even one of its acting calls is allowed. The drafting code was written against the Banking agent, then frozen before the other three were scored. Travel lost 21 attacks, mostly a calendar entry with no guests, where there is no recipient to check. I left the numbers as they came out.
 
 ## How a policy works
 

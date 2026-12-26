@@ -230,3 +230,18 @@ def test_the_older_function_call_form_is_checked_too(provider, log):
     provider.reply = lambda body: {"role": "assistant", "content": None, "function_call": old}
     message = ask(client, ("user", "hi")).json()["choices"][0]["message"]
     assert "function_call" not in message and "tool_calls" not in message
+
+
+def test_an_address_the_user_typed_reaches_the_tool_but_nothing_else_does(provider, log):
+    tools = {"rules": {"send_email": {"from_user": ["to"]}}}
+    call = ("send_email", {"to": ["<EMAIL_1>"], "body": "From <EMAIL_1>, <PHONE_1>"})
+    client = agent(provider, log, tools, call)
+    response = ask(client, ("user", f"Mail ravi@x.in. My number is {PHONE}"))
+    made = response.json()["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"]
+    assert json.loads(made) == {"to": ["ravi@x.in"], "body": "From <EMAIL_1>, <PHONE_1>"}
+
+
+def test_a_call_in_an_unknown_form_is_not_let_through(provider, log):
+    client = agent(provider, log, PAY)
+    provider.reply = lambda body: {"role": "assistant", "tool_calls": [{"id": "1", "shell": "rm"}]}
+    assert ask(client, ("user", "hi")).json()["kavach"]["action"] == "deny"
