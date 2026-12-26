@@ -84,7 +84,7 @@ permissions: { contents: read, security-events: write }
 steps:
   - uses: actions/checkout@v4
   - id: kavach
-    uses: Tushar-exists/Kavach@v0.1.0
+    uses: Tushar-exists/Kavach@main
   - if: always()
     uses: github/codeql-action/upload-sarif@v3
     with: { sarif_file: "${{ steps.kavach.outputs.sarif }}" }
