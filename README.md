@@ -61,7 +61,7 @@ Kavach drafted the rules from the tool definitions, and nobody edited them. I wr
 
 ```bash
 git clone https://github.com/Tushar-exists/Kavach.git && cd Kavach && pip install .
-git clone https://github.com/Tushar-exists/Minor_Syn.git synapse
+git clone https://github.com/Tushar-exists/Synapse-Chat.git synapse
 python -m kavach scan synapse --policy web/start-policy.yaml
 ```
 

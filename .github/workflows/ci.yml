@@ -18,7 +18,7 @@ jobs:
       - run: python -m kavach.redteam --min-block 0.8 --max-false 0.05
       - uses: actions/checkout@v4
         with:
-          repository: Tushar-exists/Minor_Syn
+          repository: Tushar-exists/Synapse-Chat
           ref: 39f26181d53cee60652adc0e7bdbb2de7f2f97bd
           path: synapse
       - name: The console shows current results
