@@ -1,9 +1,10 @@
 import argparse
 import os
 import sys
+from difflib import get_close_matches
 from pathlib import Path
 
-from . import find, launch, locked, testing
+from . import find, launch, locked, switch, testing
 from .audit import verify
 from .classifier import screen
 from .connect import AGENTS, steps
@@ -56,6 +57,9 @@ def check(args) -> int:
     return 0
 
 
+_FOR_A_RELEASE = {"KV-SCAN-11", "KV-SCAN-12"}
+
+
 def scan(args) -> int:
     from .scan import output, read_project
     from .scan import scan as run
@@ -64,7 +68,11 @@ def scan(args) -> int:
     own = root / "policy.yaml"
     files = read_project(root)
     plain = Policy(name="no policy")  # someone's first scan shouldn't need a file
-    report = run(files, load_policy(args.policy or own) if args.policy or own.exists() else plain)
+    ruled = args.policy or own.exists()
+    report = run(files, load_policy(args.policy or own) if ruled else plain)
+    later = [f for f in report.findings if f.rule in _FOR_A_RELEASE]
+    if not ruled and args.format == "text":  # a first look is about what's wrong in the code
+        report.findings = [f for f in report.findings if f not in later]
     if args.packages:
         from .scan.online import known_holes
 
@@ -84,6 +92,9 @@ def scan(args) -> int:
         print(output.as_text(report, args.all))
     else:
         print(text)
+    if not ruled and args.format == "text" and later:
+        print("Before a release you'll also want tests of its answers and automatic checks:")
+        print("kavach on --team")
     return bool(report.blocking) and not args.report_only
 
 
@@ -118,23 +129,32 @@ def verify_log(args) -> int:
 
 
 ABOUT = """\
-  kavach claude      start Claude Code with Kavach guarding it
-  kavach codex       the same for Codex
-  kavach run ...     start your own AI app with Kavach in front of its model
-  kavach lock        keep your model key out of reach of scripts and agents
-  kavach             open the app: what your agents did, and your rules
-  kavach find PATH   see which AI on this computer isn't guarded yet
-  kavach scan        check the code in this folder
-  kavach test URL    try your running AI app: attacks, honesty, fairness, speed
-  kavach report      write one report: code, running app, people, laws
-  kavach stop        stop Kavach
+Start here, in your project's folder:
+  kavach on          guard this project from now on: Claude Code and your AI app
+  kavach off         take that back
+  kavach             open the window: what your AI did, and your rules
 
-For teams that share one gateway: serve, connect, keys, verify, tools, check.
+When you want more:
+  kavach scan        check your code
+  kavach test URL    try your running AI app: tricks, honesty, fairness, speed
+  kavach lock        put your model key where no script can use it
+  kavach status      where Kavach is on
+  kavach find PATH   which AI on this computer isn't guarded yet
+
+For a team:
+  kavach on --team   shared rules, and a check on every pull request
+  kavach serve       one guarded address for all your apps
+  kavach report      one report for reviewers: code, running app, people, laws
+
+For once only: claude, codex, run. Also: stop, connect, keys, verify, tools, check.
 Add --help to any of them."""
+# Words people try first.
+MEANT = {"protect": "on", "enable": "on", "init": "on", "setup": "on", "start": "on"}
+MEANT |= {"disable": "off", "help": "--help"}
 
 
 def main() -> int:
-    given = sys.argv[1:]
+    given = [MEANT.get(word, word) if at == 0 else word for at, word in enumerate(sys.argv[1:])]
     if not given:
         return launch.open_app()
     if given[0] in launch.AGENTS:  # everything after the name is the agent's own
@@ -156,6 +176,19 @@ def main() -> int:
         added.set_defaults(run=run)
         return added
 
+    for name, act, about in (
+        ("on", switch.on, "guard this project from now on"),
+        ("off", switch.off, "take back what kavach on did"),
+    ):
+        turning = command(name, act, about)
+        turning.add_argument("path", nargs="?", default=".")
+        if name == "on":
+            turning.add_argument("--yes", action="store_true", help="don't ask first")
+            turning.add_argument(
+                "--team", action="store_true", help="add shared rules and a GitHub check"
+            )
+    command("status", switch.status, "where Kavach is on")
+    command("up", switch.up, "start Kavach if it isn't running")
     command("stop", launch.stop, "stop Kavach")
     command("lock", locked.main, "move your model key out of .env").set_defaults(back=False)
     command("unlock", locked.main, "put your model key back into .env").set_defaults(back=True)
@@ -217,7 +250,14 @@ def main() -> int:
     checking.add_argument("--policy", default="policy.yaml")
 
     command("verify", verify_log, "check that an audit log is intact").add_argument("path")
-    args = parser.parse_args()
+    if not given[0].startswith("-") and given[0] not in commands.choices:
+        near = get_close_matches(given[0], commands.choices, 1)
+        print(
+            f"There's no kavach {given[0]}." + (f" Did you mean kavach {near[0]}?" if near else "")
+        )
+        print("To guard this project, run: kavach on. For everything else: kavach help")
+        return 2
+    args = parser.parse_args(given)
     return int(args.run(args))
 
 

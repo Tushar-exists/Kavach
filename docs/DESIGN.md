@@ -47,6 +47,10 @@ Claude Code and Codex already let you change where requests go, so Kavach sits t
 
 **Look where the command leads.** Of 72 recorded cases of [real harm by coding agents](https://arxiv.org/abs/2611.26553), 62 had no attacker: an agent ran something ordinary against the wrong thing. So `scripts.py` reads the script behind a command, and the address of its database. A project's script may clear the project's own folders, because asking at every build would teach people to click Allow.
 
+**Be a switch, not a command.** The first versions guarded an agent only when you started it with `kavach claude`. A guard that has to be remembered is forgotten within a week. `switch.py` puts Kavach where the project already looks: in Claude Code's settings for that folder, with a start-up hook that wakes Kavach first, and in the `dev` script. It tells you what it will change, never writes over a file it can't read, and leaves `start` alone, because hosts run that.
+
+**Ship the numbers, not the library.** The small model used to be trained at every start, which took ten seconds and 280 MB of scikit-learn. Now `train.py` writes its weights as plain numbers to a 0.6 MB file, and fifty lines of Python use them. The chances differ by less than 0.0001, and a test trains the model again to prove that the file still matches `training.yaml`.
+
 **Make a yes worth something.** A guard that asks too often teaches people to click yes. So one yes can cover an hour, but only for something a person can picture: one server, one recipient, one folder, one tool. `scope.py` refuses to offer it when a command is too clever to be sure, and never for a step that destroys something. For those there is `undo.py`.
 
 **Take the key away, not only the tokens.** Counting tokens doesn't help if the key lies in `.env`, because a script can go to the provider by itself. `locked.py` leaves a stand-in there that only Kavach can turn into the real one.

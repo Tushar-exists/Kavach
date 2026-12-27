@@ -42,7 +42,7 @@ export default function App() {
     return () => removeEventListener("hashchange", follow);
   }, []);
   useEffect(() => {
-    const name = page === "home" ? "Kavach: stop your AI from obeying strangers" : `${PAGES.find(([id]) => id === page)![1]} · Kavach`;
+    const name = page === "home" ? "Kavach: the safety switch for AI" : `${PAGES.find(([id]) => id === page)![1]} · Kavach`;
     document.title = LIVE && waiting ? `(${waiting}) Waiting for you · Kavach` : name;
   }, [page, waiting]);
   const on = agents.link === "on";
