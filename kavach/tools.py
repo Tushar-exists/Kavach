@@ -19,6 +19,7 @@ class ToolRule(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     action: Decision = "allow"
+    yours: list[str] = []  # arguments that must be the person who is asking, such as account_id
     from_user: list[str] = []  # arguments that must repeat something the user wrote
     personal_data: list[Kind] = []  # what the tool receives unmasked
 
@@ -56,7 +57,7 @@ def name_and_arguments(call: dict) -> tuple[str, str]:
     return str(inner.get("name") or ""), text if isinstance(text, str) else json.dumps(text)
 
 
-def judge(tools: Tools, call: dict, trusted: str) -> Judged:
+def judge(tools: Tools, call: dict, trusted: str, user: str = "") -> Judged:
     """`trusted` is what the user and the developer wrote. Tool results are never part of it."""
     name, text = name_and_arguments(call)
     rule = tools.rule_for(name)
@@ -69,17 +70,24 @@ def judge(tools: Tools, call: dict, trusted: str) -> Judged:
             ("deny", False): "No rule covers this tool, so it is refused.",
         }[rule.action, listed]
         return Judged(name, rule.action, reason)
-    if rule.from_user:
+    if rule.from_user or rule.yours:
         try:
             arguments = json.loads(text or "{}")
         except json.JSONDecodeError:
             arguments = None
         if not isinstance(arguments, dict):
-            return Judged(name, "ask", "Its arguments can't be read.")
+            unread = "deny" if rule.yours else "ask"
+            return Judged(name, unread, "Its arguments can't be read.")
+        for argument in rule.yours:
+            if not user:
+                return Judged(name, "deny", "The app didn't say who is asking.")
+            wanted = list(_values(arguments.get(argument)))
+            if not wanted or any(value != user for value in wanted):
+                return Judged(name, "deny", f'"{argument}" belongs to somebody else.')
         for argument in rule.from_user:
             if not all(_written_in(v, trusted) for v in _values(arguments.get(argument))):
                 return Judged(name, "ask", f'The user never typed what is in "{argument}".')
-    return Judged(name, "allow", "", tuple(rule.personal_data), tuple(rule.from_user))
+    return Judged(name, "allow", "", tuple(rule.personal_data), (*rule.from_user, *rule.yours))
 
 
 def fill(call: dict, judged: Judged, vault: Vault) -> dict:

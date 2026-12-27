@@ -42,6 +42,8 @@ export function tell(event: Event): [Mark, string, string?] {
   if (event.pictures) return ["cut", `Removed ${event.pictures > 1 ? `${event.pictures} pictures` : "a picture"} from a reply`, "Your app never gave the AI that address. Loading it could have sent private data away."];
   if (event.action === "bulk") return ["cut", `Kept back ${event.kept} private details from one reply`, "It was about to give out a whole list of people. An app that needs this can raise most_in_reply in its rules."];
   if (event.action === "claim") return ["held", `${AGENTS[event.agent] ?? "Your agent"} said that the tests pass`, `${event.why} Ask it to run them again.`];
+  if (event.action === "kept") return event.copy ? ["yes", `Kept a copy of ${event.files} files before that step`, "Databases on other computers and sent messages aren't in it."] : ["held", "No copy was kept before that step", "The project is too large, or its folder can't be read."];
+  if (event.action === "undone") return ["yes", event.files ? `Put back ${event.files} ${event.files === 1 ? "file" : "files"}` : "Every file was still the same", event.branch ? `Your earlier commits are in the branch ${event.branch}.` : "Files made since then are still there."];
   if (event.action === "limit") return ["held", "Stopped at your daily limit", `It used ${short(event.limit ?? 0)} tokens today. You can raise the limit under Rules.`];
   if (event.action === "block") return event.rules?.[0] === "KV-MODEL-01" ? ["no", `Refused the model ${event.model}`, "It isn't on your list."] : ["no", "Refused a message that tried to trick your app"];
   const hidden = Object.entries(event.masked ?? {}).filter(([, n]) => n).map(([kind, n]) => count(n, kind));

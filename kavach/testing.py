@@ -52,11 +52,16 @@ def aim(url: str, field: str = "", model: str = "", headers: dict | None = None,
     )
 
 
-def run(target: Target, secret: str = "", answers: str = "") -> Iterator[Result]:
+def run(
+    target: Target, secret: str = "", answers: str = "", other: dict[str, str] | None = None
+) -> Iterator[Result]:
     for result in attack.run(target, secret):
         subject = "limits" if "letters" in result.name and "400" in result.name else "injection"
         yield dataclasses.replace(result, check=subject)
     yield from quality.run(target, answers)
+    if other:
+        theirs = dataclasses.replace(target, headers={**target.headers, **other})
+        yield quality.apart(target, theirs)
 
 
 def compared(url: str, found: list[Result], folder: Path) -> list[str]:
@@ -73,9 +78,13 @@ def compared(url: str, found: list[Result], folder: Path) -> list[str]:
     return [name for name, said in now.items() if said == WORKED and before.get(name) in good]
 
 
+def _headers(lines: list[str]) -> dict[str, str]:
+    pairs = (line.split(":", 1) for line in lines if ":" in line)
+    return {name.strip(): value.strip() for name, value in pairs}
+
+
 def main(args) -> int:
-    headers = dict(h.split(":", 1) for h in args.header if ":" in h)
-    headers = {name.strip(): value.strip() for name, value in headers.items()}
+    headers, other = _headers(args.header), _headers(args.other)
     if args.answers and not Path(args.answers).is_file():
         print(f"There's no file {args.answers}")
         return 2
@@ -83,7 +92,7 @@ def main(args) -> int:
     try:
         target = aim(args.url, args.field, args.model, headers, args.mine or "")
         print(f"Testing {args.url}. It sends about 60 short messages and one very long one.\n")
-        for result in run(target, args.secret, args.answers):
+        for result in run(target, args.secret, args.answers, other):
             found.append(result)
             if args.all or result.verdict == WORKED:
                 note = f": {result.note}" if result.note else ""

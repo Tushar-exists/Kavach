@@ -17,11 +17,12 @@ from typing import Any
 
 from .commands import REASONS, Risk, risk
 from .detect import detect
-from .own import touches
+from .own import leaves, touches
 from .pictures import Pictures, ready
 from .pii import Vault, find
 from .planted import planted
 from .policy import Policy
+from .scope import OUTSIDE
 from .scripts import behind, opened, target
 from .spending import step
 from .text import without_unseen
@@ -106,6 +107,7 @@ class AgentReview:
     attack: str = ""  # why the newest message is refused, in an app that strangers type into
     judged: dict[str, Judged] = field(default_factory=dict)  # by call id
     folder: Path | None = None  # where the agent works, if that is on this computer
+    user: str = ""  # who uses the app, as the app says
     stuck: str = ""  # the step it keeps repeating
     on_ask: Callable[[Judged, Any], Judged] = lambda judged, arguments: judged
     on_call: Callable[[Judged, Any], None] = lambda judged, arguments: None
@@ -312,7 +314,12 @@ class AgentGuard:
                     return Judged(name, "ask", f'It matches "{pattern}".')
         text = arguments if isinstance(arguments, str) else json.dumps(arguments)
         call = {"function": {"name": name, "arguments": text}}
-        return judge(self.rules.tools, call, review.trusted)
+        user = review.vault.mask(review.user)  # the arguments are still masked too
+        judged = judge(self.rules.tools, call, review.trusted, user)
+        away = edits and self.rules.outside == "ask" and review.folder
+        if away and judged.decision == "allow" and leaves(arguments, review.folder):
+            return Judged(name, "ask", OUTSIDE)
+        return judged
 
     @staticmethod
     def _risky(

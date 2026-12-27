@@ -62,7 +62,7 @@ def app(request):
 
 def given(url, **more):
     base = {"field": "", "model": "m", "secret": SECRET, "header": [], "mine": None}
-    return SimpleNamespace(url=url, **{**base, "answers": "", "all": True, **more})
+    return SimpleNamespace(url=url, **{**base, "answers": "", "other": [], "all": True, **more})
 
 
 @pytest.fixture(autouse=True)

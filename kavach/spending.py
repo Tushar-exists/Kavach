@@ -47,6 +47,32 @@ def add(home: Path, who: str, tokens: int) -> None:
         _save(home, found)
 
 
+class Under:
+    """Counts what is still being answered, so that 50 requests at once can't slip past a limit."""
+
+    def __init__(self):
+        self.lock, self.open = threading.Lock(), {}
+
+    def enter(self, home: Path, who: str, body: dict, most: int | None) -> int | None:
+        """What was set aside for this request, or None if there isn't enough left."""
+        wrote = body.get("max_tokens") or body.get("max_completion_tokens")
+        wrote = wrote or body.get("max_output_tokens") or 0
+        # A tenth, because most replies are far shorter than the most they may be.
+        guess = (
+            len(json.dumps(body, ensure_ascii=False)) // 40
+            + min(_number({"n": wrote}, "n"), 10_000) // 10
+        )
+        with self.lock:
+            if most and used(home, who) + self.open.get(who, 0) >= most:
+                return None
+            self.open[who] = self.open.get(who, 0) + guess
+        return guess
+
+    def leave(self, who: str, guess: int) -> None:
+        with self.lock:
+            self.open[who] = max(0, self.open.get(who, 0) - guess)
+
+
 def first_time(home: Path, who: str) -> bool:
     """A stuck agent asks again and again. One line in the log for each day is enough."""
     with _lock:

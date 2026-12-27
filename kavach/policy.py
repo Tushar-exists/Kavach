@@ -89,6 +89,8 @@ class Coding(Strict):
     planted: Literal["remove", "ignore"] = "remove"  # orders found in what a tool read
     ask_before: list[Risk] = ["delete", "download", "send", "git", "data"]
     hold_commands: list[str] = []  # your own patterns, such as "npm publish"
+    outside: Literal["ask", "allow"] = "ask"  # changing files that aren't in the project
+    keep_copy: bool = True  # before a step that you allow and that can destroy something
     practice: bool = False  # now and then ask about a made-up command, to see that you notice
     edit_tools: list[str] = ["Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch*"]
     tools: Tools = Tools(

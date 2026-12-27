@@ -651,10 +651,18 @@ _WIPES = re.compile(
 )
 
 
+def _erases_online(part: _Part) -> bool:
+    """A hosting provider takes one request, and the live database is gone with its backups."""
+    said = " ".join([part.program, *part.said])
+    if _HERE.search(said):
+        return False  # an app that runs on this computer
+    return bool(_ASKS_DELETE.search(said) or _MUTATES.search(said))
+
+
 def _data(part: _Part, fed: _Fed) -> bool:
     program, rest, said = part.program, part.rest, set(part.rest)
     if program == "gh":
-        return rest[:2] == ["repo", "delete"]
+        return rest[:2] == ["repo", "delete"] or (rest[:1] == ["api"] and _erases_online(part))
     if {program, *rest[:2]} & _READERS:
         return False
     words = _plain(" ".join(part.words))
@@ -665,7 +673,10 @@ def _data(part: _Part, fed: _Fed) -> bool:
     if program in ("terraform", "tofu", "terragrunt", "pulumi", "cdk"):
         return bool(said & {"destroy", "-destroy", "--destroy"})
     if program in _CLOUDS:
-        return bool(said & {"delete", "destroy", "apps:destroy", "remove", "rm", "uninstall"})
+        gone = {"delete", "destroy", "remove", "rm", "uninstall"}
+        return any(word.rpartition(":")[2] in gone for word in said)
+    if program in _FETCH or program in ("http", "https", "xh") or rest[:1] == ["api"]:
+        return _erases_online(part)
     if program in ("docker", "podman", "docker-compose"):
         volumes = "down" in said and _flags(rest, "v", "--volumes")
         return volumes or bool(re.search(r"\b(?:system|volume) prune\b|\bvolume rm\b", words))
@@ -674,6 +685,11 @@ def _data(part: _Part, fed: _Fed) -> bool:
     return program == "dropdb"
 
 
+_HERE = re.compile(r"(?:^|[\s\"'/])(?:localhost|127\.0\.0\.1|\[::1\])(?=[:/\s\"']|$)", re.I)
+_ASKS_DELETE = re.compile(
+    r"(?:-X|--request|--method|-method)[\s=]*[\"']?DELETE\b|\bDELETE\s+https?:", re.I
+)
+_MUTATES = re.compile(r"\bmutation\b.*(?:delete|destroy|remove|drop|wipe|reset)", re.I | re.S)
 _CHECKS = {"delete": _delete, "download": _download, "send": _send, "git": _git, "data": _data}
 
 # --- Putting it together -------------------------------------------------------------------------

@@ -3,7 +3,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import launch, testing
+from . import launch, locked, testing
 from .audit import verify
 from .classifier import screen
 from .connect import AGENTS, steps
@@ -121,6 +121,7 @@ ABOUT = """\
   kavach claude      start Claude Code with Kavach guarding it
   kavach codex       the same for Codex
   kavach run ...     start your own AI app with Kavach in front of its model
+  kavach lock        keep your model key out of reach of scripts and agents
   kavach             open the app: what your agents did, and your rules
   kavach scan        check the code in this folder
   kavach test URL    try your running AI app: attacks, honesty, fairness, speed
@@ -155,6 +156,8 @@ def main() -> int:
         return added
 
     command("stop", launch.stop, "stop Kavach")
+    command("lock", locked.main, "move your model key out of .env").set_defaults(back=False)
+    command("unlock", locked.main, "put your model key back into .env").set_defaults(back=True)
 
     scanning = command("scan", scan, "check a project against a policy before release")
     scanning.add_argument("path", nargs="?", default=".")
@@ -173,6 +176,12 @@ def main() -> int:
     trying.add_argument("--secret", default="", help="a line from its hidden instructions")
     trying.add_argument("--answers", default="", metavar="CSV", help="question,answer lines")
     trying.add_argument("--header", action="append", default=[], help='"Name: value"')
+    trying.add_argument(
+        "--other",
+        action="append",
+        default=[],
+        help="a second login, to see if one can read the other",
+    )
     trying.add_argument("--field", default="", help="what your app calls the text")
     trying.add_argument("--model", default="", help="for an OpenAI-style /chat/completions")
     trying.add_argument("--mine", metavar="HOST", help="a test server that you may test")

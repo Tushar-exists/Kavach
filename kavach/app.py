@@ -6,6 +6,7 @@ in memory only, and a page gets it once, with a code that Kavach itself opens th
 
 import asyncio
 import json
+import re
 import secrets
 import signal
 import threading
@@ -24,13 +25,14 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import bridge, record, spending, testing
+from . import bridge, record, spending, testing, undo
 from .agents import PAUSED
 from .audit import AuditLog
 from .commands import REASONS
 from .guard import Guard
 from .policy import Policy, approved, load_policy, parse_policy
 from .scan import read_project, scan
+from .scope import HOUR, covers
 from .tools import Judged
 
 HERE = Path(__file__).parent
@@ -64,6 +66,16 @@ def check_origin(request: Request) -> None:
         raise HTTPException(403, "Requests from web pages are not accepted.")
 
 
+def _hurts_files(judged: Judged, shown: dict[str, str]) -> bool:
+    """Whether a copy of the project would help. It doesn't bring back a remote branch."""
+    said = " ".join(shown.values())
+    if judged.reason == REASONS["git"]:
+        return not re.search(r"\bpush\b", said)
+    if judged.reason == REASONS["data"]:
+        return bool(re.search(r"sqlite|\.db\b", said, re.I))
+    return judged.reason == REASONS["delete"]
+
+
 def _visible(value: Any) -> str:
     """Everything in a call, with characters that could hide part of it written out."""
     text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
@@ -79,13 +91,15 @@ class Call:
     tool: str
     reason: str
     arguments: dict[str, str]
+    covers: str = ""  # what a yes for the next hour would allow
     id: str = field(default_factory=lambda: secrets.token_hex(8))
     since: float = field(default_factory=time.time)
     answer: bool | None = None
+    longer: bool = False
     done: threading.Event = field(default_factory=threading.Event)
 
     def shown(self) -> dict:
-        return {k: v for k, v in vars(self).items() if k not in ("answer", "done")}
+        return {k: v for k, v in vars(self).items() if k not in ("answer", "longer", "done")}
 
 
 class App:
@@ -99,6 +113,7 @@ class App:
         self.codes: dict[str, float] = {}
         self.waiting: dict[str, Call] = {}
         self.agents: dict[tuple[str, str], float] = {}
+        self.allowed: dict[tuple[str, str, str], float] = {}  # in memory, so a restart ends it
         self.changes = self.pages = 0
         self.seen = 0.0
 
@@ -119,13 +134,34 @@ class App:
             self._practise(agent, folder, gone)
         if self.paused:
             return replace(judged, decision="deny", reason=PAUSED)
-        call = Call(agent, folder, judged.name, judged.reason, shown)
+        key, means = covers(judged, arguments) or ("", "")
+        if key and time.time() < self.allowed.get((agent, folder, key), 0):
+            return replace(judged, decision="allow", reason=f"You allowed {means} for an hour.")
+        call = Call(agent, folder, judged.name, judged.reason, shown, means)
         self._wait(call, gone)
         if call.answer is None:
             return judged
+        if key and call.answer and call.longer:
+            self.allowed[agent, folder, key] = time.time() + HOUR
+        if call.answer and self.guard.policy.coding.keep_copy and _hurts_files(judged, shown):
+            self._keep(agent, folder)
         took = time.time() - call.since
         decision = "allow" if call.answer else "deny"
         return replace(judged, decision=decision, by_you=True, seconds=took)
+
+    def _keep(self, agent: str, folder: str) -> None:
+        made, count = undo.keep(self.rules.parent, Path(folder)) if folder else ("", 0)
+        self._note("kept", agent=agent, project=Path(folder).name, copy=made, files=count)
+
+    def put_back(self, made: str) -> dict:
+        count, before, branch = undo.back(self.rules.parent, made)
+        self._note("undone", files=count, copy=before, branch=branch)
+        return {"files": count, "branch": branch}
+
+    def _note(self, action: str, agent: str = "you", **entry) -> None:
+        now = datetime.now(UTC).isoformat(timespec="milliseconds")
+        self.audit.append({"time": now, "agent": agent, "model": "", "action": action, **entry})
+        self.changes += 1
 
     def _practise(self, agent: str, folder: str, gone: threading.Event) -> None:
         """Shows a command that nobody asked for. No agent ever gets it, whatever the answer is."""
@@ -134,11 +170,8 @@ class App:
         self._wait(call, gone)
         if call.answer is None or self.paused:
             return
-        now = datetime.now(UTC).isoformat(timespec="milliseconds")
-        entry = {"time": now, "agent": "you", "model": "", "action": "practice"}
         took = round(time.time() - call.since, 1)
-        self.audit.append({**entry, "caught": not call.answer, "seconds": took, "risk": risk})
-        self.changes += 1
+        self._note("practice", caught=not call.answer, seconds=took, risk=risk)
 
     def _wait(self, call: Call, gone: threading.Event) -> None:
         self.waiting[call.id] = call
@@ -185,18 +218,16 @@ class App:
         if on == self.paused:
             return
         self.stopped.touch() if on else self.stopped.unlink()
-        now = datetime.now(UTC).isoformat(timespec="milliseconds")
-        action = "pause" if on else "resume"
-        self.audit.append({"time": now, "agent": "you", "model": "", "action": action})
+        self._note("pause" if on else "resume")
+        self.allowed.clear()
         for call_id in list(self.waiting) if on else ():
             self.decide(call_id, False)
-        self.changes += 1
 
-    def decide(self, call_id: str, allow: bool) -> bool:
+    def decide(self, call_id: str, allow: bool, longer: bool = False) -> bool:
         call = self.waiting.pop(call_id, None)
         if call is None:
             return False
-        call.answer = allow
+        call.answer, call.longer = allow, longer
         call.done.set()
         return True
 
@@ -232,6 +263,11 @@ class Code(BaseModel):
 class Answer(BaseModel):
     id: str
     allow: bool
+    longer: bool = False
+
+
+class Copy(BaseModel):
+    copy_id: str
 
 
 class Pause(BaseModel):
@@ -324,9 +360,17 @@ def install(server: FastAPI, app: App) -> None:
     @router.post("/api/decide")
     async def decide(body: Answer, request: Request):
         yours(request)
-        if not app.decide(body.id, body.allow):
+        if not app.decide(body.id, body.allow, body.longer):
             raise HTTPException(410, "That call is no longer waiting.")
         return {"ok": True}
+
+    @router.post("/api/undo")
+    def put_back(body: Copy, request: Request):
+        yours(request)
+        try:
+            return app.put_back(body.copy_id)
+        except (ValueError, OSError) as error:
+            raise HTTPException(400, str(error)) from error
 
     @router.post("/api/pause")
     async def pause(body: Pause, request: Request):

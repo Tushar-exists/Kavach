@@ -25,9 +25,10 @@ from .claims import unproven
 from .drift import named_in, notice
 from .guard import Guard
 from .keys import PREFIX, Keys
+from .locked import real
 from .mcp import Mcp
 from .policy import RULE_IDS
-from .spending import Meter, add, first_time, stuck_on, used
+from .spending import Meter, Under, add, first_time, stuck_on
 from .tools import Judged
 
 # Everything else goes through unchanged, so new features of the agents keep working.
@@ -41,6 +42,7 @@ _OURS = {
     "origin",
     "x-kavach-key",
     "x-kavach-project",
+    "x-kavach-user",
 }
 _NOT_BACK = {"content-length", "content-encoding", "transfer-encoding", "connection", "set-cookie"}
 # A call that waits for a person holds a thread, so replies don't share the server's own pool.
@@ -56,21 +58,31 @@ class Upstreams:
     def __init__(self, anthropic: str, openai: str, keys: dict[str, str | None], transport=None):
         self.urls = {"anthropic": anthropic.rstrip("/"), "openai": openai.rstrip("/")}
         self.keys = keys
+        self.home: Path | None = None  # where `kavach lock` keeps the real ones
         self.client = httpx.AsyncClient(timeout=httpx.Timeout(600, connect=15), transport=transport)
 
-    def headers(self, provider: str, request: Request) -> dict[str, str]:
+    def headers(self, provider: str, request: Request, own: str = "") -> dict[str, str]:
         sent = {k: v for k, v in request.headers.items() if k not in _OURS}
         given = [sent.get("x-api-key", ""), sent.get("authorization", "")]
         if not any(PREFIX in value for value in given):
             return sent  # the caller's own login or key
         sent.pop("x-api-key", None)
         sent.pop("authorization", None)
-        key = self.keys.get(provider)
+        stand_in = next((v.removeprefix("Bearer ") for v in given if PREFIX in v), "")
+        key = real(self.home, stand_in, own, provider) if self.home and own else ""
+        key = key or self.keys.get(provider)
         if not key:
             raise HTTPException(401, f"The gateway has no {provider} key to use for you.")
         if provider == "anthropic":
             return {**sent, "x-api-key": key}
         return {**sent, "authorization": f"Bearer {key}"}
+
+
+def asking(request: Request, body: dict) -> str:
+    """Who uses the app. The app says so, on its own server, where a visitor can't change it."""
+    about = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+    said = (request.headers.get("x-kavach-user"), body.get("safety_identifier"), body.get("user"))
+    return str(next((v for v in (*said, about.get("user_id")) if v), ""))
 
 
 def key_owner(keys: Keys, request: Request) -> str:
@@ -107,7 +119,8 @@ async def _events(response: httpx.Response) -> AsyncIterator[str]:
 def routes(
     rules: Guard, audit: AuditLog, keys: Keys, upstreams: Upstreams, app: App | None = None
 ) -> APIRouter:
-    router = APIRouter()
+    router, running = APIRouter(), Under()
+    upstreams.home = app.rules.parent if app else None
 
     def log(request_id: str, who: str, agent: str, model: str, **entry) -> None:
         audit.append(
@@ -128,13 +141,18 @@ def routes(
         return JSONResponse(body, status)
 
     async def forward(
-        request: Request, provider: str, path: str, body: Any, base: str | None = None
+        request: Request,
+        provider: str,
+        path: str,
+        body: Any,
+        base: str | None = None,
+        own: str = "",
     ):
         sending = upstreams.client.build_request(
             request.method,
             f"{base or upstreams.urls[provider]}{path}",
             params=request.query_params,
-            headers=upstreams.headers(provider, request),
+            headers=upstreams.headers(provider, request, own),
             **({"content": body} if isinstance(body, bytes) else {"json": body}),
         )
         return await upstreams.client.send(sending, stream=True)
@@ -161,6 +179,7 @@ def routes(
             started = time.perf_counter()
             body, review = await asyncio.to_thread(check, body)
             review.stuck = stuck_on(body, policy.spending.same_step)
+            review.user = asking(request, body) if own else ""
         except (ValueError, TypeError, AttributeError, KeyError):
             return refuse(provider, "Kavach couldn't read this request.", 400)
         request_id, model = f"kavach-{uuid4().hex}", str(body.get("model"))
@@ -171,12 +190,14 @@ def routes(
             app.heard(name, folder)
         home, meter, spender = audit.path.parent, Meter(body), f"{name}|{folder}"
         most = policy.spending.daily_tokens
-        if record and most and used(home, spender) >= most:
+        allowed = policy.models.permits(model)
+        passes = record and allowed and not review.attack
+        aside = running.enter(home, spender, body, most) if passes else 0
+        if aside is None:
             if first_time(home, spender):
                 log(request_id, who, name, model, action="limit", limit=most, **project)
             text = f"This reached the daily limit of {most:,} tokens in Kavach's rules."
             return refuse(provider, f"{text} A person can raise it there.", 403)
-        allowed = policy.models.permits(model)
         broken = [RULE_IDS.get(review.attack, "KV-OWN")] if review.attack else []
         if record:
             log(
@@ -216,6 +237,7 @@ def routes(
                 log(request_id, who, name, model, action="changed", **moved, **project)
 
         def on_end() -> None:
+            running.leave(spender, aside)
             add(home, spender, meter.tokens)
             if review.pictures and (count := len(review.pictures.removed)):
                 log(request_id, who, name, model, action="remove", pictures=count, **project)
@@ -232,8 +254,11 @@ def routes(
             if not own:  # a visitor of an app can't wait for you to answer
                 review.on_ask = lambda judged, given: app.ask(judged, given, name, folder, gone)
         try:
-            answer = await forward(request, provider, path, body, (known or {}).get(provider))
-        except httpx.HTTPError as error:
+            answer = await forward(request, provider, path, body, (known or {}).get(provider), own)
+        except (httpx.HTTPError, HTTPException) as error:
+            running.leave(spender, aside)
+            if isinstance(error, HTTPException):
+                raise
             return refuse(provider, f"Provider failed: {type(error).__name__}", 502)
         headers = {k: v for k, v in answer.headers.items() if k not in _NOT_BACK}
         if "text/event-stream" in answer.headers.get("content-type", ""):
@@ -250,7 +275,9 @@ def routes(
                 _REPLIES, make_reply(guard, review).whole, told
             )
             on_end()
+            aside = 0
             raw = json.dumps(whole, ensure_ascii=False).encode()
+        running.leave(spender, aside)  # it failed, or it isn't counted
         return Response(raw, answer.status_code, headers)
 
     async def _stream(
@@ -338,7 +365,7 @@ def routes(
         place = f"/v1/{path}" if provider == "anthropic" else f"/{path}"
         try:
             answer = await forward(
-                request, provider, place, await request.body(), (known or {}).get(provider)
+                request, provider, place, await request.body(), (known or {}).get(provider), name
             )
         except httpx.HTTPError as error:
             return refuse(provider, f"Provider failed: {type(error).__name__}", 502)

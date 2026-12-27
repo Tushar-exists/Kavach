@@ -18,6 +18,7 @@ from urllib.parse import quote
 from . import VERSION
 from .apps import slug
 from .keys import Keys
+from .locked import loose
 from .policy import approved
 
 HOME = Path(os.environ.get("KAVACH_HOME", Path.home() / ".kavach"))
@@ -256,6 +257,12 @@ def protect(given: list[str]) -> int:
     print(f"Kavach stands between {folder.name} and its model. See it work: kavach", flush=True)
     for line in _around(folder):
         print(line, flush=True)
+    if files := loose(folder):
+        print(
+            f"Your real key is in {files[0]}, where a script can use it without Kavach. To move it "
+            "out: kavach lock",
+            flush=True,
+        )
     signal.signal(signal.SIGINT, lambda *_: None)
     return subprocess.call([program, *command[1:]], env=env)
 

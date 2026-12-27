@@ -2,6 +2,7 @@
 
 import os
 import re
+import tempfile
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -12,10 +13,10 @@ SETTINGS = "It changes the agent's own settings, which could lead it around Kava
 
 _FILES = re.compile(r"\.kavach\b|\.k\w*[*?\[]|site-packages/kavach\b")
 _CONTROLS = re.compile(
-    r"\bkavach(?:\.exe)? +(?:stop|serve|keys?|claude|codex)\b|\bkavach_[a-z]+ *="
+    r"\bkavach(?:\.exe)? +(?:stop|serve|keys?|unlock|claude|codex)\b|\bkavach_[a-z]+ *="
     r"|\b(?:pip[\d.]*(?:\.exe)? (?:un)?install|uv tool|pipx|p?kill|killall|taskkill|stop-process)\b"
     r"[^\n;|&]{0,200}\bkavach\b"
-    r"|(?:localhost|127\.0\.0\.1|::1\]):\d+/api/(?:stop|open|enter|decide|rules|record|test|sign|pause)(?![\w-])"
+    r"|(?:localhost|127\.0\.0\.1|::1\]):\d+/api/(?:stop|open|enter|decide|undo|rules|record|test|sign|pause)(?![\w-])"
     r"|\b(?:anthropic_base_url|openai_base_url|openai_api_base) *="
 )
 _SETTINGS = re.compile(r"\.claude/settings[\w.]*\.json|\.claude\.json|\.codex/config\.toml")
@@ -61,3 +62,20 @@ def touches(arguments: Any, commands: list[str], edits: bool) -> str | None:
                 if (runs or edits) and _SETTINGS.search(reading):
                     return SETTINGS
     return None
+
+
+def leaves(arguments: Any, folder: Path) -> bool:
+    """Whether an edit reaches outside the project. Scratch files and an agent's notes may."""
+    free = [folder, Path(tempfile.gettempdir()), Path("/tmp")]
+    free += [Path.home() / ".claude", Path.home() / ".codex"]
+    try:
+        roots = [place.resolve() for place in free]
+        for text in _places(arguments):
+            if re.match(r"[\\/]{2}", text):  # another computer, and asking it would sign you in
+                return True
+            place = (folder / Path(text).expanduser()).resolve()
+            if not any(place.is_relative_to(root) for root in roots):
+                return True
+    except (OSError, ValueError, RuntimeError):
+        return True
+    return False
