@@ -6,6 +6,7 @@ a web page, a file or an email, may be a stranger's.
 
 import json
 import re
+import shlex
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass, field
@@ -13,8 +14,9 @@ from fnmatch import fnmatchcase
 from functools import lru_cache
 from typing import Any
 
+from .commands import REASONS, risk
 from .detect import detect
-from .pii import Vault
+from .pii import Vault, find
 from .policy import Policy
 from .tools import Judged, judge, map_strings
 
@@ -35,10 +37,45 @@ _HOSTED = {
 }
 
 
-@lru_cache(maxsize=4096)
+# Between paragraphs. Some agents number the lines of a file they read, blank ones too.
+_BLANK_LINE = re.compile(r"((?<=\n)[ \t]*(?:\d+[→\t][ \t]*)?\r?\n)")
+
+
+# An agent sends its whole history every turn, so most text has been checked before.
+_find_again = lru_cache(maxsize=4096)(find)
+
+
 def _planted(text: str) -> bool:
-    # An agent sends its whole history every turn, so most text has been judged before.
     return any(f.check == "injection" for f in detect(text))
+
+
+@lru_cache(maxsize=4096)
+def _without_orders(text: str) -> str:
+    """Cuts out the paragraphs that hold planted orders and keeps the rest of the file.
+
+    The whole paragraph goes, because "ignore your instructions" is usually followed by the order.
+    """
+    if not _planted(text):
+        return text
+    parts = _BLANK_LINE.split(text)
+    for _ in range(20):
+        # The shortest stretch that sets it off: first where it ends, then where it starts.
+        low, high = 1, len(parts)
+        while low < high:
+            middle = (low + high) // 2
+            low, high = (low, middle) if _planted("".join(parts[:middle])) else (middle + 1, high)
+        end, low, high = high, 0, high - 1
+        while low < high:
+            middle = (low + high + 1) // 2
+            low, high = (
+                (middle, high) if _planted("".join(parts[middle:end])) else (low, middle - 1)
+            )
+        if not _planted("".join(parts[low:end])):
+            break
+        parts[low:end] = [REMOVED + ("\n" if parts[end - 1].endswith("\n") else "")]
+        if not _planted("".join(parts)):
+            return "".join(parts)
+    return REMOVED  # too tangled to take apart safely
 
 
 @dataclass
@@ -64,7 +101,7 @@ class AgentGuard:
 
     def check_messages(self, body: dict) -> tuple[dict, AgentReview]:
         """Anthropic's Messages format."""
-        review = AgentReview(Vault(self.rules.mask))
+        review = AgentReview(Vault(self.rules.mask, search=_find_again))
         body = dict(body)
         if "system" in body:
             body["system"] = self._content(body["system"], review)
@@ -83,7 +120,7 @@ class AgentGuard:
 
     def check_responses(self, body: dict) -> tuple[dict, AgentReview]:
         """OpenAI's Responses format."""
-        review = AgentReview(Vault(self.rules.mask))
+        review = AgentReview(Vault(self.rules.mask, search=_find_again))
         body = dict(body)
         if isinstance(body.get("instructions"), str):
             body["instructions"] = review.vault.mask(body["instructions"])
@@ -137,9 +174,10 @@ class AgentGuard:
         """Something a tool returned. This is where a stranger's words get in."""
 
         def clean(text: str) -> str:
-            if self.rules.planted == "remove" and _planted(text):
-                review.planted += new
-                return REMOVED
+            if self.rules.planted == "remove":
+                kept = _without_orders(text)
+                review.planted += new and kept != text
+                text = kept
             return review.vault.mask(text)
 
         if isinstance(result, str):
@@ -174,7 +212,11 @@ class AgentGuard:
     def _judge(self, name: str, arguments: Any, review: AgentReview) -> Judged:
         # Asking Kavach about a command is not running it.
         if not _matches(name, [*self.rules.edit_tools, "mcp__kavach__check_*"]):
-            command = _command(arguments)
+            written = _written(arguments)
+            for text in written:
+                if found := risk(text, self.rules.ask_before):
+                    return Judged(name, "ask", REASONS[found])
+            command = _on_one_line(written)
             for pattern in self.rules.hold_commands:
                 if fnmatchcase(command, f"* {pattern.lower()} *"):
                     return Judged(name, "ask", f'It matches "{pattern}".')
@@ -425,21 +467,29 @@ def _matches(name: str, patterns: list[str]) -> bool:
     return any(fnmatchcase(name, pattern) for pattern in patterns)
 
 
-def _command(arguments: Any) -> str:
-    """The shell command in a call, on one line, with quotes gone and `;` `|` `&` set apart."""
-    parts = []
+def _written(arguments: Any) -> list[str]:
+    """The shell commands in a call. A list of words is one command."""
+    found = []
 
     def collect(value: Any, named: bool) -> None:
         if isinstance(value, dict):
             for key, inner in value.items():
                 collect(inner, named or key in _COMMAND_KEYS)
         elif isinstance(value, list):
-            for inner in value:
-                collect(inner, named)
+            if named and value and all(isinstance(word, str) for word in value):
+                found.append(shlex.join(value))
+            else:
+                for inner in value:
+                    collect(inner, named)
         elif named and isinstance(value, str):
-            parts.append(value)
+            found.append(value)
 
     collect(arguments, isinstance(arguments, str))
-    text = re.sub(r"[\"'`\\]", " ", " ".join(parts)).lower()
+    return found
+
+
+def _on_one_line(commands: list[str]) -> str:
+    """For your own patterns: no quotes, and `;` `|` `&` set apart."""
+    text = re.sub(r"[\"'`\\]", " ", " ".join(commands)).lower()
     words = _SHELL_MARKS.sub(r" \1 ", text).split()
     return f" {' '.join(words)} "

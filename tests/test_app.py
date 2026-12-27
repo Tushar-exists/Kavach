@@ -173,7 +173,7 @@ def test_hidden_characters_in_a_command_are_shown(desk):
 
 
 def test_new_rules_apply_at_once(desk):
-    text = "name: mine\ncoding: {hold_commands: []}\n"
+    text = "name: mine\ncoding: {ask_before: []}\n"
     saved = desk.client.put("/api/rules", json={"text": text}, headers=desk.yours).json()
     assert saved["version"] and desk.rules.read_text("utf-8") == text
     turn, got = desk.work()

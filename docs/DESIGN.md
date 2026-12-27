@@ -53,6 +53,10 @@ Claude Code and Codex already let you change where requests go, so Kavach sits t
 
 **The agent must not be able to press Allow.** It runs on the same computer and can call any local address. So the window needs a key that lives only in Kavach's memory. Kavach opens the browser itself with a code that works once, for two minutes, and swaps it for the key. An agent can ask for the window to open, but the code goes to the browser and not to the agent. The page also refuses to be shown inside another page, so nobody can trick you into clicking it. Rules changed in the window apply at once. A change to the file on disk waits for a restart, so an agent that edits it doesn't loosen its own rules mid-session.
 
+**A command is read, not searched.** The first list held `rm -rf ~` and let `rm -rf ~/projects` through, because it looked for text. Now the command is split the way Bash or PowerShell splits it. Each program is checked with its own options and targets, along with what is piped into it and any command written inside it. So `rm -rf node_modules` passes and `rm -rf src` waits, and "drop table" in a commit message is only words. It asks too much rather than too little when it can't tell: `rm -rf "$DIR"` waits.
+
+**Only the paragraph goes.** One suspicious sentence used to remove the whole file, which made the agent useless on any page that talks about attacks. Cutting only the sentence would be worse, because "ignore your instructions" is usually followed by the order itself.
+
 **Replies stream, so checks run on the stream.** Text passes through as it arrives, and a placeholder split between two pieces is still restored. A tool call is kept back until it is complete, because half a command can't be judged.
 
 **A Kavach key is not a provider key.** Kavach stores only its hash. Your provider sign-in passes through untouched, and the Kavach key is never sent on.
@@ -82,6 +86,10 @@ The hash chain shows that a past line was edited. It can't show that the newest 
 **The demo displayed the wrong message.** It showed the system prompt, canary included, where the masked user message should have been. The guard was right and the page was wrong.
 
 **The scanner looked perfect on my own sample.** It found every planted mistake. On five public projects it also reported more than 60 identity numbers that were really package hashes, decimals and timestamps, because one random number in ten passes a checksum. It now needs the right prefix, grouping or label as well.
+
+**The first command reader passed its own tests and failed the next ones.** I wrote its tests alongside the code, and all 160 passed. A second list, meant to break it, found 65 mistakes in 119 commands: a pipe split over two lines, most of PowerShell, a comment with an apostrophe that hid the next line. It was rewritten with a real tokenizer. Both lists and two more are now in `tests/test_commands.py`. The commands my own agent ran while building this, about 270 of them, raise no alarm.
+
+**The guard could be frozen.** While testing the new command check with hostile input, one pattern for multi-line commands hadn't finished after 40 seconds on a few kilobytes, and an older one for email addresses slowed down sharply on long text. Both read text a stranger can write. They're fixed, and tests now time every check on long input.
 
 **The app opened as a blank page.** FastAPI drops folders of files that are attached to a router, without a word, so the page arrived without its scripts. Every test passed. I found it by opening the real thing, and there is a test for it now.
 

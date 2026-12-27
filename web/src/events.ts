@@ -20,7 +20,8 @@ export function why(reason: string): string {
 
 const count = (n: number, kind: string) => {
   const name = AGENT_KINDS[kind as AgentKind]?.replace(/^(?!API|PAN|Aadhaar)./, (c) => c.toLowerCase()) ?? "private value";
-  return `${n} ${kind === "secret" ? "API key" : name}${n > 1 ? (name.endsWith("address") ? "es" : "s") : ""}`;
+  if (kind === "secret") return n > 1 ? `${n} keys or passwords` : "1 key or password";
+  return `${n} ${name}${n > 1 ? (name.endsWith("address") ? "es" : "s") : ""}`;
 };
 
 export type Mark = "yes" | "no" | "hid" | "cut" | "held";

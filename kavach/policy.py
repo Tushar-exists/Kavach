@@ -7,6 +7,7 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from .commands import Risk
 from .text import normalise
 from .tools import Kind, ToolRule, Tools
 
@@ -83,19 +84,8 @@ class Coding(Strict):
 
     mask: list[Kind] = ["secret", "aadhaar", "pan", "card"]
     planted: Literal["remove", "ignore"] = "remove"  # orders found in what a tool read
-    hold_commands: list[str] = [
-        "rm -rf /",
-        "rm -rf ~",
-        "git push *--force",
-        "git push *-f",
-        "curl *| sh",
-        "curl *| bash",
-        "wget *| sh",
-        "wget *| bash",
-        "drop table",
-        "drop database",
-        "terraform destroy",
-    ]
+    ask_before: list[Risk] = ["delete", "download", "send", "git", "data"]
+    hold_commands: list[str] = []  # your own patterns, such as "npm publish"
     edit_tools: list[str] = ["Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch*"]
     tools: Tools = Tools(
         default="allow", rules={"mcp__*send*": ToolRule(from_user=["to", "cc", "bcc", "recipient"])}

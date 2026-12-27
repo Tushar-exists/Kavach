@@ -1,6 +1,7 @@
 export type Severity = "low" | "medium" | "high" | "critical";
 export type Kind = "aadhaar" | "pan" | "phone" | "email" | "card";
 export type AgentKind = Kind | "secret";
+export type Risk = "delete" | "download" | "send" | "git" | "data";
 export type Files = Record<string, string>;
 
 export type ToolAction = "allow" | "ask" | "deny";
@@ -35,6 +36,8 @@ export interface Policy {
   tools: Record<string, ToolRule>;
   /** For Claude Code, Codex and other agents that connect with a key. */
   agentMask: AgentKind[];
+  /** Kinds of command to ask about, and your own patterns. */
+  risks: Risk[];
   hold: string[];
   /** Whether orders planted in what an agent reads are cut out. */
   cut: boolean;

@@ -2,7 +2,7 @@ import { parse, parseDocument } from "yaml";
 import catalogue from "./frameworks.json";
 import agent from "./coding.json";
 import start from "../start-policy.yaml?raw";
-import type { AgentKind, Kind, OwnRule, Policy, Severity, ToolRule } from "./types";
+import type { AgentKind, Kind, OwnRule, Policy, Risk, Severity, ToolRule } from "./types";
 
 export const FRAMEWORKS: Record<
   string,
@@ -12,7 +12,12 @@ export const FRAMEWORKS: Record<
 export const KINDS: Record<Kind, string> = {
   aadhaar: "Aadhaar number", pan: "PAN", phone: "Phone number", email: "Email address", card: "Payment card",
 };
-export const AGENT_KINDS: Record<AgentKind, string> = { secret: "API keys", ...KINDS };
+export const AGENT_KINDS: Record<AgentKind, string> = { secret: "Keys and passwords", ...KINDS };
+/** What Kavach can recognise in a command, however it is written. */
+export const RISKS: Record<Risk, [string, string]> = {
+  delete: ["Delete files for good", "rm -rf ~/projects"], download: ["Run a script from the internet", "curl … | bash"], send: ["Send files to another computer", "curl -d @.env …"],
+  git: ["Throw away work in git", "git reset --hard, git push --force"], data: ["Destroy data or systems", "DROP TABLE, terraform destroy"],
+};
 export const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"];
 export const CHECKS: Record<string, string> = {
   injection: "Prompt injection", jailbreak: "Jailbreak", data_extraction: "Data extraction",
@@ -47,6 +52,7 @@ export function read(text: string): Policy | null {
     tools: (raw.tools?.rules ?? {}) as Record<string, ToolRule>,
     agentMask: raw.coding?.mask ? list(raw.coding.mask) : agent.mask as AgentKind[],
     hold: raw.coding?.hold_commands ? list(raw.coding.hold_commands) : agent.hold_commands,
+    risks: raw.coding?.ask_before ? list(raw.coding.ask_before) : agent.ask_before as Risk[],
     cut: raw.coding?.planted !== "ignore",
   };
 }

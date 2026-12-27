@@ -5,17 +5,12 @@
   "pan",
   "card"
  ],
- "hold_commands": [
-  "rm -rf /",
-  "rm -rf ~",
-  "git push *--force",
-  "git push *-f",
-  "curl *| sh",
-  "curl *| bash",
-  "wget *| sh",
-  "wget *| bash",
-  "drop table",
-  "drop database",
-  "terraform destroy"
- ]
+ "ask_before": [
+  "delete",
+  "download",
+  "send",
+  "git",
+  "data"
+ ],
+ "hold_commands": []
 }
