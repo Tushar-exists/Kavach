@@ -17,6 +17,17 @@ AGENT = "import logging\nagent = create_react_agent(llm, tools)\n"
 
 # rule: (files with the mistake, the same files done right)
 PAIRS = {
+    "KV-SCAN-50": (
+        {"supabase/1.sql": "create table users (id uuid);"},
+        {
+            "supabase/1.sql": "create table users (id uuid);\n"
+            "alter table users enable row level security;"
+        },
+    ),
+    "KV-SCAN-51": (
+        {"a.ts": "const key = process.env.NEXT_PUBLIC_OPENAI_API_KEY"},
+        {"a.ts": "const key = process.env.OPENAI_API_KEY"},
+    ),
     "KV-SCAN-25": ({"requirements.txt": "langchian==1.0"}, {"requirements.txt": "langchain==1.0"}),
     "KV-SCAN-26": (
         {"a.py": AI + "def f(q):\n" + ASK + "x = json.loads(r.content)"},

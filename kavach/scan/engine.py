@@ -5,8 +5,8 @@ from fnmatch import fnmatch, fnmatchcase
 from pathlib import Path
 
 from ..policy import Policy
+from . import browser, trust, wider
 from . import text as plain
-from . import trust, wider
 from .findings import RULES, Component, Finding, Report, Tool
 from .project import CODE, PICKLED, notebook_code
 from .python import PythonFile, is_model_call, name_of
@@ -50,6 +50,7 @@ def scan(files: dict[str, str], policy: Policy) -> Report:
     found += [("", "", hit) for hit in _missing(files, report)]
     uses_ai = any(c.kind in _USES_AI for c in report.components)
     found += [(p, files.get(p, ""), hit) for p, hit in wider.in_project(files, uses_ai)]
+    found += [(p, files[p], hit) for p, hit in browser.check(files)]
 
     for path, text, (rule, line, detail) in found:
         if accepted(text, line, rule):

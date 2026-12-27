@@ -98,6 +98,8 @@ While they work, Kavach also:
 
 **It stops a runaway.** When an agent takes the same step five times and gets the same result each time, you're asked whether it should go on. Under Rules you can also set a daily limit in tokens for each agent and app.
 
+**It checks "all tests pass".** When your agent says so but no test ran, or the last run failed, the window tells you.
+
 **Keep me sharp**, a switch under Rules, now and then asks you about a made-up dangerous command. It never runs, and you hear at once that it was practice. People who approve a lot stop reading, and this shows you whether you do.
 
 Everything stays on your computer, in `~/.kavach`. The log says what Kavach did, never what was said or run.
@@ -158,7 +160,9 @@ A project can carry orders for your agent before you type a word. `kavach scan` 
 | **Tool servers that aren't locked down** | `npx some-server` without a version, plain `http://`, access to the whole disk |
 | **Hidden or planted text** | Orders in `CLAUDE.md` or a tool's description, and letters that only a model can see |
 
-In the code itself it also finds text from a request or a tool that reaches a shell, a database or the system prompt, raw HTML from a model, loops without an end, and login tokens that aren't verified. `kavach scan` shows the problems first and keeps smaller points behind `--all`. `--format cyclonedx` writes your models, libraries and tool servers as a standard AI bill of materials, and says openly what the code can't show. With `--packages` it also looks up known holes in your packages at [osv.dev](https://osv.dev), which sees only their names and versions. All 49 checks are in [rules.yaml](kavach/scan/rules.yaml).
+**Can anyone read your data?** Apps that an AI wrote often talk to their database straight from the web page. Kavach finds Supabase tables without row level security, Firebase rules that let everyone write, and secret keys that end up in the page. `kavach run` tells you too, each time it starts your app.
+
+In the code itself it also finds text from a request or a tool that reaches a shell, a database or the system prompt, raw HTML from a model, loops without an end, and login tokens that aren't verified. `kavach scan` shows the problems first and keeps smaller points behind `--all`. `--format cyclonedx` writes your models, libraries and tool servers as a standard AI bill of materials, and says openly what the code can't show. With `--packages` it also looks up known holes in your packages at [osv.dev](https://osv.dev), which sees only their names and versions. All 51 checks are in [rules.yaml](kavach/scan/rules.yaml).
 
 ## Test your running app
 
@@ -422,6 +426,7 @@ The scanner never runs the code it reads. In the gateway, rules run first becaus
 - About one in four planted orders gets through on a public test, more in Gujarati and Urdu. Articles that quote an attack can lose that paragraph.
 - Planted orders are cut out by the paragraph. If an order's details sit in a later paragraph, those stay.
 - Kavach protects you from an agent that was tricked, not from a program built to attack your computer. An agent can't press Allow, because the window's key is never written to disk or given to it. It also can't change Kavach's rules quietly: Kavach always asks before anything touches its own files, and rules changed outside the window aren't used until you confirm them in a terminal. But a program running as you could still replace Kavach, rewrite its files or control your browser.
+- It checks a claim that the tests pass only in English, and only against commands it saw. It doesn't check other claims, such as "I sent it".
 - MCP tools only advise. The gateway is the part that enforces.
 - Your own phrases, size limits and the disclosure line don't apply to coding agents yet.
 - Tested with the real Claude Code against a stand-in model. Codex is tested with simulated requests, not the real app, and it needs an OpenAI API key. The app was tested on Windows only.
@@ -429,6 +434,8 @@ The scanner never runs the code it reads. In the gateway, rules run first becaus
 **Apps started with `kavach run`**
 
 - Pictures, sound and embeddings go through unchecked, and the log says so. Google's own library isn't covered yet.
+- A picture in a reply is removed unless your app gave the AI its address, or its system prompt names that site. An app that lets the model pick pictures from elsewhere has to name the site there. Ordinary links stay, because they need a click, and so do pictures set by a style.
+- The database check reads your files. It doesn't open the database, so rules changed on the provider's website don't count.
 - Nobody can approve a step for a visitor, so what would be held is refused.
 - The disclosure line, size limits and phrases for replies don't apply here yet. `kavach serve` at `/v1/chat/completions` has them.
 - Builders that run only in the browser, such as Lovable or Bolt, can't start it. An app from one of them needs `kavach serve` on a server and the one-line change.

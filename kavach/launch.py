@@ -271,19 +271,25 @@ _ELSEWHERE = re.compile(
 
 def _around(folder: Path) -> list[str]:
     """Calls that never reach Kavach. Saying nothing would look like safety."""
-    from .scan import read_project
+    from .scan import browser, read_project
 
+    files = read_project(folder)
+    open_doors = [f"{path}:{line}: {detail}" for path, (_, line, detail) in browser.check(files)]
+    warned = [f"Fix this first. {door}" for door in open_doors[:3]]
+    if open_doors:
+        warned.append("Kavach can't guard that from here. Run kavach scan to see how to fix it.")
     places = [
         f"{path}:{number}"
-        for path, text in read_project(folder).items()
+        for path, text in files.items()
         if path.endswith((".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte"))
         for number, line in enumerate(text.splitlines(), 1)
         if _ELSEWHERE.search(line) and "_BASE_URL" not in line  # a spare, used without ours
     ]
     if not places:
-        return []
+        return warned
     shown = ", ".join(places[:3]) + (f" and {len(places) - 3} more" if len(places) > 3 else "")
     return [
+        *warned,
         f"Not covered yet: {shown}",
         "These calls go straight to a provider. Use the OpenAI or Anthropic library without an "
         "address in the code, and Kavach covers them.",

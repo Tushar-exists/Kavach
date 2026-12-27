@@ -103,16 +103,16 @@ def step(name: str, arguments: Any) -> str:
 
 def stuck_on(body: dict, limit: int) -> str:
     """The step an agent just took `limit` times in a row, with the same result each time."""
-    done = list(_steps(body))
+    done = [(step(name, given), result) for name, given, result, _ in steps(body)]
     if len(done) < limit:
         return ""
     again = sum(1 for _ in takewhile(lambda one: one == done[-1], reversed(done)))
     return done[-1][0] if again >= limit else ""
 
 
-def _steps(body: dict) -> Iterator[tuple[str, str]]:
-    """Each finished call and its result, in any of the three formats."""
-    calls: dict[Any, str] = {}
+def steps(body: dict) -> Iterator[tuple[str, Any, str, bool]]:
+    """Each finished call, its result and whether it failed, in any of the three formats."""
+    calls: dict[Any, tuple[str, Any]] = {}
     items = body.get("messages") or body.get("input")
     for item in items if isinstance(items, list) else ():
         content = item.get("content")
@@ -124,11 +124,10 @@ def _steps(body: dict) -> Iterator[tuple[str, str]]:
             if kind in ("function", "tool_use") or kind.endswith("_call"):
                 keys = ("arguments", "input", "action", "operation")
                 given = next((inner[k] for k in keys if k in inner), None)
-                calls[part.get("call_id") or part.get("id")] = step(
-                    str(inner.get("name") or kind), given
-                )
+                calls[part.get("call_id") or part.get("id")] = str(inner.get("name") or kind), given
             answers = part.get("tool_use_id") or part.get("tool_call_id")
             answers = answers or (part.get("call_id") if kind.endswith("_output") else None)
             if answers in calls:
                 result = part.get("content", part.get("output"))
-                yield calls[answers], json.dumps(result, sort_keys=True, ensure_ascii=False)
+                text = json.dumps(result, sort_keys=True, ensure_ascii=False)
+                yield *calls[answers], text, part.get("is_error") is True

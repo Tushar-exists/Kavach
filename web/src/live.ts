@@ -20,6 +20,8 @@ export interface Event {
   now?: string;
   caught?: boolean;
   limit?: number;
+  pictures?: number;
+  why?: string;
   previous: string;
 }
 interface State { version: string; paused: boolean; waiting: Waiting[]; agents: Agent[]; events: Event[]; used: number }

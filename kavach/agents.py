@@ -18,6 +18,7 @@ from typing import Any
 from .commands import REASONS, Risk, risk
 from .detect import detect
 from .own import touches
+from .pictures import Pictures, ready
 from .pii import Vault, find
 from .planted import planted
 from .policy import Policy
@@ -108,6 +109,15 @@ class AgentReview:
     on_ask: Callable[[Judged, Any], Judged] = lambda judged, arguments: judged
     on_call: Callable[[Judged, Any], None] = lambda judged, arguments: None
     stopped: Callable[[], str] = lambda: ""  # why nothing may run right now
+    pictures: Pictures | None = None  # set for apps, whose replies are shown as a page
+    said: str = ""
+
+    def show(self, text: str) -> str:
+        """The model's words, as the person gets them."""
+        if self.pictures:  # before the real values are back, so an address can't carry them
+            text = self.pictures.check(text)
+        self.said += text
+        return self.vault.restore(text)
 
     @property
     def action(self) -> str:
@@ -329,19 +339,21 @@ def explain(judged: Judged) -> str:
 class Tail:
     """Puts masked values back into streamed text, even when one is split between two pieces."""
 
-    def __init__(self, vault: Vault):
-        self.vault, self.waiting = vault, ""
+    def __init__(self, review: AgentReview):
+        self.review, self.waiting = review, ""
 
     def feed(self, text: str) -> str:
-        text = self.waiting + text
+        text, rest = self.waiting + text, ""
+        if self.review.pictures:
+            text, rest = ready(text)
         cut = _OPEN_TAG.search(text)
-        at = cut.start() if cut and self.vault.values else len(text)
-        self.waiting = text[at:]
-        return self.vault.restore(text[:at])
+        at = cut.start() if cut and self.review.vault.values else len(text)
+        self.waiting = text[at:] + rest
+        return self.review.show(text[:at])
 
     def flush(self) -> str:
         text, self.waiting = self.waiting, ""
-        return text
+        return self.review.show(text) if text else ""
 
 
 class MessagesReply:
@@ -365,7 +377,7 @@ class MessagesReply:
                 self.calls[index] = {"block": block, "json": ""}
                 return []
             if block.get("type") == "text":
-                self.tails[index] = Tail(self.review.vault)
+                self.tails[index] = Tail(self.review)
         elif kind == "content_block_delta":
             delta = event["delta"]
             if index in self.calls:
@@ -409,7 +421,7 @@ class MessagesReply:
 
     def _block(self, block: dict) -> dict:
         if block.get("type") == "text":
-            return {**block, "text": self.review.vault.restore(block["text"])}
+            return {**block, "text": self.review.show(block["text"])}
         if block.get("type") != "tool_use":
             return block
         name, arguments = block["name"], block.get("input")
@@ -449,9 +461,9 @@ class ResponsesReply:
             return []
         place = (index, event.get("content_index"))
         if kind == "response.output_text.delta":
-            text = self.tails.setdefault(place, Tail(self.review.vault)).feed(event["delta"])
+            text = self.tails.setdefault(place, Tail(self.review)).feed(event["delta"])
             return [{**event, "delta": text}] if text else []
-        restored = map_strings(event, self.review.vault.restore) if "output" in kind else event
+        restored = map_strings(event, self.review.show) if "output" in kind else event
         if kind == "response.output_text.done":
             rest = self.tails[place].flush() if place in self.tails else ""
             same = {k: event[k] for k in event if k not in ("text", "type")}
@@ -493,7 +505,7 @@ class ResponsesReply:
     def _item(self, item: dict) -> dict:
         if not _is_call(item):
             if item.get("type") == "message":
-                return map_strings(item, self.review.vault.restore)
+                return map_strings(item, self.review.show)
             return item
         name = item.get("name") or item["type"]
         key = next((k for k in ("arguments", "input", "action", "operation") if k in item), None)

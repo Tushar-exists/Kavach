@@ -22,6 +22,7 @@ from .agents import (
 )
 from .classifier import screen
 from .guard import REFUSAL
+from .pictures import Pictures
 from .pii import Vault
 from .policy import Policy
 from .tools import Judged, Tools, map_strings
@@ -86,6 +87,7 @@ class AppGuard(AgentGuard):
         items = self._screen(body.get(key) or [], found)
         body, review = check({**body, key: items})
         review.attack = found.attack
+        review.pictures = Pictures(body)
         return body, review
 
     def _chat(self, body: dict) -> tuple[dict, AgentReview]:
@@ -133,7 +135,7 @@ class ChatReply:
         for choice in body.get("choices") or []:
             message = dict(choice.get("message") or {})
             if isinstance(message.get("content"), str):
-                message["content"] = self.review.vault.restore(message["content"])
+                message["content"] = self.review.show(message["content"])
             reason = choice.get("finish_reason")
             if calls := message.pop("tool_calls", None):
                 kept, refused = self._judge(calls)
@@ -152,7 +154,7 @@ class ChatReply:
         choices = []
         for choice in chunk.get("choices") or []:
             index, delta = choice.get("index", 0), dict(choice.get("delta") or {})
-            tail = self.tails.setdefault(index, Tail(self.review.vault))
+            tail = self.tails.setdefault(index, Tail(self.review))
             for piece in delta.pop("tool_calls", None) or []:
                 self._collect(index, piece)
             if isinstance(delta.get("content"), str):

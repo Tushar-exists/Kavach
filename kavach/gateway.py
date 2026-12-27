@@ -21,6 +21,7 @@ from .agents import AgentGuard
 from .app import PAUSED, App, check_origin, folder_of
 from .apps import REPLIES, AppGuard, refusal, slug
 from .audit import AuditLog
+from .claims import unproven
 from .drift import named_in, notice
 from .guard import Guard
 from .keys import PREFIX, Keys
@@ -216,6 +217,10 @@ def routes(
 
         def on_end() -> None:
             add(home, spender, meter.tokens)
+            if review.pictures and (count := len(review.pictures.removed)):
+                log(request_id, who, name, model, action="remove", pictures=count, **project)
+            if not own and not review.judged and (why := unproven(review.said, body)):
+                log(request_id, who, name, model, action="claim", why=why, **project)
 
         review.on_call = on_call
         if app:
@@ -236,13 +241,13 @@ def routes(
         raw = await answer.aread()
         await answer.aclose()
         if record and answer.is_success:
-            body = json.loads(raw)
-            on_model(named_in(body))
-            meter.feed(body)
-            on_end()
+            told = json.loads(raw)
+            on_model(named_in(told))
+            meter.feed(told)
             whole = await asyncio.get_running_loop().run_in_executor(
-                _REPLIES, make_reply(guard, review).whole, body
+                _REPLIES, make_reply(guard, review).whole, told
             )
+            on_end()
             raw = json.dumps(whole, ensure_ascii=False).encode()
         return Response(raw, answer.status_code, headers)
 

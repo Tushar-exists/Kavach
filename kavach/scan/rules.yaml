@@ -293,3 +293,15 @@ KV-SCAN-49:
   severity: medium
   why: Anyone who can send a request can pick your most expensive model and its longest answer.
   fix: Choose both in your own code, or accept only names from a short list.
+KV-SCAN-50:
+  title: Anyone can read or change this data
+  check: personal_data
+  severity: critical
+  why: The key to this database is in your web page, so without a rule anyone on the internet can open the table.
+  fix: "Turn on row level security for the table, and add a policy that compares its user column with auth.uid()."
+KV-SCAN-51:
+  title: Secret key is sent to the browser
+  check: secret
+  severity: critical
+  why: Everyone who opens the page can copy the key and use it as you.
+  fix: Move the call to your server, take the public prefix off the name, and make a new key.

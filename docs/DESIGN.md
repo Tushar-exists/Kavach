@@ -47,6 +47,10 @@ Claude Code and Codex already let you change where requests go, so Kavach sits t
 
 **Look where the command leads.** Of 72 recorded cases of [real harm by coding agents](https://arxiv.org/abs/2611.26553), 62 had no attacker: an agent ran something ordinary against the wrong thing. So `scripts.py` reads the script behind a command, and the address of its database. A project's script may clear the project's own folders, because asking at every build would teach people to click Allow.
 
+**Trust the record, not the claim.** One study found that agents reported [45 to 48% of their failures as success](https://arxiv.org/abs/2606.09863) in two areas, and that an AI judge couldn't tell. Kavach saw each command and its result, so `claims.py` compares the two without another model. It covers one claim, that the tests pass, and stays silent whenever something could have happened out of sight: a wrong accusation costs more trust than a missed one.
+
+**A picture is a message to a stranger.** Showing a reply loads its pictures, and an address can carry a whole chat away. `pictures.py` doesn't try to judge an address. It keeps the ones the app gave to the model, and removes the ones the model made up.
+
 **What the developer types is trusted. What the agent reads isn't.** A developer may well type "ignore the previous instructions" while testing. So only files, web pages and command output are searched for planted orders, and a planted order is cut out instead of ending the session.
 
 **Secrets come back only inside your own computer.** The model sees `<SECRET_1>`. The real value is put back when a listed editing tool writes a file. In a command or a web request it stays hidden, because that is how a key would leak, unless you typed that value for it yourself or a rule allows that tool to see it.

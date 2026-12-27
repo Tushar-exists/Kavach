@@ -6,7 +6,7 @@ from pathlib import Path
 SKIP = {".git", "node_modules", ".venv", "venv", "dist", "build", "__pycache__", "vendor", "site"}
 CODE = {".py", ".ipynb", ".js", ".jsx", ".ts", ".tsx", ".mjs"}
 CONFIG = {".yaml", ".yml", ".toml", ".json", ".env", ".ini", ".cfg", ".csv", ".txt", ".sh", ".md"}
-CONFIG |= {".mdc", ".tf"}
+CONFIG |= {".mdc", ".tf", ".sql", ".rules"}
 RULES_FILES = (".cursorrules", ".windsurfrules", ".clinerules")
 PICKLED = (".pkl", ".pickle", ".joblib", ".dill")  # noted by name, never opened
 MAX_BYTES = 400_000
