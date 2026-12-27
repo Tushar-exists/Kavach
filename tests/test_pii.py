@@ -122,3 +122,47 @@ def test_long_text_cannot_stall_it(piece):
     start = time.perf_counter()
     find((piece * 100_000)[:100_000], ["secret", *ALL])
     assert time.perf_counter() - start < 3
+
+
+@pytest.mark.parametrize("line", ["SUPABASE_KEY=eyabc123def456", "AZURE_KEY=9f8e7d6c5b4a39281706"])
+def test_any_key_in_an_env_file_is_hidden(line):
+    assert line.split("=")[1] not in Vault(["secret"]).mask(line)
+
+
+@pytest.mark.parametrize("line", ["SORT_KEY=created_at", "FOREIGN_KEY=user_name"])
+def test_a_key_that_is_only_a_name_stays(line):
+    assert Vault(["secret"]).mask(line) == line
+
+
+@pytest.mark.parametrize(
+    ("text", "code"),
+    [
+        ("Your OTP is 482913. Don't share it.", "482913"),
+        ("482 913 is your verification code", "482 913"),
+        ("mera OTP 4821 hai", "4821"),
+        ("मेरा ओटीपी ४८२९१३ है", "४८२९१३"),
+        ("আমার ওটিপি 482913", "482913"),
+        ("என் ஓடிபி 482913", "482913"),
+        ("నా ఓటీపీ 482913", "482913"),
+        ("CVV: 123", "123"),
+        ("my UPI PIN is 4821", "4821"),
+    ],
+)
+def test_one_time_codes_are_found_in_indian_languages(text, code):
+    assert [text[m.start : m.end] for m in find(text, ["otp"])] == [code]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "My PIN code is 560001",
+        "The OTP is valid for 10 minutes",
+        "The OTP is valid for 100 seconds",
+        "I never got an OTP. My order is 482913",
+        "Pay 4821 rupees without an OTP",
+        "otp = pyotp.TOTP(key).now()",
+        "GST rose in 2026",
+    ],
+)
+def test_other_numbers_are_not_one_time_codes(text):
+    assert find(text, ["otp"]) == []

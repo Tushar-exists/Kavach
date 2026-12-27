@@ -6,9 +6,10 @@ from pathlib import Path
 
 from ..policy import Policy
 from . import text as plain
-from .findings import RULES, SEVERITIES, Component, Finding, Report, Tool
-from .project import CODE, notebook_code
-from .python import PythonFile
+from . import trust, wider
+from .findings import RULES, Component, Finding, Report, Tool
+from .project import CODE, PICKLED, notebook_code
+from .python import PythonFile, is_model_call, name_of
 
 ACCEPT = re.compile(r"kavach:\s*accept (KV-SCAN-\d\d) +\S+")
 _GATEWAY = re.compile(r"(?:OPENAI|ANTHROPIC)_BASE_URL\s*[=:]")
@@ -47,29 +48,36 @@ def scan(files: dict[str, str], policy: Policy) -> Report:
     if any(_GATEWAY.search(text) for text in files.values()):
         found = [item for item in found if item[2][0] != "KV-SCAN-03"]
     found += [("", "", hit) for hit in _missing(files, report)]
+    uses_ai = any(c.kind in _USES_AI for c in report.components)
+    found += [(p, files.get(p, ""), hit) for p, hit in wider.in_project(files, uses_ai)]
 
     for path, text, (rule, line, detail) in found:
-        if _accepted(text, line, rule):
+        if accepted(text, line, rule):
             report.accepted += 1
             continue
         clauses = tuple(policy.clauses(RULES[rule]["check"]))
         report.findings.append(Finding(path, line, rule, detail, clauses))
-    report.findings.sort(key=lambda f: (-SEVERITIES.index(f.severity), f))
+    report.sort()
     report.components = sorted(set(report.components))
     report.tools.sort()
     return report
 
 
 def _read(path: str, text: str, report: Report):
-    hits = plain.secrets(text) + plain.identities(text)
+    if path.endswith(PICKLED):
+        return [("KV-SCAN-07", 1, "This format runs code stored in the file")], [], [], []
+    hits = plain.secrets(text) + plain.identities(text) + trust.check(path, text)
+    hits += plain.settings(path, text) + wider.check(path, text)
     suffix = Path(path).suffix
     if suffix in (".py", ".ipynb"):
         try:
-            tree = ast.parse(notebook_code(text) if suffix == ".ipynb" else text)
-        except (SyntaxError, ValueError):
+            source = notebook_code(text) if suffix == ".ipynb" else text
+            tree = ast.parse(source)
+            code = PythonFile(tree)
+            hits += wider.in_python(tree, source, name_of, is_model_call)
+        except (SyntaxError, ValueError, RecursionError, MemoryError):  # broken, or nested too deep
             report.unread.append(path)
             return hits, [], [], []
-        code = PythonFile(tree)
         return hits + code.hits, code.models, code.components, code.tools
     if suffix in CODE:
         code = plain.JavaScriptFile(text)
@@ -83,7 +91,9 @@ def _read(path: str, text: str, report: Report):
 def _tool_servers(text: str) -> list[tuple[str, str, int]]:
     try:
         servers = json.loads(text)["mcpServers"]
-    except (json.JSONDecodeError, KeyError, TypeError):
+    except (json.JSONDecodeError, KeyError, TypeError, RecursionError):
+        return []
+    if not isinstance(servers, dict):
         return []
     lines = text.splitlines()
     return [
@@ -107,8 +117,8 @@ def _missing(files: dict[str, str], report: Report):
         yield "KV-SCAN-12", 0, "No CI workflow"
 
 
-def _accepted(text: str, line: int, rule: str) -> bool:
+def accepted(text: str, line: int, rule: str) -> bool:
     """A comment on the line, or the one above: kavach: accept KV-SCAN-04 capped by the server."""
     lines = text.splitlines()
     nearby = "\n".join(lines[max(0, line - 2) : line])
-    return any(accepted == rule for accepted in ACCEPT.findall(nearby))
+    return any(given == rule for given in ACCEPT.findall(nearby))

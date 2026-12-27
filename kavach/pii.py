@@ -87,6 +87,12 @@ _IN_CONTEXT = re.compile(
     # API_KEY=value in a .env file
     rf"|{_LINE}(?:(?:export|set)[ \t]+)?[A-Z0-9_]*{_NAMED.upper()}="
     rf"(?:\"(?P<env2>{_CODE}[^\"\n]{{6,}})\"|'(?P<env1>[^'\n]{{6,}})'|(?P<env>{_CODE}[^\s\"'`]{{6,}}))"
+    # SUPABASE_KEY=value. Other keys, such as SORT_KEY=name, are short words without a digit.
+    rf"|{_LINE}(?:(?:export|set)[ \t]+)?[A-Z0-9_]*(?:KEY|PAT|PWD|CREDENTIALS?)=[\"']?{_CODE}"
+    r"(?P<key>(?=\S*\d)[^\s\"'`]{8,}|[^\s\"'`]{20,})"
+    # supabaseKey: "value", if the value is as random as a key
+    r"|(?i:key)[\"']?[ \t]*(?:=>|:=|[:=])[ \t]*[\"'](?P<random>[0-9a-f]{32,}"
+    r"|(?=[\w+/=-]*\d)(?=[\w+/=-]*[a-z])(?=[\w+/=-]*[A-Z])[\w+/=-]{24,})(?=[\"'])"
     # "password": "value" in settings or code. A digit is needed, or labels would count.
     rf"|(?i:{_NAMED})[\"']?[ \t]*(?:=>|:=|[:=])[ \t]*(?P<mark>[\"'])"
     r"(?P<quoted>(?=[^\"'\s]*\d)[^\"'\s$<>{}]{8,})(?P=mark)"
@@ -94,6 +100,23 @@ _IN_CONTEXT = re.compile(
     rf"|{_LINE}(?:-[ ])?(?i:[\w.-]{{0,60}}{_NAMED})(?::[ \t]+|=)(?![A-Z][a-z]+\d+[A-Z])"
     r"(?P<line>(?=\S*\d)[^\s\"'`$<>(){}\[\],;]{8,})[ \t]*(?:\#.*)?$",
     re.M,
+)
+# An OTP is only four to eight digits, so the word beside it gives it away. PIN alone isn't enough,
+# because a PIN code is a place in India.
+_CODE_WORD = (
+    r"(?:\b(?:otp|o\.t\.p\.?|one[- ]time (?:password|code|pin)|verification code|cvv2?|cvc|m-?pin"
+    r"|(?:upi|atm|card|debit|credit|secret|my|mera)[- ]pin)\b(?!\s*code)"
+    r"|ओटीपी|ओ\.टी\.पी|सीवीवी|यूपीआई पिन|एटीएम पिन|ওটিপি|সিভিভি|ઓટીપી|ਓਟੀਪੀ"
+    r"|ஓடிபி|ஓ\.டி\.பி|ఓటీపీ|ಒಟಿಪಿ|ഒടിപി|ଓଟିପି)"
+)
+_SPLIT = r"\d{3}[ -]\d{3}"
+_NEAR = r"[^\d\n.?!।<>]{0,24}?"
+_OTP = re.compile(
+    rf"(?i:{_CODE_WORD}){_NEAR}(?<![\d.,/-])(?P<after>{_SPLIT}|\d{{3,8}})(?![\d%]|[.,/-]\d)"
+    r"(?!\s*(?:min|sec|hour|day|rupee|rs|मिनट|दिन|digit|अंक|times|attempt))"
+    rf"|(?<![\d.,/-])(?P<before>{_SPLIT}|\d{{4,8}})(?![\d.,/-])"
+    rf"\s*(?:is|=|-|:|hai|है)\s*(?:your|the|my|mera|aapka|आपका|मेरा)?\s*[\w ]{{0,20}}?"
+    rf"(?i:{_CODE_WORD})",
 )
 # Earlier kinds claim their span first.
 _PATTERNS = [
@@ -128,6 +151,7 @@ _PATTERNS = [
         ),
         None,
     ),
+    ("otp", _OTP, None),
 ]
 
 

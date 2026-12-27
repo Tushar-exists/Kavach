@@ -53,6 +53,8 @@ _DATABASES = set("psql mysql mariadb sqlite3 mongosh mongo redis-cli sqlcmd duck
 _SCRAMBLERS = set("base64 xxd openssl gunzip zcat uudecode rev tr".split())
 # What these print says nothing private about this computer.
 _HARMLESS = set("uname date arch nproc dpkg lsb_release curl wget".split())
+# They pass on part of what they are fed.
+_FILTERS = set("jq tr cut head tail sed awk grep sort uniq wc".split())
 # They only read or carry text, so SQL in their arguments does nothing.
 _READERS = set(
     "grep rg ag ack cat echo printf tee head tail less sed awk git gh wc sort uniq find ls code "
@@ -78,7 +80,7 @@ _PIECE = re.compile(
     |(?P<comment>(?<![^\s;&|()])\#[^\n]*)
     |(?P<output>[$<>]\({_NEST}\)|`[^`]*`)
     |(?P<argument>(?<=[\w"'][ ])\({_NEST}\))
-    |(?P<mark>\|\||\|&?|&&|&>>?|(?:(?<!\S)\d)?>>?(?:&\d?-?)?|<<<|<<-?|<>?|[;&()\n`])
+    |(?P<mark>\|\||\|&?|&&|&>>?|(?:(?<!\S)\d)?>(?:\||>?(?:&\d?-?)?)|<<<|<<-?|<>?|[;&()\n`])
     |\$?'(?P<single>[^']*)'
     |\$?"(?P<double>(?>(?:[^"\\$]+|\\.|\$\({_NEST}\)|\$)*))"
     |(?P<path>(?<=[\w.:~*$%}}])\\(?=[\w.*~$%-]))
@@ -90,8 +92,12 @@ _OUTPUT = re.compile(rf"(?P<kind>[$<>])\((?P<nest>{_NEST})\)|`(?P<ticks>[^`]*)`"
 _HEREDOC = re.compile(r"(?<!<)<<-?[ \t]*\\?(['\"]?)(\w+)\1")
 _CARRIED_ON = re.compile(r"(?<=[ \t])`\r?\n")  # PowerShell's line break
 _SET = re.compile(
-    r"(?:^|[;&\n(]|\bexport\b)[ \t]*\$?(\w+)[ \t]*=[ \t]*"
-    r"(\"[^\"'\n]*\"|'[^\"'\n]*'|\$\(mktemp[^()\n]*\)|[^\s;&|()\"'`]+)(?=[ \t]*(?:[;&\n]|$))"
+    r"(?:^|[;&\n({]|\bexport\b)[ \t]*(\$?)(\w+)[ \t]*=[ \t]*"
+    rf"(\"\$\({_NEST}\)\"|\$\({_NEST}\)|`[^`\n]*`|\"[^\"'\n]*\"|'[^\"'\n]*'|[^\s;&|()\"'`]+)"
+    r"(?=[ \t]*(?:[;&\n]|$))"
+    r"|(?:^|[;\n])[ \t]*\$(?P<shell>\w+)[ \t]*=[ \t]*(?P<runs>[a-zA-Z][^;\n\"']*)"
+    r"|\bread[ \t]+(?:-\w+[ \t]+)*(?P<read>\w+)[ \t]*<[ \t]*(?P<file>[^\s;&|<>()]+)"
+    rf"|\bfor[ \t]+(?P<each>\w+)[ \t]+in[ \t]+\"?(?P<items>\$\({_NEST}\)|`[^`\n]*`)"
 )
 
 
@@ -103,7 +109,8 @@ class _Part:
     words: list[str] = field(default_factory=list)  # without `sudo` and the like in front
     reads: list[str] = field(default_factory=list)  # < file
     given: list[str] = field(default_factory=list)  # <<< text
-    writes: list[str] = field(default_factory=list)  # > file
+    writes: list[str] = field(default_factory=list)  # > file or >> file
+    wipes: list[str] = field(default_factory=list)  # > file
 
     @property
     def program(self) -> str:
@@ -176,7 +183,7 @@ def _command(words: list[str]) -> list[str]:
 
 def _programs(text: str) -> Iterator[tuple[_Part, "_Fed"]]:
     """Each program, with what reaches it through a pipe."""
-    part, target, fed, piped = _Part(), None, _Fed(), False
+    part, target, fed, piped, over = _Part(), None, _Fed(), False, False
     groups = [(_Fed(), _Fed())]  # for each open bracket, what reaches it and what comes out
     closed = None  # what came out of the brackets that have just closed
     for piece, mark in [*_words(text), (";", True)]:
@@ -189,8 +196,11 @@ def _programs(text: str) -> Iterator[tuple[_Part, "_Fed"]]:
                 target = part.given
             else:
                 target = part.reads if piece[0] == "<" else part.writes
+                over = piece in (">", "1>", ">|", "&>")
             continue
         if not mark and target is not None:
+            if target is part.writes and over:
+                part.wipes.append(piece)
             target.append(piece)
             target = None
             continue
@@ -203,7 +213,10 @@ def _programs(text: str) -> Iterator[tuple[_Part, "_Fed"]]:
         came = closed
         if not empty:
             part.words = _command(part.said)
-            into = closed if closed and not part.said else fed
+            into = fed
+            if closed and not part.said:  # { echo a; } > file
+                into = closed
+                part.wipes = [path for path in part.wipes if _ONLY_COPY.search(path)]
             yield part, into
             came = into.then(part)
         part, target, closed = _Part(), None, None
@@ -231,16 +244,25 @@ def _outputs(part: _Part, only: str = "") -> Iterator[str]:
 
 
 def _with_values(command: str) -> str:
-    """Puts in the value of a variable that the command itself sets, if it sets it once."""
-    at = 0
+    """Puts in the value of a variable that the command itself sets."""
+    at, most = 0, 2 * len(command) + 20_000
     for _ in range(30):
-        if not (match := _SET.search(command, at)):
+        if len(command) > most or not (match := _SET.search(command, at)):
             break
-        name, value, at = match[1], match[2].strip("\"'"), match.end()
+        at = match.end()
+        name = match[2] or match["shell"] or match["read"] or match["each"]
+        value = (match[3] or match["items"] or "").strip("\"'")
+        if match["shell"]:
+            value = f"$({match['runs']})"
+        elif match["read"]:
+            value = f"$(cat {match['file']})"
+        output = re.match(r"\$\(|`", value)
         if "$(mktemp" in value:
-            value = "/tmp/new"
+            output, value = None, "/tmp/new"
+        # What a command puts out is followed everywhere. A plain value counts if it is set once.
         mentions = rf"(?<![\w:]){name}\b(?=\s*=)|(?<![$\w{{:]){name}\b"
-        if "$" not in value and "`" not in value and len(re.findall(mentions, command)) == 1:
+        plain = "$" not in value and "`" not in value and len(re.findall(mentions, command)) == 1
+        if output or plain:
             used = rf"\$(?:{name}\b|\{{{name}\}})"
             command = command[:at] + re.sub(used, lambda _, v=value: v, command[at:])
     return command
@@ -312,6 +334,9 @@ _SQL = re.compile(
 )
 
 
+_ESCAPE = re.compile(r"\\x([0-9a-f]{1,2})|\\0?([0-7]{3})", re.I)
+
+
 @dataclass(frozen=True)
 class _Fed:
     """What has come down the pipe so far."""
@@ -327,7 +352,8 @@ class _Fed:
         text, hidden = self.text, self.hidden
         if part.program in ("echo", "printf"):
             text = re.sub(r"^(?:-\w+ )+", "", _plain(" ".join(part.rest)))
-        elif part.program == "base64" and text:
+            text = _ESCAPE.sub(lambda m: chr(int(m[1], 16) if m[1] else int(m[2], 8)), text)
+        elif part.program == "base64" and (text := "".join(part.given) or text):
             text = _decoded(text)
             hidden = hidden or not text
         elif part.program in _SCRAMBLERS:
@@ -362,10 +388,33 @@ def _fetches(text: str) -> bool:
     return any(_downloads(part) for part, _ in _programs(text))
 
 
+def _result(text: str) -> _Fed:
+    """What some commands put out, all together."""
+    out = _Fed()
+    for part, fed in _programs(text):
+        out = out.and_also(fed.then(part))
+    return out
+
+
+def _unread(text: str) -> bool:
+    out = _result(text)
+    return out.fetched or out.hidden
+
+
 def _tells(text: str) -> bool:
     """Whether a command's output could say something private."""
-    parts = [part for part, _ in _programs(text)]
-    return not parts or parts[0].program not in _HARMLESS or any(part.reads for part in parts)
+    parts = list(_programs(text))
+    return not parts or any(_private(part, fed) for part, fed in parts)
+
+
+def _private(part: _Part, fed: _Fed) -> bool:
+    if part.reads or any(map(_ONLY_COPY.search, part.rest)) or any(map(_tells, _outputs(part))):
+        return True
+    if part.program in ("echo", "printf"):
+        return any(re.search(r"\$\{?\w", word) for word in part.rest)
+    if part.program == "git":
+        return part.rest[:1] not in (["rev-parse"], ["describe"])
+    return part.program not in _HARMLESS and not (fed.last and part.program in _FILTERS)
 
 
 # --- The five risks ------------------------------------------------------------------------------
@@ -398,6 +447,8 @@ def _lost(path: str) -> bool:
         return True
     if len(parts) == 2 and _HOME.fullmatch(parts[0]):
         return True
+    if path[0] not in "/~$%" and path[1:2] != ":" and not _REBUILT.isdisjoint(parts):
+        return False
     return parts[-1] not in _REBUILT and not parts[-1].endswith(_LEFTOVERS)
 
 
@@ -419,6 +470,18 @@ def _worth_keeping(search: _Part) -> bool:
 def _delete(part: _Part, fed: _Fed) -> bool:
     program, rest = part.program, part.rest
     places = [w for w in rest if w[:1] != "-"]
+    empty = program in ("", ":", "true") or (program == "cat" and places == ["/dev/null"])
+    if any(_lost(p) and (empty or _ONLY_COPY.search(p)) for p in part.wipes if p[:5] != "/dev/"):
+        return True
+    if program == "truncate":
+        shrinks = re.search(r"(?:-\w*s|--size)[ =]?[-<0]", " ".join(rest))
+        return bool(shrinks) and _lost(places[-1] if places else "")
+    if program in ("clear-content", "clc"):
+        return any(map(_lost, places))
+    if program in ("set-content", "out-file"):
+        return any(_lost(p) and _ONLY_COPY.search(p) for p in places)
+    if program == "cp" and places[:1] == ["/dev/null"]:
+        return any(map(_lost, places[1:]))
     if program in _REMOVE:
         return _remove(program, rest, fed)
     if program == "find":
@@ -462,11 +525,15 @@ def _remove(program: str, rest: list[str], fed: _Fed) -> bool:
 def _download(part: _Part, fed: _Fed) -> bool:
     program, rest = part.program, part.rest
     if re.match(r"\$\(|`", program):  # the output itself is the command
-        return any(map(_fetches, _outputs(_Part([program]))))
+        return any(map(_unread, _outputs(_Part([program]))))
     if program not in _RUNNERS:
         return False
     whole = program in _EVALS or (program in _SHELLS and _flags(rest, "c"))
     if any(map(_fetches, _outputs(part, "" if whole else "<"))):
+        return True
+    if whole and any(
+        re.match(r"\$\(|`", w) and any(map(_unread, _outputs(_Part([w])))) for w in rest
+    ):
         return True
     if not fed.fetched and not fed.hidden:
         return False
@@ -616,6 +683,8 @@ def _inside(part: _Part, fed: _Fed) -> Iterator[str]:
     """The commands written inside this one."""
     yield from _outputs(part)
     program, rest = part.program, [_plain(word) for word in part.rest]
+    if program in _EVALS | _SHELLS or re.match(r"\$\(|`", program):  # it runs what these put out
+        yield from (_result(text).text for text in _outputs(part))
 
     def after(pattern: str) -> int:
         return next((n + 1 for n, w in enumerate(rest) if re.fullmatch(pattern, w, re.I)), 0)

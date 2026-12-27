@@ -54,6 +54,9 @@
    "disclosure": "EU AI Act Art. 50(1) Transparency",
    "gateway": "EU AI Act Art. 12 Record-Keeping",
    "evaluation": "EU AI Act Art. 9(6) Testing",
+   "oversight": "EU AI Act Art. 14 Human oversight",
+   "documentation": "EU AI Act Art. 11 Technical documentation",
+   "impact": "EU AI Act Art. 9 Risk management",
    "output_execution": "EU AI Act Art. 15(5) Cybersecurity",
    "model_supply": "EU AI Act Art. 15(5) Cybersecurity"
   }
@@ -87,7 +90,57 @@
    "logging": "NIST AI RMF MEASURE 2.10 Privacy",
    "evaluation": "NIST AI RMF MEASURE 2.3 Performance",
    "model_supply": "NIST AI RMF MANAGE 3.1 Third-Party Resources",
-   "gateway": "NIST AI RMF MANAGE 4.1 Post-Deployment Monitoring"
+   "gateway": "NIST AI RMF MANAGE 4.1 Post-Deployment Monitoring",
+   "oversight": "NIST AI RMF GOVERN 3.2 Human Oversight Roles",
+   "impact": "NIST AI RMF MAP 5.1 Impact on People"
+  }
+ },
+ "iso-42001": {
+  "name": "ISO/IEC 42001",
+  "edition": "2023",
+  "status": "Voluntary standard that you can be certified for",
+  "source": "https://www.iso.org/standard/42001",
+  "clauses": {
+   "model": "ISO/IEC 42001 A.4 Resources for AI systems",
+   "impact": "ISO/IEC 42001 A.5 Assessing impacts of AI systems",
+   "evaluation": "ISO/IEC 42001 A.6 AI system life cycle",
+   "injection": "ISO/IEC 42001 A.6 AI system life cycle",
+   "output_execution": "ISO/IEC 42001 A.6 AI system life cycle",
+   "logging": "ISO/IEC 42001 A.6 AI system life cycle",
+   "personal_data": "ISO/IEC 42001 A.7 Data for AI systems",
+   "data_extraction": "ISO/IEC 42001 A.7 Data for AI systems",
+   "disclosure": "ISO/IEC 42001 A.8 Information for interested parties",
+   "documentation": "ISO/IEC 42001 A.8 Information for interested parties",
+   "oversight": "ISO/IEC 42001 A.9 Use of AI systems",
+   "tools": "ISO/IEC 42001 A.9 Use of AI systems",
+   "model_supply": "ISO/IEC 42001 A.10 Third-party and customer relationships"
+  }
+ },
+ "rbi-mrm": {
+  "name": "RBI Model Risk Management",
+  "edition": "Guidance of 3 December 2026",
+  "status": "Guidance for banks, NBFCs and other entities that the RBI regulates",
+  "source": "https://rbi.org.in/",
+  "clauses": {
+   "model": "RBI MRM 2026 para 20-21 Model inventory",
+   "impact": "RBI MRM 2026 para 17-19 Risk tiers",
+   "documentation": "RBI MRM 2026 para 25 Purpose and scope",
+   "evaluation": "RBI MRM 2026 para 49-50 Fairness, stability and red teaming",
+   "continuity": "RBI MRM 2026 para 41 Continuity and fallback",
+   "model_supply": "RBI MRM 2026 para 53(3) Third-party components",
+   "gateway": "RBI MRM 2026 para 53(1) Access controls",
+   "injection": "RBI MRM 2026 para 54(i) Prompt injection",
+   "jailbreak": "RBI MRM 2026 para 54(i) Jailbreaking",
+   "prompt_leak": "RBI MRM 2026 para 54(i) Leakage of prompts",
+   "data_extraction": "RBI MRM 2026 para 54(i) Leakage of sensitive information",
+   "personal_data": "RBI MRM 2026 para 54(i) Leakage of sensitive information",
+   "secret": "RBI MRM 2026 para 53(1) Access controls",
+   "output_execution": "RBI MRM 2026 para 53(2) Safeguards against cyber risks",
+   "tools": "RBI MRM 2026 para 54(ii) Limits and approval for agents",
+   "logging": "RBI MRM 2026 para 54(ii) End-to-end traceability",
+   "limits": "RBI MRM 2026 para 54(i) Anomalous usage",
+   "disclosure": "RBI MRM 2026 para 55(i) Telling customers it is AI",
+   "oversight": "RBI MRM 2026 para 56 Human oversight and kill switch"
   }
  }
 }

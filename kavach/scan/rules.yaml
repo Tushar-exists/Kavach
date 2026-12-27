@@ -77,3 +77,219 @@ KV-SCAN-13:
   severity: medium
   why: A tricked agent can use any tool it holds. The gateway can only stop calls that a rule covers.
   fix: Run kavach tools to draft the rules, review them, and add them to the policy.
+KV-SCAN-14:
+  title: Coding agent may act without asking
+  check: tools
+  severity: high
+  why: Settings in a project apply to everyone who opens it, so one planted order can run commands on their computer.
+  fix: Remove this setting. Allow single commands by name, and keep personal choices in your own settings.
+KV-SCAN-15:
+  title: Tool server isn't locked down
+  check: model_supply
+  severity: medium
+  why: A tool server runs on your computer with your access. If its next version is hostile, you get it automatically.
+  fix: Pin an exact version, use https, and share one folder instead of the whole disk.
+KV-SCAN-16:
+  title: Hidden or planted text for the model
+  check: injection
+  severity: high
+  why: An agent reads this file or description and may obey it, while a person looking at it sees nothing wrong.
+  fix: Delete the text, then check who added it.
+KV-SCAN-17:
+  title: Outside text reaches a shell, a database or eval
+  check: output_execution
+  severity: critical
+  why: Whoever writes the request, or tricks the model that fills in a tool, chooses what your server runs.
+  fix: Pass a list of arguments without a shell, or use query parameters, and accept known values only.
+KV-SCAN-18:
+  title: Model output shown as raw HTML
+  check: output_execution
+  severity: high
+  why: A tricked model can write a script or a hidden image that sends the page's data away.
+  fix: Show it as text, or clean it with a sanitiser first.
+KV-SCAN-19:
+  title: Agent loop has no end
+  check: limits
+  severity: medium
+  why: A confused agent keeps calling the model, and you pay for every turn.
+  fix: Set a highest number of turns.
+KV-SCAN-20:
+  title: Development setting left on
+  check: gateway
+  severity: medium
+  why: Debug pages, public share links and disabled safety switches are open doors once the app is online.
+  fix: Turn it off, or read it from the environment so it's only on while you develop.
+KV-SCAN-21:
+  title: Login token isn't verified
+  check: secret
+  severity: critical
+  why: Anyone can write their own token and become any user.
+  fix: Verify the signature with a fixed list of algorithms.
+KV-SCAN-22:
+  title: Model's safety filter is turned off
+  check: evaluation
+  severity: medium
+  why: The provider no longer stops harmful replies, so your app has to.
+  fix: Use the default filter, or show in your evaluation why you don't need it.
+KV-SCAN-23:
+  title: Packages come from an unverified place
+  check: model_supply
+  severity: medium
+  why: With a second or unencrypted package source, a stranger can supply a package that has your package's name.
+  fix: Use one trusted index over https.
+KV-SCAN-24:
+  title: Package with a known hole
+  check: model_supply
+  severity: high
+  why: Attackers look for apps that still use this version.
+  fix: Update the package to the fixed version.
+KV-SCAN-25:
+  title: Package name looks misspelt
+  check: model_supply
+  severity: high
+  why: Attackers publish packages one letter away from popular ones and wait for a typing mistake.
+  fix: Check the name. If it's right, accept it with a reason.
+KV-SCAN-26:
+  title: Model's reply is used without checking its shape
+  check: output_execution
+  severity: low
+  why: A model can leave a field out or invent one, and the error shows up somewhere else.
+  fix: Check it against a fixed schema first, for example with Pydantic.
+KV-SCAN-27:
+  title: A call can hang or repeat too long
+  check: limits
+  severity: low
+  why: One slow service can hold up your whole app.
+  fix: Set a timeout and a small number of retries.
+KV-SCAN-28:
+  title: Anyone can call the model as often as they like
+  check: limits
+  severity: low
+  why: One person with a script can spend your whole budget.
+  fix: Limit requests per user, here or in front of the app.
+KV-SCAN-29:
+  title: Document search may ignore who is asking
+  check: personal_data
+  severity: low
+  why: An assistant that searches everything can show one customer another customer's file.
+  fix: Filter the search by what this user may read.
+KV-SCAN-30:
+  title: Documents are stored without a check
+  check: injection
+  severity: low
+  why: Whoever can add a document can plant an order for the model in it.
+  fix: Accept documents from known sources only, and record where each came from.
+KV-SCAN-31:
+  title: Personal data goes into the search index
+  check: personal_data
+  severity: medium
+  why: It is copied to another service and is hard to delete later.
+  fix: Mask it before you make the vector.
+KV-SCAN-32:
+  title: Model card is missing or unfinished
+  check: evaluation
+  severity: low
+  why: The next person can't tell what the model is for or where it fails.
+  fix: Write down its purpose, its limits and how well it did.
+KV-SCAN-33:
+  title: User's login is handed to another service
+  check: tools
+  severity: medium
+  why: The other service can then do anything this user can.
+  fix: Swap it for a short-lived token that allows one job.
+KV-SCAN-34:
+  title: Sensitive trait used to decide
+  check: evaluation
+  severity: medium
+  why: The model may treat people differently because of who they are. A postcode can stand in for caste or religion.
+  fix: Leave it out, or show with a test that decisions stay fair.
+KV-SCAN-35:
+  title: Data has very few people from one group
+  check: evaluation
+  severity: low
+  why: The model may be wrong more often for that group, and an average score hides it.
+  fix: Add more examples, and measure each group by itself.
+KV-SCAN-36:
+  title: Model file isn't the one you expected
+  check: model_supply
+  severity: critical
+  why: The file changed after its fingerprint was written down.
+  fix: Download it again from the source, and don't load it until the two match.
+KV-SCAN-37:
+  title: Cloud AI service isn't locked down
+  check: gateway
+  severity: medium
+  why: The default settings leave it open to the internet, unencrypted or without a guardrail.
+  fix: Add the missing setting to this resource.
+KV-SCAN-38:
+  title: Training data has no recorded origin
+  check: evaluation
+  severity: low
+  why: You can't show that you were allowed to use it.
+  fix: Note its source, date, owner and permission in a datasheet.
+KV-SCAN-39:
+  title: Browser agent uses a real person's login
+  check: tools
+  severity: high
+  why: A page that tricks the agent can act in every account that person is signed in to.
+  fix: Give it an empty profile, and list the sites it may open.
+KV-SCAN-40:
+  title: Tool asks people for a password
+  check: secret
+  severity: high
+  why: The answer passes through the agent and the model.
+  fix: Send people to a sign-in page instead.
+KV-SCAN-41:
+  title: Tool definition is loaded from another server
+  check: model_supply
+  severity: medium
+  why: Whoever runs that server can change what your tool accepts.
+  fix: Keep a copy of the schema in the project.
+KV-SCAN-42:
+  title: Role is allowed to do everything
+  check: tools
+  severity: high
+  why: If the agent behind it is tricked, nothing limits the damage.
+  fix: List only the actions it needs.
+KV-SCAN-43:
+  title: Answers don't name their sources
+  check: disclosure
+  severity: low
+  why: People can't check whether the answer matches the documents.
+  fix: Return the documents' titles or links with the answer.
+KV-SCAN-44:
+  title: Tool server doesn't check who calls it
+  check: gateway
+  severity: medium
+  why: A web page open in someone's browser could use a tool server on their computer.
+  fix: Check the Origin and Host headers, and listen on 127.0.0.1.
+KV-SCAN-45:
+  title: Test and live systems share an address
+  check: gateway
+  severity: medium
+  why: A test can then change real data.
+  fix: Give each its own database, keys and endpoint.
+KV-SCAN-46:
+  title: No record of what the AI did
+  check: logging
+  severity: low
+  why: After a complaint, nobody can show what happened.
+  fix: Log the time, the user, the model and the decision, but not the text. The Kavach gateway does this.
+KV-SCAN-47:
+  title: Agent has no off switch
+  check: tools
+  severity: low
+  why: If it goes wrong, the only way to stop it is to take the whole app down.
+  fix: Check a setting before each step, so that someone can stop it at once.
+KV-SCAN-48:
+  title: Agent tool deletes or pays without asking
+  check: tools
+  severity: medium
+  why: One planted sentence is enough to make the agent call it, and there is no way back.
+  fix: Ask a person or check the user's role inside the tool. A line in the prompt doesn't enforce it.
+KV-SCAN-49:
+  title: Caller chooses the model or its limits
+  check: limits
+  severity: medium
+  why: Anyone who can send a request can pick your most expensive model and its longest answer.
+  fix: Choose both in your own code, or accept only names from a short list.

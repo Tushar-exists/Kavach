@@ -51,7 +51,9 @@ Claude Code and Codex already let you change where requests go, so Kavach sits t
 
 **A held command waits for your answer.** The reply is paused in the middle, and Kavach keeps sending the agent signs of life so it doesn't hang up. The real Claude Code waited 108 seconds this way and carried on. "Don't allow" is the dark button, because it's the safe one. The whole command is shown, however long, with invisible characters written out, because you can't approve what you can't see.
 
-**The agent must not be able to press Allow.** It runs on the same computer and can call any local address. So the window needs a key that lives only in Kavach's memory. Kavach opens the browser itself with a code that works once, for two minutes, and swaps it for the key. An agent can ask for the window to open, but the code goes to the browser and not to the agent. The page also refuses to be shown inside another page, so nobody can trick you into clicking it. Rules changed in the window apply at once. A change to the file on disk waits for a restart, so an agent that edits it doesn't loosen its own rules mid-session.
+**The agent must not be able to press Allow.** It runs on the same computer and can call any local address. So the window needs a key that lives only in Kavach's memory. Kavach opens the browser itself with a code that works once, for two minutes, and swaps it for the key. An agent can ask for the window to open, but the code goes to the browser and not to the agent. The page also refuses to be shown inside another page, so nobody can trick you into clicking it. Rules changed in the window apply at once.
+
+**The agent can't quietly change the rules.** An early version only made a changed rules file wait for a restart. A reviewer had an agent add one line to it, restarted, and `rm -rf ~/projects` was allowed. Now there are two layers. Any call that touches Kavach's folder, stops it, or edits the agent's own settings waits for a person, and no rule turns that off. And Kavach keeps a copy of the rules you last agreed to. If the file differs when it starts, it shows the difference and won't use it until you say yes in a terminal. The copy is a plain file, so code running as you could still rewrite both.
 
 **A command is read, not searched.** The first list held `rm -rf ~` and let `rm -rf ~/projects` through, because it looked for text. Now the command is split the way Bash or PowerShell splits it. Each program is checked with its own options and targets, along with what is piped into it and any command written inside it. So `rm -rf node_modules` passes and `rm -rf src` waits, and "drop table" in a commit message is only words. It asks too much rather than too little when it can't tell: `rm -rf "$DIR"` waits.
 
@@ -87,7 +89,9 @@ The hash chain shows that a past line was edited. It can't show that the newest 
 
 **The scanner looked perfect on my own sample.** It found every planted mistake. On five public projects it also reported more than 60 identity numbers that were really package hashes, decimals and timestamps, because one random number in ten passes a checksum. It now needs the right prefix, grouping or label as well.
 
-**The first command reader passed its own tests and failed the next ones.** I wrote its tests alongside the code, and all 160 passed. A second list, meant to break it, found 65 mistakes in 119 commands: a pipe split over two lines, most of PowerShell, a comment with an apostrophe that hid the next line. It was rewritten with a real tokenizer. Both lists and two more are now in `tests/test_commands.py`. The commands my own agent ran while building this, about 270 of them, raise no alarm.
+**The first command reader passed its own tests and failed the next ones.** I wrote its tests alongside the code, and all 160 passed. A second list, meant to break it, found 65 mistakes in 119 commands: a pipe split over two lines, most of PowerShell, a comment with an apostrophe that hid the next line. It was rewritten with a real tokenizer. Later lists, including one from an outside reviewer's misses, are also in `tests/test_commands.py`. The commands my own agent ran while building this, about 270 of them, raise no alarm.
+
+**The scanner missed a whole project of traps.** I built one with a hook that ran a script from the internet, an order in `CLAUDE.md` and a tool that put the model's words into a shell. It reported none of them, only that the tool had no rule. It now has ten more checks, each tested with a trap and a safe version of the same code. Testing them with hostile files also showed that deeply nested code stopped the whole scan. That is fixed.
 
 **The guard could be frozen.** While testing the new command check with hostile input, one pattern for multi-line commands hadn't finished after 40 seconds on a few kilobytes, and an older one for email addresses slowed down sharply on long text. Both read text a stranger can write. They're fixed, and tests now time every check on long input.
 
@@ -103,6 +107,14 @@ The hash chain shows that a past line was edited. It can't show that the newest 
 **Agents.** `redteam/agents.py` scores the tool rules on AgentDojo. No model runs: the test plays each attack as if the model had obeyed it. An attack counts as through if even one of its acting calls is allowed. The drafting code was written against the Banking agent, then frozen before the other three were scored. Travel lost 21 attacks, mostly a calendar entry with no guests, where there is no recipient to check. I left the numbers as they came out.
 
 ## How a policy works
+
+**Rules outside the model, because detectors break.** [Twelve published defences](https://arxiv.org/abs/2510.09023) fell to attackers who adapted to them, most with over 90% success. [A later test](https://arxiv.org/abs/2606.26479) attacked a fixed-rule defence the same way, and it held at 2.6%, though on one small model. So Kavach's detector is one layer, and the rule about where a value came from is the one that has to hold.
+
+**The log answers questions about one decision.** [DEMM-Bench](https://arxiv.org/abs/2606.20634) shows that having a log often isn't enough to say who did what, under which rule. Each line here holds the agent, the version of the rules, the tool, the decision, the reason, whether a person answered, and a fingerprint of the call. The fingerprint proves later which call it was without keeping what it said.
+
+**Stop is a file.** The stop button must outlive a crash and a restart, so it is a file next to the rules and not a variable. An agent that reaches for that folder or that address has to ask first, like for every other part of Kavach.
+
+**A signature covers what was seen.** It is made over every file the scan reads, the answers and the test results, with a key that stays on the signer's computer. It proves that nothing changed since on that computer. It isn't a legal signature, and someone who controls the computer could forge it.
 
 **A framework is a list of checks with a clause behind each.** Choosing RBI FREE-AI doesn't add new detection code. It says which checks must run and what to cite when one fires. Adding a framework is therefore a change to one YAML file.
 

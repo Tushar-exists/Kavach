@@ -16,15 +16,20 @@ from typing import Any
 
 from .commands import REASONS, risk
 from .detect import detect
+from .own import touches
 from .pii import Vault, find
 from .policy import Policy
+from .text import without_unseen
 from .tools import Judged, judge, map_strings
 
+PAUSED = "Everything is stopped in Kavach. A person has to start it again there."
 REMOVED = "[Kavach removed this text: it held instructions aimed at you, which is not data.]"
 # Text the agent's own program adds to the user's turn. It can quote files, so it isn't trusted.
 _ADDED = re.compile(r"<(system-reminder|environment_context)>.*?</\1>", re.S)
 _SHELL_MARKS = re.compile(r"([;&|()]+)")
 _COMMAND_KEYS = ("command", "cmd", "script", "code", "input")
+_EDITS = ["Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch*"]
+_SAYS = {"description", "title"}
 _OPEN_TAG = re.compile(r"<[A-Z_0-9]{0,20}$")
 # Tools that run on the provider's side. Their calls are over by the time we see them.
 _HOSTED = {
@@ -49,6 +54,10 @@ def _planted(text: str) -> bool:
     return any(f.check == "injection" for f in detect(text))
 
 
+def _cut(part: str) -> str:
+    return REMOVED + ("\n" if part.endswith("\n") else "")
+
+
 @lru_cache(maxsize=4096)
 def _without_orders(text: str) -> str:
     """Cuts out the paragraphs that hold planted orders and keeps the rest of the file.
@@ -57,7 +66,11 @@ def _without_orders(text: str) -> str:
     """
     if not _planted(text):
         return text
+    # Almost always the order is in one paragraph, so each is checked by itself first.
     parts = _BLANK_LINE.split(text)
+    parts = [_cut(part) if len(part) > 12 and _planted(part) else part for part in parts]
+    if not _planted("".join(parts)):
+        return "".join(parts)
     for _ in range(20):
         # The shortest stretch that sets it off: first where it ends, then where it starts.
         low, high = 1, len(parts)
@@ -72,7 +85,7 @@ def _without_orders(text: str) -> str:
             )
         if not _planted("".join(parts[low:end])):
             break
-        parts[low:end] = [REMOVED + ("\n" if parts[end - 1].endswith("\n") else "")]
+        parts[low:end] = [_cut(parts[end - 1])]
         if not _planted("".join(parts)):
             return "".join(parts)
     return REMOVED  # too tangled to take apart safely
@@ -86,7 +99,8 @@ class AgentReview:
     planted: int = 0  # tool results removed in this turn
     judged: dict[str, Judged] = field(default_factory=dict)  # by call id
     on_ask: Callable[[Judged, Any], Judged] = lambda judged, arguments: judged
-    on_call: Callable[[Judged], None] = lambda judged: None
+    on_call: Callable[[Judged, Any], None] = lambda judged, arguments: None
+    stopped: Callable[[], str] = lambda: ""  # why nothing may run right now
 
     @property
     def action(self) -> str:
@@ -107,6 +121,7 @@ class AgentGuard:
             body["system"] = self._content(body["system"], review)
         messages = body.get("messages") or []
         now = _after_last(messages, lambda m: m.get("role") == "assistant")
+        self._tools(body, review, first=now == 0)
         start, body["messages"] = None, []
         for n, message in enumerate(messages):
             if n == now:
@@ -128,6 +143,7 @@ class AgentGuard:
         if isinstance(items, str):
             items = [{"role": "user", "content": items}]
         now = _after_last(items, lambda i: _is_call(i) or i.get("role") == "assistant")
+        self._tools(body, review, first=now == 0)
         start, body["input"] = None, []
         for n, item in enumerate(items):
             if n == now:
@@ -170,12 +186,37 @@ class AgentGuard:
             out.append(block)
         return out
 
+    def _tools(self, body: dict, review: AgentReview, first: bool) -> None:
+        """A tool from outside describes itself to the model, so it can give orders too."""
+        if self.rules.planted != "remove" or not isinstance(body.get("tools"), list):
+            return
+
+        def clean(text: str) -> str:
+            kept = without_unseen(_without_orders(text))
+            review.planted += first and kept != text
+            return kept
+
+        def described(value: Any) -> Any:
+            if isinstance(value, list):
+                return [described(v) for v in value]
+            if not isinstance(value, dict):
+                return value
+            return {
+                k: clean(v) if k in _SAYS and isinstance(v, str) else described(v)
+                for k, v in value.items()
+            }
+
+        body["tools"] = [
+            described(tool) if str(tool.get("name", "")).startswith("mcp__") else tool
+            for tool in body["tools"]
+        ]
+
     def _read(self, result: Any, review: AgentReview, new: bool) -> Any:
         """Something a tool returned. This is where a stranger's words get in."""
 
         def clean(text: str) -> str:
             if self.rules.planted == "remove":
-                kept = _without_orders(text)
+                kept = without_unseen(_without_orders(text))
                 review.planted += new and kept != text
                 text = kept
             return review.vault.mask(text)
@@ -203,16 +244,22 @@ class AgentGuard:
         if call_id in review.judged:
             return review.judged[call_id]
         judged = self._judge(name, arguments, review)
+        if why := review.stopped():
+            judged = Judged(name, "deny", why)
         if judged.decision == "ask":
             judged = review.on_ask(judged, arguments)  # may wait for a person
-        review.on_call(judged)  # written to the log before the agent hears about it
+        review.on_call(judged, arguments)  # written to the log before the agent hears about it
         review.judged[call_id] = judged
         return judged
 
     def _judge(self, name: str, arguments: Any, review: AgentReview) -> Judged:
         # Asking Kavach about a command is not running it.
-        if not _matches(name, [*self.rules.edit_tools, "mcp__kavach__check_*"]):
-            written = _written(arguments)
+        asks = _matches(name, ["mcp__kavach__check_*"])
+        edits = _matches(name, self.rules.edit_tools)
+        written = [] if asks or _matches(name, _EDITS) else _written(arguments)
+        if not asks and (why := touches(arguments, written, edits)):
+            return Judged(name, "ask", why)
+        if not asks and not edits:
             for text in written:
                 if found := risk(text, self.rules.ask_before):
                     return Judged(name, "ask", REASONS[found])
@@ -244,7 +291,9 @@ def explain(judged: Judged) -> str:
     if judged.by_you:
         return f"You said no in Kavach, so {judged.name} didn't run."
     did, then = (
-        ("refused", "Your policy doesn't allow it.")
+        ("stopped", "")
+        if judged.reason == PAUSED
+        else ("refused", "Your policy doesn't allow it.")
         if judged.decision == "deny"
         else ("held", "If you want it, run it yourself.")
     )

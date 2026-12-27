@@ -26,7 +26,9 @@ RULE_IDS = {
 # These come from the policy's own settings, so they hold whichever frameworks are chosen.
 _ALWAYS_ON = {"limits", "model", "disclosure", "tools"}
 
-Framework = Literal["owasp-llm", "rbi-free-ai", "eu-ai-act", "dpdp", "nist-ai-rmf"]
+Framework = Literal[
+    "owasp-llm", "rbi-free-ai", "eu-ai-act", "dpdp", "nist-ai-rmf", "iso-42001", "rbi-mrm"
+]
 Attack = Literal["injection", "jailbreak", "data_extraction", "prompt_leak"]
 Severity = Literal["low", "medium", "high", "critical"]
 
@@ -55,7 +57,7 @@ class Models(Strict):
 
 
 class PersonalData(Strict):
-    mask: list[Kind] = ["aadhaar", "pan", "phone", "email", "card"]
+    mask: list[Kind] = ["aadhaar", "pan", "phone", "email", "card", "otp"]
     restore: bool = True
 
 
@@ -143,6 +145,11 @@ def parse_policy(raw: bytes) -> Policy:
     policy = Policy.model_validate(yaml.safe_load(raw))
     policy.version = hashlib.sha256(raw).hexdigest()[:12]
     return policy
+
+
+def approved(rules: Path) -> Path:
+    """The copy of the rules that a person last agreed to."""
+    return rules.with_name("policy.approved.yaml")
 
 
 def load_policy(path: str | Path = "policy.yaml") -> Policy:

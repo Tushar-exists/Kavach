@@ -1,5 +1,5 @@
 export type Severity = "low" | "medium" | "high" | "critical";
-export type Kind = "aadhaar" | "pan" | "phone" | "email" | "card";
+export type Kind = "aadhaar" | "pan" | "phone" | "email" | "card" | "otp";
 export type AgentKind = Kind | "secret";
 export type Risk = "delete" | "download" | "send" | "git" | "data";
 export type Files = Record<string, string>;
@@ -78,6 +78,8 @@ export interface Report {
 export interface Project {
   name: string;
   files: Files;
+  /** Its folder, when it's open in the app. */
+  path?: string;
   report: Report;
   /** The rules the project brought in its own policy.yaml. */
   own?: string;

@@ -13,20 +13,23 @@ import time
 import webbrowser
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
+import yaml
 from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import bridge
+from . import bridge, record, testing
+from .agents import PAUSED
 from .audit import AuditLog
 from .guard import Guard
-from .policy import parse_policy
-from .scan import read_project
+from .policy import Policy, approved, load_policy, parse_policy
+from .scan import read_project, scan
 from .tools import Judged
 
 HERE = Path(__file__).parent
@@ -78,7 +81,10 @@ class Call:
 class App:
     def __init__(self, guard: Guard, audit: AuditLog, rules: Path, address: str, opener=None):
         self.guard, self.audit, self.rules, self.address = guard, audit, rules, address
+        # The rules in force. The file could be changed behind our back.
+        self.text = rules.read_text("utf-8") if rules.exists() else ""
         self.opener: Callable[[str], Any] = opener or webbrowser.open
+        self.stopped = rules.with_name("stopped")  # a file, so a restart doesn't undo it
         self.key = secrets.token_urlsafe(24)
         self.codes: dict[str, float] = {}
         self.waiting: dict[str, Call] = {}
@@ -99,6 +105,8 @@ class App:
         """Blocks until someone answers. Without an answer the call stays held, as before."""
         given = arguments if isinstance(arguments, dict) else {"input": arguments}
         shown = {str(k): _visible(v) for k, v in given.items()}
+        if self.paused:
+            return replace(judged, decision="deny", reason=PAUSED)
         call = Call(agent, folder, judged.name, judged.reason, shown)
         self.waiting[call.id] = call
         self.changes += 1
@@ -131,6 +139,22 @@ class App:
         made = self.codes.pop(code, None)
         return self.key if made and time.monotonic() - made < CODE_LIFE else None
 
+    @property
+    def paused(self) -> bool:
+        return self.stopped.exists()
+
+    def pause(self, on: bool) -> None:
+        """The stop button. Nothing an agent asks for goes through until a person undoes it."""
+        if on == self.paused:
+            return
+        self.stopped.touch() if on else self.stopped.unlink()
+        now = datetime.now(UTC).isoformat(timespec="milliseconds")
+        action = "pause" if on else "resume"
+        self.audit.append({"time": now, "agent": "you", "model": "", "action": action})
+        for call_id in list(self.waiting) if on else ():
+            self.decide(call_id, False)
+        self.changes += 1
+
     def decide(self, call_id: str, allow: bool) -> bool:
         call = self.waiting.pop(call_id, None)
         if call is None:
@@ -147,6 +171,7 @@ class App:
         agents = sorted(self.agents.items(), key=lambda kv: -kv[1])
         return {
             "version": self.version,
+            "paused": self.paused,
             "waiting": [call.shown() for call in list(self.waiting.values())],
             "agents": [{"agent": a, "folder": f, "seen": at} for (a, f), at in agents],
             "events": self.audit.notable(),
@@ -155,7 +180,9 @@ class App:
     def save_rules(self, text: str) -> dict:
         checked = bridge.validate(text)
         if "error" not in checked:
-            self.rules.write_text(text, encoding="utf-8", newline="\n")
+            for file in (approved(self.rules), self.rules):
+                file.write_text(text, encoding="utf-8", newline="\n")
+            self.text = text
             self.guard.policy = parse_policy(text.encode())
         return checked
 
@@ -169,12 +196,30 @@ class Answer(BaseModel):
     allow: bool
 
 
+class Pause(BaseModel):
+    on: bool
+
+
 class Rules(BaseModel):
     text: str
 
 
 class Folder(BaseModel):
     path: str
+
+
+class Answers(Folder):
+    answers: dict[str, str]
+
+
+class Try(Folder):
+    url: str
+    secret: str = ""
+
+
+class Sign(Folder):
+    name: str
+    note: str = ""
 
 
 class Work(BaseModel):
@@ -245,23 +290,65 @@ def install(server: FastAPI, app: App) -> None:
             raise HTTPException(410, "That call is no longer waiting.")
         return {"ok": True}
 
+    @router.post("/api/pause")
+    async def pause(body: Pause, request: Request):
+        yours(request)
+        app.pause(body.on)
+        return {"ok": True}
+
     @router.get("/api/rules")
     def rules(request: Request):
         yours(request)
-        return {"text": app.rules.read_text("utf-8")}
+        return {"text": app.text}
 
     @router.put("/api/rules")
     def save(body: Rules, request: Request):
         yours(request)
         return app.save_rules(body.text)
 
-    @router.post("/api/folder")
-    def folder(body: Folder, request: Request):
+    def opened(body: Folder, request: Request) -> tuple[Path, Policy]:
         yours(request)
         path = Path(body.path.strip().strip('"')).expanduser()
         if not path.is_absolute() or not path.is_dir():
             raise HTTPException(404, "There's no folder there. Paste its full path.")
-        return {"name": path.name, "files": read_project(path)}
+        try:  # a project's own rules come first
+            return path, load_policy(path / "policy.yaml")
+        except (OSError, ValueError, yaml.YAMLError):
+            return path, app.guard.policy
+
+    @router.post("/api/folder")
+    def folder(body: Folder, request: Request):
+        path, _ = opened(body, request)
+        return {"name": path.name, "path": str(path), "files": read_project(path)}
+
+    @router.post("/api/record")
+    def governance(body: Folder, request: Request):
+        path, policy = opened(body, request)
+        return record.look(path, app.rules.parent, policy)
+
+    @router.put("/api/record")
+    def answers(body: Answers, request: Request):
+        path, policy = opened(body, request)
+        record.answer(path, body.answers)
+        return record.look(path, app.rules.parent, policy)
+
+    @router.post("/api/test")
+    def test(body: Try, request: Request):
+        path, policy = opened(body, request)
+        try:
+            found = list(testing.run(testing.aim(body.url.strip()), body.secret))
+        except (testing.Unusable, OSError) as error:
+            raise HTTPException(400, str(error)) from error
+        record.tested(path, body.url.strip(), found)
+        return record.look(path, app.rules.parent, policy)
+
+    @router.post("/api/sign")
+    def sign(body: Sign, request: Request):
+        path, policy = opened(body, request)
+        report = scan(read_project(path), policy)
+        if missing := record.sign(path, app.rules.parent, report, body.name, body.note):
+            raise HTTPException(400, missing)
+        return record.look(path, app.rules.parent, policy)
 
     @router.post("/api/work")
     def work(body: Work, request: Request):

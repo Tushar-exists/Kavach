@@ -4,18 +4,24 @@ import json
 from collections import Counter
 from html import escape
 
+from .. import VERSION
 from .findings import RULES, SEVERITIES, Report
+from .wider import package_files, packages
 
 _SARIF_LEVEL = {"low": "note", "medium": "warning", "high": "error", "critical": "error"}
 _SECURITY_SCORE = {"low": "3.0", "medium": "5.5", "high": "8.0", "critical": "9.5"}
 
 
-def as_text(report: Report) -> str:
+def as_text(report: Report, everything: bool = True) -> str:
     lines = [
         f"{f.severity:8} {f.rule}  {f.path or 'project'}{f':{f.line}' if f.line else ''}  "
         f"{RULES[f.rule]['title']}. {f.detail}"
         for f in report.findings
+        if everything or f.severity != "low"
     ]
+    smaller = len(report.findings) - len(lines)
+    if smaller:
+        lines.append(f"\n{smaller} more worth a look. Add --all to see them.")
     if report.unread:
         lines.append(f"not scanned, syntax errors: {', '.join(report.unread)}")
     verdict = f"blocked by {len(report.blocking)}" if report.blocking else "ready to release"
@@ -89,7 +95,49 @@ section{break-inside:avoid;border-top:1px solid #d9dce3;padding:14px 0}section p
 """
 
 
-def as_html(report: Report, project: str) -> str:
+_TYPES = {"model": "machine-learning-model", "store": "platform", "tool server": "application"}
+# What code can't show about a model. A buyer needs them from whoever made it.
+_UNKNOWN = "supplier, licence, training data, intended use, limitations, energy use"
+
+
+def as_cyclonedx(files: dict[str, str], report: Report, project: str) -> str:
+    """The AI parts of a project in a standard that other tools read."""
+    parts: dict[tuple[str, str], dict] = {}
+    for c in report.components:
+        part = parts.setdefault(
+            (c.kind, c.name),
+            {
+                "type": _TYPES.get(c.kind, "library"),
+                "bom-ref": f"{c.kind}:{c.name}",
+                "name": c.name,
+                "properties": [{"name": "kavach:kind", "value": c.kind}],
+            },
+        )
+        noted = part["properties"]
+        if c.kind == "model" and len(noted) == 1:
+            noted.append({"name": "kavach:approved", "value": str(bool(c.approved)).lower()})
+            noted.append({"name": "kavach:unknown", "value": _UNKNOWN})
+        noted.append({"name": "kavach:found-in", "value": f"{c.path}:{c.line}"})
+    for path, text in files.items():
+        for name, version, _ in packages(path, text) if package_files(path) else ():
+            kind = "npm" if path.endswith(".json") else "pypi"
+            at = f"@{version}" if version else ""
+            ref = f"pkg:{kind}/{name.replace('@', '%40')}{at}"
+            part = {"type": "library", "bom-ref": ref, "name": name, "purl": ref}
+            parts[kind, ref] = part | ({"version": version} if version else {})
+    main = {"type": "application", "bom-ref": "project", "name": project}
+    tool = {"type": "application", "name": "Kavach", "version": VERSION}
+    bom = {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.6",
+        "version": 1,
+        "metadata": {"component": main, "tools": {"components": [tool]}},
+        "components": list(parts.values()),
+    }
+    return json.dumps(bom, ensure_ascii=False, indent=2)
+
+
+def as_html(report: Report, project: str, more: str = "") -> str:
     count = Counter(f.severity for f in report.findings)
     totals = "".join(f"<td><b>{count[s]}</b> {s}</td>" for s in reversed(SEVERITIES))
     findings = "".join(
@@ -113,7 +161,7 @@ def as_html(report: Report, project: str) -> str:
         f"<p class=verdict>{verdict}</p><small>{report.files} files checked against "
         f"{escape(report.policy)}. Blocks at {report.fail_on} and above.</small>"
         f"<h2>Findings</h2><table><tr>{totals}</tr></table>{findings or '<p>None.</p>'}"
-        f"<h2>AI bill of materials</h2><table>{inventory}</table>"
+        f"{more}<h2>AI bill of materials</h2><table>{inventory}</table>"
         f"<p><small>An engineering report, not legal advice. It covers what can be seen in the "
         f"code.</small></p></html>"
     )

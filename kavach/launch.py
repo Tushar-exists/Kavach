@@ -1,5 +1,6 @@
 """`kavach claude`: starts Kavach if it isn't running, then the agent, already connected to it."""
 
+import difflib
 import json
 import os
 import secrets
@@ -15,6 +16,7 @@ from urllib.parse import quote
 
 from . import VERSION
 from .keys import Keys
+from .policy import approved
 
 HOME = Path(os.environ.get("KAVACH_HOME", Path.home() / ".kavach"))
 PORT = int(os.environ.get("KAVACH_PORT", "8787"))
@@ -45,14 +47,41 @@ def _running() -> bool:
     return True
 
 
+def _agree(rules: Path) -> None:
+    """Rules that changed outside the window could be an agent's doing, so a person has to agree."""
+    known = approved(rules)
+    before = known if known.exists() else Path(__file__).with_name("personal.yaml")
+    old = before.read_text("utf-8")
+    new = rules.read_text("utf-8", errors="replace") if rules.exists() else old
+    if new != old:
+        print(
+            "Your rules were changed outside the Kavach window:\n"
+            if known.exists()
+            else "Kavach now keeps a copy of the rules you agree to. Yours differ from the usual:\n"
+        )
+        for line in difflib.unified_diff(old.splitlines(), new.splitlines(), n=0, lineterm=""):
+            if line[0] in "+-" and line[:3] not in ("+++", "---"):
+                print("  " + "".join(c if c.isprintable() else "?" for c in line))
+        try:
+            said = input("\nAre these your rules? [y/N] ") if sys.stdin.isatty() else None
+        except EOFError:  # Windows calls an empty input a terminal
+            said = None
+        if said is None:
+            raise SystemExit("\nKavach didn't start. In a terminal, run kavach and answer there.")
+        if said.strip().lower() not in ("y", "yes"):
+            new = old
+            print("Kavach uses the rules without these changes.")
+    for file in (known, rules):
+        file.write_text(new, encoding="utf-8", newline="\n")
+
+
 def start() -> bool:
     """Returns True if Kavach had to be started."""
     if _running():
         return False
     HOME.mkdir(parents=True, exist_ok=True)
     rules, log = HOME / "policy.yaml", HOME / "kavach.log"
-    if not rules.exists():
-        shutil.copyfile(Path(__file__).with_name("personal.yaml"), rules)
+    _agree(rules)
     env = {
         **os.environ,
         "KAVACH_APP": ADDRESS,
@@ -72,7 +101,7 @@ def start() -> bool:
     print("Starting Kavach...", flush=True)
     with log.open("wb") as out:
         server = subprocess.Popen(
-            [sys.executable, "-m", "kavach", "serve", "--port", str(PORT)],
+            [sys.executable, "-P", "-m", "kavach", "serve", "--port", str(PORT)],
             stdin=subprocess.DEVNULL,
             stdout=out,
             stderr=out,

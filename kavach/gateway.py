@@ -7,7 +7,9 @@ import time
 from collections.abc import AsyncIterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from hashlib import sha256
 from pathlib import PurePath
+from typing import Any
 from uuid import uuid4
 
 import httpx
@@ -15,7 +17,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from .agents import AgentGuard, MessagesReply, ResponsesReply
-from .app import App, check_origin, folder_of
+from .app import PAUSED, App, check_origin, folder_of
 from .audit import AuditLog
 from .guard import Guard
 from .keys import PREFIX, Keys
@@ -131,6 +133,8 @@ def routes(
     async def relay(request: Request, provider: str, path: str, record: bool = True):
         who = key_owner(keys, request)
         check_origin(request)
+        if app and app.paused:
+            return refuse(provider, PAUSED, 400)
         # One set of rules for the whole turn, even if they are changed while it runs.
         policy = rules.policy
         guard = AgentGuard(policy)
@@ -168,15 +172,19 @@ def routes(
         if not allowed:
             return refuse(provider, f"Your policy doesn't approve the model {model}.", 403)
 
-        def on_call(judged: Judged) -> None:
+        def on_call(judged: Judged, given: Any) -> None:
             action = {"ask": "hold"}.get(judged.decision, judged.decision)
             tool = {"name": judged.name, "decision": judged.decision, "reason": judged.reason}
+            # Proves later which call this was, to someone who has it. The call isn't kept.
+            text = given if isinstance(given, str) else json.dumps(given, sort_keys=True)
+            tool["print"] = sha256(text.encode("utf-8", "replace")).hexdigest()
             if judged.by_you:
                 tool["by_you"] = True
             log(request_id, who, name, model, action=action, tools=[tool], **project)
 
         review.on_call = on_call
         if app:
+            review.stopped = lambda: PAUSED if app.paused else ""
             review.on_ask = lambda judged, given: app.ask(judged, given, name, folder, gone)
         try:
             answer = await forward(request, provider, path, body)

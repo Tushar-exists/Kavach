@@ -72,6 +72,69 @@ _JS_TOOL = re.compile(
 )
 
 
+_JS_HTML = re.compile(
+    r"(?:dangerouslySetInnerHTML|\.innerHTML\s*\+?=|\bv-html\s*=|\{@html)"
+    r".{0,200}\b(?:completion|response|reply|answer|message|msg|content|output)\b",
+    re.I,
+)
+_CLEANED = re.compile(r"saniti[sz]e|purify|escape", re.I)
+_JS_OUTSIDE = re.compile(
+    r"\b(?:eval|new Function|exec(?:Sync)?|query)\s*\("
+    r".{0,200}\breq(?:uest)?\.(?:body|query|params)\b"
+)
+_JS_TOKEN = re.compile(r"""algorithms\s*:\s*\[[^\]]*["']none["']""", re.I)
+_NO_FILTER = re.compile(r"""[.]BLOCK_NONE\b|["']BLOCK_NONE["']""")
+_TRACED = re.compile(
+    r"""\bLANG(?:CHAIN_TRACING(?:_V2)?|SMITH_TRACING)["'\]]*\s*[:=]\s*["']?true\b""", re.I
+)
+_CAPTURED = re.compile(r"CAPTURE_MESSAGE_CONTENT\W+true\b", re.I)
+_UNGUARDED = re.compile(
+    r"""\b\w*(?:MODERATION|GUARDRAILS?|CONTENT_FILTER)\w*\s*[:=]\s*["']?(?:false|off|disabled|0)\b""",
+    re.I,
+)
+# Vector stores, model servers, notebooks and experiment trackers. Few of them ask for a login.
+_OPEN_PORT = re.compile(
+    r"""^\s*-\s*["']?(?:0\.0\.0\.0:)?\d+:(6333|11434|8888|5000|19530|8265)["']?\s*$"""
+)
+_AI_PORTS = {
+    "6333": "Qdrant",
+    "11434": "Ollama",
+    "8888": "Jupyter",
+    "5000": "MLflow",
+    "19530": "Milvus",
+    "8265": "Ray",
+}
+_INDEX = re.compile(r"--extra-index-url|--trusted-host|index-url[ =]+http://|registry[ =]+http://")
+_NOTEBOOK = re.compile(r"--(?:NotebookApp|ServerApp|IdentityProvider)\.token=(?:''|\"\"|\s|$)")
+_INSTALLS = re.compile(
+    r"(?:^|/)(?:requirements[^/]*\.txt|Dockerfile[^/]*|pip\.conf)$|\.(?:sh|ya?ml)$"
+)
+
+
+def settings(path: str, text: str) -> list[Hit]:
+    """Switches that look the same in code and in settings files."""
+    if path.endswith((".md", ".csv")):
+        return []
+    hits = []
+    for number, line in enumerate(text.splitlines(), 1):
+        if len(line) > 5000 or line.lstrip().startswith(("#", "//", "*")):
+            continue
+        if _NO_FILTER.search(line):
+            hits.append(("KV-SCAN-22", number, "BLOCK_NONE lets every reply through"))
+        if _UNGUARDED.search(line):
+            hits.append(("KV-SCAN-22", number, "A guardrail is switched off"))
+        if (port := _OPEN_PORT.match(line)) and _AI_PORTS[port[1]].lower() in text.lower():
+            name = _AI_PORTS[port[1]]
+            hits.append(("KV-SCAN-20", number, f"{name} can be reached from other computers"))
+        if _TRACED.search(line) or _CAPTURED.search(line):
+            hits.append(("KV-SCAN-09", number, "Tracing keeps a copy of every prompt and reply"))
+        if _NOTEBOOK.search(line):
+            hits.append(("KV-SCAN-20", number, "The notebook opens without a password"))
+        if _INSTALLS.search(path) and (match := _INDEX.search(line)):
+            hits.append(("KV-SCAN-23", number, f"{match.group().split()[0]} is used"))
+    return hits
+
+
 class JavaScriptFile:
     # shortcut: reads line by line instead of parsing, so it can't follow values between lines
     def __init__(self, text: str):
@@ -96,5 +159,11 @@ class JavaScriptFile:
                 if "baseURL" not in options:
                     detail = f"new {match.group(1)}() talks to the provider directly"
                     self.hits.append(("KV-SCAN-03", number, detail))
+            if _JS_HTML.search(line) and not _CLEANED.search(line):
+                self.hits.append(("KV-SCAN-18", number, "Model output may be shown as raw HTML"))
+            if _JS_TOKEN.search(line):
+                self.hits.append(("KV-SCAN-21", number, "Tokens without a signature are accepted"))
+            if _JS_OUTSIDE.search(line):
+                self.hits.append(("KV-SCAN-17", number, "Text from a request is run"))
             if _JS_EXEC.search(line):
                 self.hits.append(("KV-SCAN-05", number, "Model output reaches eval()"))

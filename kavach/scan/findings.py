@@ -53,6 +53,9 @@ class Report:
     accepted: int = 0  # findings with a written reason beside the line
     unread: list[str] = field(default_factory=list)  # Python files with syntax errors
 
+    def sort(self) -> None:
+        self.findings.sort(key=lambda f: (-SEVERITIES.index(f.severity), f))
+
     @property
     def blocking(self) -> list[Finding]:
         limit = SEVERITIES.index(self.fail_on)

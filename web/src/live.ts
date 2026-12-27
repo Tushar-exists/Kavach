@@ -17,7 +17,7 @@ export interface Event {
   planted?: number;
   previous: string;
 }
-interface State { version: string; waiting: Waiting[]; agents: Agent[]; events: Event[] }
+interface State { version: string; paused: boolean; waiting: Waiting[]; agents: Agent[]; events: Event[] }
 /** `locked` is a window Kavach didn't open. `off` is when Kavach isn't running. */
 export type Link = "opening" | "on" | "locked" | "off";
 
@@ -39,12 +39,12 @@ export async function ask<T>(path: string, body?: unknown, method = body ? "POST
   return answer.json();
 }
 
-export interface Agents extends Omit<State, "version"> { link: Link; answer: (id: string, allow: boolean) => Promise<void> }
+export interface Agents extends Omit<State, "version"> { link: Link; answer: (id: string, allow: boolean) => Promise<void>; pause: (on: boolean) => Promise<void> }
 
 /** Everything the agents on this computer are doing. Kavach answers as soon as something changes. */
 export function useAgents(): Agents {
   const [link, setLink] = useState<Link>("opening");
-  const [state, setState] = useState<State>({ version: "", waiting: [], agents: [], events: [] });
+  const [state, setState] = useState<State>({ version: "", paused: false, waiting: [], agents: [], events: [] });
   useEffect(() => {
     let [stopped, timer, known] = [false, 0, ""];
     const next = async () => {
@@ -68,7 +68,8 @@ export function useAgents(): Agents {
     await ask("decide", { id, allow }).catch(() => {});
     setState((old) => ({ ...old, waiting: old.waiting.filter((w) => w.id !== id) }));
   }, []);
-  return { ...state, link, answer };
+  const pause = useCallback(async (on: boolean) => { await ask("pause", { on }); setState((old) => ({ ...old, paused: on })); }, []);
+  return { ...state, link, answer, pause };
 }
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -88,6 +89,7 @@ const PAST: Event[] = [
 export function useExample(): Agents {
   const [at, setAt] = useState(0);
   const [hidden, setHidden] = useState(false);
+  const [paused, setPaused] = useState(false);
   const [events, setEvents] = useState(PAST);
   const since = useRef(Date.now() / 1000);
   const answer = useCallback(async (_: string, allow: boolean) => {
@@ -97,6 +99,10 @@ export function useExample(): Agents {
     setAt(at + 1);
     setTimeout(() => { since.current = Date.now() / 1000; setHidden(false); }, 1600);
   }, [at]);
-  const waiting = !hidden && CALLS[at] ? [{ ...CALLS[at], id: String(at), since: since.current }] : [];
-  return { waiting, events, agents: [{ agent: "claude-code", folder: FOLDER, seen: Date.now() / 1000 }], link: "on", answer };
+  const pause = useCallback(async (on: boolean) => {
+    setPaused(on);
+    setEvents((old) => [{ time: ago(0), agent: "you", model: "", action: on ? "pause" : "resume", previous: `p${Date.now()}` }, ...old]);
+  }, []);
+  const waiting = !paused && !hidden && CALLS[at] ? [{ ...CALLS[at], id: String(at), since: since.current }] : [];
+  return { waiting, events, agents: [{ agent: "claude-code", folder: FOLDER, seen: Date.now() / 1000 }], link: "on", paused, answer, pause };
 }

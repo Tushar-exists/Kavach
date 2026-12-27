@@ -1,4 +1,4 @@
-import { Bell, Check, EyeOff, Hand, Scissors, X, type LucideIcon } from "lucide-react";
+import { Bell, Check, EyeOff, Hand, OctagonX, Play, Scissors, X, type LucideIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { AGENTS, last, tell, wants, why, type Mark } from "../events";
@@ -6,18 +6,19 @@ import { LIVE, type Agents as Live, type Event, type Waiting } from "../live";
 import { SPRING } from "../motion";
 import { Button, Command, INSTALL, RUN, PageHead } from "../ui";
 
-export default function Agents({ waiting, agents, events, answer }: Live) {
+export default function Agents({ waiting, agents, events, paused, answer, pause }: Live) {
   const now = agents[0];
   const start = <><Command>{`${RUN} claude`}</Command><p className="mt-3 text-soft">Run it in your project's folder. Claude Code opens as usual, and what it does shows up here. For Codex it's <code>{RUN} codex</code>.</p></>;
   return (
     <>
-      <PageHead title="Agents" note={!LIVE ? "This is an example. Press a button to see what happens." : now ? <span className="flex items-center gap-2"><i className="size-2 rounded-full bg-pass" />Guarding {AGENTS[now.agent] ?? now.agent}{now.folder && ` in ${last(now.folder)}`}</span> : undefined}>{LIVE && <Notify waiting={waiting} />}</PageHead>
+      <PageHead title="Agents" note={!LIVE ? "This is an example. Press a button to see what happens." : now ? <span className="flex items-center gap-2"><i className="size-2 rounded-full bg-pass" />Guarding {AGENTS[now.agent] ?? now.agent}{now.folder && ` in ${last(now.folder)}`}</span> : undefined}>{LIVE && <Notify waiting={waiting} />}{!paused && (!LIVE || now) && <Button icon={OctagonX} onClick={() => pause(true)}>Stop everything</Button>}</PageHead>
       {LIVE && !now && !events.length
         ? <section className="card max-w-[620px] p-7"><h2 className="mb-4 text-[19px] leading-7 font-semibold">Start your agent with Kavach</h2>{start}</section>
         : <>
           <div aria-live="assertive"><AnimatePresence mode="popLayout" initial={false}>
             {waiting.map((call) => <Ask key={call.id} call={call} onAnswer={(allow) => answer(call.id, allow)} />)}
-            {!waiting.length && <motion.p key="calm" layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} className="flex items-center gap-3 rounded-[14px] bg-wash px-6 py-5"><Check size={18} className="shrink-0 text-pass" /><span><b className="font-medium">Nothing needs you.</b> <span className="text-soft">Risky steps wait here until you answer.</span></span></motion.p>}
+            {paused && <motion.section key="paused" layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={SPRING} className="flex flex-wrap items-center justify-between gap-4 rounded-[14px] bg-stop/8 px-6 py-5"><span className="flex items-center gap-3"><OctagonX size={20} className="shrink-0 text-stop" /><span><b className="block font-semibold">Everything is stopped</b><span className="text-soft">Agents can't reach their model or run anything new.</span></span></span><Button look="main" icon={Play} onClick={() => pause(false)}>Start again</Button></motion.section>}
+            {!paused && !waiting.length && <motion.p key="calm" layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} className="flex items-center gap-3 rounded-[14px] bg-wash px-6 py-5"><Check size={18} className="shrink-0 text-pass" /><span><b className="font-medium">Nothing needs you.</b> <span className="text-soft">Risky steps wait here until you answer.</span></span></motion.p>}
           </AnimatePresence></div>
           <h2 className="mt-10 mb-3 text-[17px] leading-6 font-semibold">What Kavach did</h2>
           {events.length ? <ul className="card overflow-hidden">{events.map((event) => <Line key={event.previous} event={event} />)}</ul> : <p className="text-soft">Nothing yet. Ordinary work passes through without a word.</p>}
@@ -50,7 +51,7 @@ function Ask({ call, onAnswer }: { call: Waiting; onAnswer: (allow: boolean) => 
 
 const Rest = ({ entries }: { entries: [string, string][] }) => entries.length > 0 && <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1 font-mono text-[13px] leading-6 not-first:mt-3 not-first:border-t not-first:border-white/15 not-first:pt-3">{entries.map(([key, value]) => <div key={key} className="contents"><dt className="text-white/60">{key}</dt><dd className="break-words whitespace-pre-wrap">{value}</dd></div>)}</dl>;
 
-const MARKS: Record<Mark, [LucideIcon, string]> = { yes: [Check, "text-pass"], no: [X, "text-stop"], hid: [EyeOff, "text-safe"], cut: [Scissors, "text-safe"], held: [Hand, "text-warn"] };
+const MARKS: Record<Mark, [LucideIcon, string]> = { yes: [Check, "text-pass"], no: [X, "text-stop"], hid: [EyeOff, "text-safe"], cut: [Scissors, "text-safe"], held: [Hand, "text-warn"], stop: [OctagonX, "text-stop"] };
 function Line({ event }: { event: Event }) {
   const [mark, what, more] = tell(event);
   const [Icon, color] = MARKS[mark];

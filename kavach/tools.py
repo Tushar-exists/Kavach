@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict
 from .pii import Vault
 
 Decision = Literal["allow", "ask", "deny"]
-Kind = Literal["aadhaar", "pan", "phone", "email", "card", "secret"]
+Kind = Literal["aadhaar", "pan", "phone", "email", "card", "otp", "secret"]
 
 
 class ToolRule(BaseModel):

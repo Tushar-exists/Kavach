@@ -24,8 +24,10 @@ const count = (n: number, kind: string) => {
   return `${n} ${name}${n > 1 ? (name.endsWith("address") ? "es" : "s") : ""}`;
 };
 
-export type Mark = "yes" | "no" | "hid" | "cut" | "held";
+export type Mark = "yes" | "no" | "hid" | "cut" | "held" | "stop";
 export function tell(event: Event): [Mark, string, string?] {
+  if (event.action === "pause") return ["stop", "You stopped everything"];
+  if (event.action === "resume") return ["yes", "You started it again"];
   const tool = event.tools?.[0];
   if (tool) {
     const what = SHELLS.test(tool.name) ? "a command" : `"${plain(tool.name)}"`;
