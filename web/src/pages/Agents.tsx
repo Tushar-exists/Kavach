@@ -1,137 +1,78 @@
-import { Check, Copy, Download, Eye, EyeOff, Hand, Trash2, type LucideIcon } from "lucide-react";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { readActivity, type Event } from "../gateway";
-import type { Decision, Policy } from "../types";
-import { Button, Choice, PageHead, save, Tag, type Tone } from "../ui";
-import type { Engine } from "../useEngine";
-import Attack from "./Agent";
-import Message from "./Requests";
+import { Bell, Check, EyeOff, Hand, Scissors, X, type LucideIcon } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import { AGENTS, last, tell, wants, why, type Mark } from "../events";
+import { LIVE, type Agents as Live, type Event, type Waiting } from "../live";
+import { SPRING } from "../motion";
+import { Button, Command, INSTALL, PageHead } from "../ui";
 
-const APPS = { claude: "Claude Code", codex: "Codex", app: "Your app" } as const;
-type App = keyof typeof APPS;
-const LAST: Record<App, [string, string]> = {
-  claude: ["Paste the lines it prints", "Then start claude in the same terminal. You stay signed in as you are now."],
-  codex: ["Paste the block it prints", "It goes in ~/.codex/config.toml. Codex needs an OpenAI API key for this."],
-  app: ["Paste the lines it prints", "They go in your app's environment. Its code stays the same."],
-};
-const DOES: [LucideIcon, string][] = [
-  [EyeOff, "Hides keys and ID numbers from the model"], [Trash2, "Removes orders hidden in what it reads"], [Hand, "Holds risky commands"],
-];
-const INSTALL = "pip install git+https://github.com/Tushar-exists/Kavach.git";
-
-export type AgentView = "agents" | "try" | "message";
-interface Props {
-  view: AgentView;
-  policy: Policy | null;
-  text: string;
-  engine: Engine;
-  ready: boolean;
-  log: Decision[];
-  onSend: (text: string, model: string) => Promise<void>;
-  broken: ReactNode;
-}
-
-export default function Agents({ view, policy, text, engine, ready, log, onSend, broken }: Props) {
+export default function Agents({ waiting, agents, events, answer }: Live) {
+  const now = agents[0];
+  const start = <><Command>kavach claude</Command><p className="mt-3 text-soft">Run it in your project's folder. Claude Code opens as usual, and what it does shows up here. For Codex it's <code>kavach codex</code>.</p></>;
   return (
     <>
-      <PageHead title="Agents" note="Every request goes through Kavach first." />
-      <div className="mb-6"><Choice label="View" options={[["agents", "Connect"], ["try", "Try an attack"], ["message", "Try a message"]] as const} value={view} onChange={(next) => { location.hash = next; }} /></div>
-      {view === "agents" ? <Connect policy={text} /> : !policy ? broken : view === "try" ? <Attack text={text} engine={engine} /> : <Message policy={policy} log={log} ready={ready} onSend={onSend} />}
+      <PageHead title="Agents" note={!LIVE ? "This is an example. Press a button to see what happens." : now ? <span className="flex items-center gap-2"><i className="size-2 rounded-full bg-pass" />Guarding {AGENTS[now.agent] ?? now.agent}{now.folder && ` in ${last(now.folder)}`}</span> : undefined}>{LIVE && <Notify waiting={waiting} />}</PageHead>
+      {LIVE && !now && !events.length
+        ? <section className="card max-w-[620px] p-7"><h2 className="mb-4 text-[19px] leading-7 font-semibold">Start your agent with Kavach</h2>{start}</section>
+        : <>
+          <div aria-live="assertive"><AnimatePresence mode="popLayout" initial={false}>
+            {waiting.map((call) => <Ask key={call.id} call={call} onAnswer={(allow) => answer(call.id, allow)} />)}
+            {!waiting.length && <motion.p key="calm" layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} className="flex items-center gap-3 rounded-[14px] bg-wash px-6 py-5"><Check size={18} className="shrink-0 text-pass" /><span><b className="font-medium">Nothing needs you.</b> <span className="text-soft">Risky steps wait here until you answer.</span></span></motion.p>}
+          </AnimatePresence></div>
+          <h2 className="mt-10 mb-3 text-[17px] leading-6 font-semibold">What Kavach did</h2>
+          {events.length ? <ul className="card overflow-hidden">{events.map((event) => <Line key={event.previous} event={event} />)}</ul> : <p className="text-soft">Nothing yet. Ordinary work passes through without a word.</p>}
+          {LIVE ? !now && <section className="mt-10 max-w-[620px]"><h2 className="mb-3 text-[17px] leading-6 font-semibold">Start an agent</h2>{start}</section>
+            : <section id="install" className="mt-12 rounded-[18px] bg-wash p-7"><h2 className="text-[19px] leading-7 font-semibold">Use it with your own agent</h2><p className="mb-4 text-soft">You need Python 3.11 or newer. You stay signed in to Claude Code as you are.</p><div className="grid gap-2 [&>div]:bg-white"><Command>{INSTALL}</Command><Command>kavach claude</Command></div></section>}
+        </>}
     </>
   );
 }
 
-function Connect({ policy }: { policy: string }) {
-  const [app, setApp] = useState<App>("claude");
+/** The whole call is shown, however long it is, because you can't approve what you can't see. */
+function Ask({ call, onAnswer }: { call: Waiting; onAnswer: (allow: boolean) => void }) {
+  const [sent, setSent] = useState(false);
+  const entries = Object.entries(call.arguments);
+  const command = "command" in call.arguments || entries.length === 1;
+  const press = (allow: boolean) => { setSent(true); onAnswer(allow); };
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_260px]">
-      <div>
-        <section data-tour="connect" className="card p-6">
-          <Choice label="What to connect" options={Object.entries(APPS) as [App, string][]} value={app} onChange={setApp} />
-          <ol className="mt-6 grid gap-6">
-            <Step n={1} title="Start Kavach" text="In a folder that holds your rules.">
-              <Command>{INSTALL}</Command><Command>kavach serve</Command>
-              <Button look="quiet" icon={Download} className="mt-1 -ml-3.5" onClick={() => save("policy.yaml", policy)}>Download your rules</Button>
-            </Step>
-            <Step n={2} title="Get a key" text={app === "app" ? "In the same folder, in a second terminal." : "In the same folder, in a second terminal. MCP is included."}><Command>{`kavach connect ${app}`}</Command></Step>
-            <Step n={3} title={LAST[app][0]} text={LAST[app][1]} />
-          </ol>
-        </section>
-        <Activity />
+    <motion.section layout initial={{ opacity: 0, y: 18, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.15 } }} transition={SPRING} className="mb-3 overflow-hidden rounded-[18px] bg-white shadow-[0_0_0_1.5px_var(--color-amber),0_16px_40px_-18px_rgb(12_26_29/0.3)]">
+      <div className="p-6">
+        <p className="mb-4 flex flex-wrap items-baseline justify-between gap-x-6"><span className="text-[19px] leading-7 font-semibold tracking-[-0.02em]">{AGENTS[call.agent] ?? call.agent} {wants(call)}</span>{call.folder && <span className="text-soft" title={call.folder}>{last(call.folder)}</span>}</p>
+        <div className="max-h-[300px] overflow-auto rounded-[11px] bg-ink px-5 py-4 text-white">{command && call.arguments.command !== undefined
+          ? <><pre className="font-mono text-[14px] leading-6 break-words whitespace-pre-wrap">{call.arguments.command}</pre><Rest entries={entries.filter(([key]) => key !== "command")} /></>
+          : <Rest entries={entries} />}</div>
+        <p className="mt-4 flex gap-2.5 text-soft"><Hand size={17} className="mt-0.5 shrink-0 text-warn" />{why(call.reason)}</p>
       </div>
-      <ul className="grid gap-4 pt-2">{DOES.map(([Icon, what]) => <li key={what} className="flex gap-3 text-soft"><Icon size={17} className="mt-0.5 shrink-0 text-safe" />{what}</li>)}</ul>
-    </div>
+      <div className="flex flex-wrap gap-2 border-t border-line bg-wash px-6 py-4"><Button look="main" className="px-6!" disabled={sent} onClick={() => press(false)}>Don't allow</Button><Button className="px-6!" disabled={sent} onClick={() => press(true)}>Allow once</Button></div>
+    </motion.section>
   );
 }
 
-const Step = ({ n, title, text, children }: { n: number; title: string; text: string; children?: ReactNode }) => (
-  <li className="grid grid-cols-[24px_minmax(0,1fr)] gap-x-3"><span className="grid size-6 place-items-center rounded-full bg-ink/6 text-[13px] font-medium">{n}</span><div><h3 className="leading-6 font-medium">{title}</h3><p className="text-soft">{text}</p>{children && <div className="mt-2 grid grid-cols-[minmax(0,1fr)] justify-items-start gap-2">{children}</div>}</div></li>
-);
+const Rest = ({ entries }: { entries: [string, string][] }) => entries.length > 0 && <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1 font-mono text-[13px] leading-6 not-first:mt-3 not-first:border-t not-first:border-white/15 not-first:pt-3">{entries.map(([key, value]) => <div key={key} className="contents"><dt className="text-white/60">{key}</dt><dd className="break-words whitespace-pre-wrap">{value}</dd></div>)}</dl>;
 
-function Command({ children }: { children: string }) {
-  const [done, setDone] = useState(false);
-  useEffect(() => { if (!done) return; const timer = setTimeout(() => setDone(false), 1500); return () => clearTimeout(timer); }, [done]);
+const MARKS: Record<Mark, [LucideIcon, string]> = { yes: [Check, "text-pass"], no: [X, "text-stop"], hid: [EyeOff, "text-safe"], cut: [Scissors, "text-safe"], held: [Hand, "text-warn"] };
+function Line({ event }: { event: Event }) {
+  const [mark, what, more] = tell(event);
+  const [Icon, color] = MARKS[mark];
+  const at = new Date(event.time);
+  const today = at.toDateString() === new Date().toDateString();
   return (
-    <div className="flex w-full items-center gap-2 rounded-[9px] bg-wash py-1 pr-1 pl-3.5"><code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap">{children}</code>
-      <Button look="quiet" icon={done ? Check : Copy} aria-label={done ? "Copied" : `Copy ${children}`} onClick={() => navigator.clipboard.writeText(children).then(() => setDone(true), () => {})} /></div>
+    <motion.li initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} transition={SPRING} className="grid grid-cols-[18px_minmax(0,1fr)_auto] gap-x-3.5 border-line px-5 py-3.5 not-first:border-t"><Icon size={17} className={`mt-0.5 ${color}`} /><span>{what}{more && <span className="block text-[13px] leading-5 text-soft">{more}</span>}</span><span className="text-right text-[13px] leading-5 text-soft">{event.project}<time className="block" dateTime={event.time}>{today ? at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : at.toLocaleDateString([], { day: "numeric", month: "short" })}</time></span></motion.li>
   );
 }
 
-const OUTCOMES: Record<string, [string, Tone]> = { allow: ["Allowed", "idle"], mask: ["Hidden", "safe"], remove: ["Removed", "warn"], hold: ["Held", "warn"], deny: ["Denied", "stop"], block: ["Blocked", "stop"], flag: ["Flagged", "warn"] };
-const AGENTS: Record<string, string> = { "claude-code": "Claude Code", codex: "Codex", app: "Your app" };
-
-function what(event: Event): string {
-  const tool = event.tools?.[0];
-  if (tool) return tool.reason ? `${tool.name}. ${tool.reason}` : tool.name;
-  const hidden = Object.values(event.masked ?? {}).reduce((a, b) => a + b, 0);
-  if (event.action === "remove") return "Orders hidden in what it read";
-  if (hidden) return `${hidden} private ${hidden === 1 ? "value" : "values"}`;
-  return event.model;
-}
-
-/** Reads the running gateway's log. The key stays in this tab. */
-function Activity() {
-  const [url, setUrl] = useState("http://localhost:8787");
-  const [key, setKey] = useState("");
-  const [open, setOpen] = useState<{ url: string; key: string } | null>(null);
-  const [events, setEvents] = useState<Event[] | null>(null);
-  const [error, setError] = useState("");
-
+/** You are usually looking at the agent and not at this page. */
+function Notify({ waiting }: { waiting: Waiting[] }) {
+  const [state, setState] = useState(() => ("Notification" in window ? Notification.permission : "denied"));
+  const told = useRef(new Set<string>());
   useEffect(() => {
-    if (!open) return;
-    let timer = 0;
-    let stale = false;
-    const load = async () => {
-      try {
-        const found = await readActivity(open.url, open.key);
-        if (stale) return;
-        setEvents(found.filter((event) => event.action !== "allow" || event.tools?.length));
-        setError("");
-      } catch (problem) {
-        if (stale) return;
-        setError((problem as Error).message);
-      }
-      timer = window.setTimeout(load, 3000);
-    };
-    load();
-    return () => { stale = true; clearTimeout(timer); };
-  }, [open]);
-
-  return (
-    <section className="mt-10">
-      <h2 className="text-[17px] leading-6 font-semibold">Activity</h2>
-      <p className="mt-0.5 mb-3 text-soft">See what your agents are doing. No message text is ever stored.</p>
-      {!events && <form className="flex flex-wrap gap-2" onSubmit={(e: FormEvent) => { e.preventDefault(); setError(""); setOpen({ url, key: key.trim() }); }}>
-        <input className="field min-w-0 grow basis-44" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Gateway address" spellCheck={false} />
-        <input className="field min-w-0 grow basis-44" type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="Your Kavach key" aria-label="Kavach key" autoComplete="off" />
-        <Button type="submit" icon={Eye}>Show</Button>
-      </form>}
-      {error && <p role="alert" className="mt-2 text-stop">{error}</p>}
-      {events && !events.length && <p className="rounded-[14px] bg-wash px-5 py-8 text-center text-soft">Connected. Nothing to show yet.</p>}
-      {events && events.length > 0 && <ul className="card overflow-hidden" aria-live="polite">{events.map((event) => {
-        const [name, tone] = OUTCOMES[event.action] ?? [event.action, "idle"];
-        return <li key={event.previous} className="grid animate-step grid-cols-[76px_minmax(0,1fr)_auto] items-center gap-3 border-line px-5 py-3 not-first:border-t"><span><Tag tone={tone}>{name}</Tag></span><span className="truncate" title={what(event)}>{what(event)}</span><span className="text-[13px] text-soft">{event.key || AGENTS[event.agent] || "Agent"}, {new Date(event.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span></li>;
-      })}</ul>}
-    </section>
-  );
+    for (const call of waiting) {
+      if (told.current.has(call.id)) continue;
+      told.current.add(call.id);
+      if (state !== "granted" || !document.hidden) continue;
+      const note = new Notification(`${AGENTS[call.agent] ?? "An agent"} ${wants(call)}`, { body: "It waits for your answer in Kavach.", tag: call.id });
+      note.onclick = () => { focus(); note.close(); };
+    }
+  }, [waiting, state]);
+  return state === "default" ? <Button icon={Bell} onClick={() => Notification.requestPermission().then(setState)}>Notify me</Button> : null;
 }

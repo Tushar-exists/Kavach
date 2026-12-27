@@ -47,6 +47,7 @@ export function read(text: string): Policy | null {
     tools: (raw.tools?.rules ?? {}) as Record<string, ToolRule>,
     agentMask: raw.coding?.mask ? list(raw.coding.mask) : agent.mask as AgentKind[],
     hold: raw.coding?.hold_commands ? list(raw.coding.hold_commands) : agent.hold_commands,
+    cut: raw.coding?.planted !== "ignore",
   };
 }
 

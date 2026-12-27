@@ -8,7 +8,7 @@ const KINDS: [Component["kind"], string][] = [
 ];
 const ROW = 40;
 
-export default function Inventory({ project, onApprove }: { project: Project; onApprove: (model: string) => void }) {
+export default function Inventory({ project, onApprove }: { project: Project; onApprove?: (model: string) => void }) {
   const { components } = project.report;
   if (!components.length) return <Empty icon={Boxes} title="No AI found">This project doesn't seem to use a model.</Empty>;
   const map = systemMap(project.report);
@@ -26,7 +26,7 @@ export default function Inventory({ project, onApprove }: { project: Project; on
                 return (
                   <li key={name} className="flex min-h-15 items-center gap-x-3 gap-y-2 max-sm:flex-wrap border-line px-5 py-2.5 not-first:border-t">
                     <span className="min-w-0 max-sm:basis-full"><span className={`block truncate font-medium ${kind === "model" ? "font-mono text-[12.5px]" : ""}`}>{name}</span><span className="block truncate text-[13px] text-soft">{[...new Set(uses.map((c) => c.path.split("/").at(-1)))].join(", ")}</span></span>
-                    {kind === "model" && <span className="flex shrink-0 sm:ml-auto items-center gap-2">{uses[0].approved ? <Tag tone="pass" icon={Check}>Approved</Tag> : <><Tag tone="stop" icon={X}>Not approved</Tag><Button icon={Plus} onClick={() => onApprove(name)}>Approve</Button></>}</span>}
+                    {kind === "model" && <span className="flex shrink-0 sm:ml-auto items-center gap-2">{uses[0].approved ? <Tag tone="pass" icon={Check}>Approved</Tag> : <><Tag tone="stop" icon={X}>Not approved</Tag>{onApprove && <Button icon={Plus} onClick={() => onApprove(name)}>Approve</Button>}</>}</span>}
                   </li>
                 );
               })}</ul>

@@ -1,21 +1,14 @@
 importScripts("https://cdn.jsdelivr.net/pyodide/v0.28.3/full/pyodide.js");
 
 const ready = (async () => {
-  const say = (text) => postMessage({ progress: text });
-  say("Starting Python");
-  const py = await loadPyodide();
-  say("Loading scikit-learn");
-  await py.loadPackage(["pyyaml", "pydantic", "scikit-learn"]);
-  say("Training the detector");
   // The page passes its build number, so a cached engine never answers for a newer page.
-  const [code, bridge] = await Promise.all([
-    fetch(`kavach.zip${self.location.search}`).then((r) => r.arrayBuffer()),
-    fetch(`bridge.py${self.location.search}`).then((r) => r.text()),
-  ]);
-  py.unpackArchive(code, "zip");
-  await py.runPythonAsync(bridge);
+  const zip = fetch(`kavach.zip${self.location.search}`).then((r) => r.arrayBuffer());
+  const py = await loadPyodide();
+  await py.loadPackage(["pyyaml", "pydantic"]);
+  py.unpackArchive(await zip, "zip");
+  const call = await py.runPythonAsync("from kavach.bridge import call\ncall");
   postMessage({ ready: true });
-  return py.globals.get("call");
+  return call;
 })();
 
 ready.catch((error) => postMessage({ failed: String(error) }));

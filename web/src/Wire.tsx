@@ -6,7 +6,7 @@ import { Mark } from "./ui";
 export const STEPS = [
   { title: "Your keys stay hidden.", text: "The model sees a placeholder. Your files still get the real value." },
   { title: "Planted orders are removed.", text: "Kavach cuts out orders hidden in the pages, files and output your agent reads." },
-  { title: "Risky commands wait.", text: "A force push, or anything else on your list, is held for you." },
+  { title: "Risky commands wait.", text: "A force push, or anything else on your list, waits until you say yes." },
 ];
 const LONG = 3.6;
 

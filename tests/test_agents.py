@@ -82,6 +82,10 @@ def events(response):
     return [json.loads(line[6:]) for line in lines]
 
 
+def log_of(folder):
+    return [json.loads(line) for line in (folder / "audit.jsonl").read_text("utf-8").splitlines()]
+
+
 def test_a_key_in_a_file_never_reaches_the_model_but_edits_still_work(make, provider, tmp_path):
     edit = tool_use("Edit", file_path=".env", old_string="<SECRET_1>", new_string="")
     provider.reply = says({"type": "text", "text": "Removing <SECRET_1>"}, edit)
@@ -278,18 +282,18 @@ def test_every_decision_is_in_the_log(make, provider, tmp_path):
     provider.reply = says(tool_use("Bash", command="git push --force"))
     client = make()
     claude(client, user(f"my number is {AADHAAR}"))
-    first, second = client.get("/activity").json()["events"][::-1]
+    first, second = log_of(tmp_path)
     assert (first["action"], first["masked"]) == ("mask", {"aadhaar": 1})
     assert (second["action"], second["tools"][0]["name"]) == ("hold", "Bash")
     assert verify(tmp_path / "audit.jsonl") is None
 
 
-def test_old_messages_are_not_counted_again(make, provider):
+def test_old_messages_are_not_counted_again(make, provider, tmp_path):
     provider.reply = says(stop="end_turn")
     client = make()
     answer = {"role": "assistant", "content": "ok"}
     claude(client, user(SECRET), result(PLANTED), answer, user("next"))
-    event = client.get("/activity").json()["events"][0]
+    event = log_of(tmp_path)[-1]
     assert (event["action"], event["planted"]) == ("allow", 0)
     assert SECRET not in json.dumps(provider.seen)
 
@@ -301,7 +305,7 @@ def test_keys(make, provider, tmp_path):
     key = keys.add("laptop")
     assert key not in keys.path.read_text()
     assert claude(client, user("hi")).status_code == 401
-    assert client.get("/activity").status_code == 401
+    assert client.post("/mcp", json={}).status_code == 401
     chat = {"model": "m", "messages": [user("hi")]}
     assert client.post("/v1/chat/completions", json=chat).status_code == 401
     body = {"model": "claude-x", "messages": [user("hi")]}

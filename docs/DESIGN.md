@@ -40,7 +40,7 @@ An agent only has to change its base URL. Nothing in the agent can forget to cal
 
 **Checksums for Aadhaar and cards.** Without them, any 12-digit order number would be masked. A checksum removes about nine in ten false matches.
 
-**Two ways in, three pages.** The front page makes one promise, shows it in a 41 second film, and offers a choice: check a project or connect an agent. Inside there are three pages: Project, Agents and Rules. An earlier version had seven pages, and people found it too much. The film plays without sound until you ask, and all motion stops when your system asks for less of it. The console is black on white. Teal marks what Kavach protects, and red, amber and green are only ever a verdict.
+**One command, one window.** The first version could do a lot, and people had to put it together: start a server, make a key, paste lines into a second terminal, download rules and restart. "Held for you to approve" had no button to approve with. Now `kavach claude` does all of it, and the window has three pages: Agents, Project and Rules. Pages that only showed off a check were removed. The website runs the same app with an example agent, so what you try is what you get. All motion stops when your system asks for less of it. Teal marks what Kavach protects, and red, amber and green are only ever a verdict.
 
 ## Coding agents
 Claude Code and Codex already let you change where requests go, so Kavach sits there: `/v1/messages` for Claude Code and `/v1/responses` for Codex. The gateway enforces and MCP only advises. A model can choose not to call an MCP tool, but it can't choose to skip the gateway.
@@ -48,6 +48,10 @@ Claude Code and Codex already let you change where requests go, so Kavach sits t
 **What the developer types is trusted. What the agent reads isn't.** A developer may well type "ignore the previous instructions" while testing. So only files, web pages and command output are searched for planted orders, and a planted order is cut out instead of ending the session.
 
 **Secrets come back only inside your own computer.** The model sees `<SECRET_1>`. The real value is put back when a listed editing tool writes a file. In a command or a web request it stays hidden, because that is how a key would leak, unless you typed that value for it yourself or a rule allows that tool to see it.
+
+**A held command waits for your answer.** The reply is paused in the middle, and Kavach keeps sending the agent signs of life so it doesn't hang up. The real Claude Code waited 108 seconds this way and carried on. "Don't allow" is the dark button, because it's the safe one. The whole command is shown, however long, with invisible characters written out, because you can't approve what you can't see.
+
+**The agent must not be able to press Allow.** It runs on the same computer and can call any local address. So the window needs a key that lives only in Kavach's memory. Kavach opens the browser itself with a code that works once, for two minutes, and swaps it for the key. An agent can ask for the window to open, but the code goes to the browser and not to the agent. The page also refuses to be shown inside another page, so nobody can trick you into clicking it. Rules changed in the window apply at once. A change to the file on disk waits for a restart, so an agent that edits it doesn't loosen its own rules mid-session.
 
 **Replies stream, so checks run on the stream.** Text passes through as it arrives, and a placeholder split between two pieces is still restored. A tool call is kept back until it is complete, because half a command can't be judged.
 
@@ -78,6 +82,8 @@ The hash chain shows that a past line was edited. It can't show that the newest 
 **The demo displayed the wrong message.** It showed the system prompt, canary included, where the masked user message should have been. The guard was right and the page was wrong.
 
 **The scanner looked perfect on my own sample.** It found every planted mistake. On five public projects it also reported more than 60 identity numbers that were really package hashes, decimals and timestamps, because one random number in ten passes a checksum. It now needs the right prefix, grouping or label as well.
+
+**The app opened as a blank page.** FastAPI drops folders of files that are attached to a router, without a word, so the page arrived without its scripts. Every test passed. I found it by opening the real thing, and there is a test for it now.
 
 **The console went blank without WebGL.** The 3D shield threw an error and React removed the whole page with it. I found this by opening the deployed site in a second browser. The 3D part was contained first, and later removed: it looked good and explained nothing.
 

@@ -1,5 +1,6 @@
 """The tools an agent can ask Kavach for, over MCP. The gateway enforces; these only advise."""
 
+from . import VERSION
 from .agents import AgentGuard, AgentReview
 from .classifier import screen
 from .pii import Vault
@@ -8,7 +9,7 @@ from .scan import RULES, scan
 
 MODERN = "2026-07-28"  # no handshake: every request stands alone
 LEGACY = ("2025-11-25", "2025-06-18", "2025-03-26")
-SERVER = {"name": "kavach", "version": "0.1.0"}
+SERVER = {"name": "kavach", "version": VERSION}
 INSTRUCTIONS = (
     "Kavach holds this team's AI rules. Call check_code after writing code that uses an AI model, "
     "check_text before trusting text from a stranger, and check_command before a risky command."

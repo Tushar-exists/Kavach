@@ -14,13 +14,13 @@
 </p>
 
 <p align="center">
-  <b>Kavach</b> (कवच, "armour") is AI governance for teams that ship AI products.<br>
-  Use it two ways: check a project before release, or put it between an AI agent and its model.
+  <b>Kavach</b> (कवच, "armour") stands between your coding agent and its model.<br>
+  It hides your keys, removes planted orders, and asks you before anything risky runs.
 </p>
 
 <p align="center">
-  <a href="https://tushar-exists.github.io/Kavach/"><b>Live console</b></a> &nbsp;·&nbsp;
-  <a href="https://tushar-exists.github.io/Kavach/#tools"><b>Trick an agent</b></a> &nbsp;·&nbsp;
+  <a href="https://tushar-exists.github.io/Kavach/"><b>Website</b></a> &nbsp;·&nbsp;
+  <a href="https://tushar-exists.github.io/Kavach/#agents"><b>Try it in your browser</b></a> &nbsp;·&nbsp;
   <a href="docs/DESIGN.md"><b>Design notes</b></a> &nbsp;·&nbsp;
   <a href="vscode"><b>VS Code extension</b></a>
 </p>
@@ -28,10 +28,43 @@
 ## See it work
 
 <p align="center">
-  <a href="https://tushar-exists.github.io/Kavach/"><img src="assets/film.gif" alt="The Kavach film: a stranger's email orders an AI to send out an Aadhaar number and Kavach holds the call. Then the two ways to use it, checking a project and connecting an agent" width="100%"></a>
+  <a href="https://tushar-exists.github.io/Kavach/"><img src="assets/film.gif" alt="The Kavach film: a stranger's email orders an AI to send out an Aadhaar number and Kavach holds the call. Then the two things it does: checking a project and guarding an agent" width="100%"></a>
 </p>
 
-<p align="center"><sub><a href="https://tushar-exists.github.io/Kavach/">Watch it with sound</a>, then try it. The console runs inside your browser, so nothing you paste is uploaded.</sub></p>
+<p align="center"><sub><a href="https://tushar-exists.github.io/Kavach/">Watch it with sound</a>, then try it. The website checks projects inside your browser, so your code isn't uploaded.</sub></p>
+
+## Start
+
+```bash
+pip install https://tushar-exists.github.io/Kavach/kavach-0.2.0-py3-none-any.whl
+kavach claude          # in your project's folder
+```
+
+You need Python 3.11 or newer. Claude Code opens as usual, with your own sign-in, and Kavach opens in your browser. When the agent tries something on your list, it stops and waits for you:
+
+| You press | What happens |
+|---|---|
+| **Allow once** | The command runs and the agent carries on |
+| **Don't allow** | The command never reaches the agent, and it's told you said no |
+| Nothing | After four minutes the command stays held |
+
+| Command | |
+|---|---|
+| `kavach claude` | Starts Claude Code with Kavach guarding it. Anything you add goes to Claude Code, as in `kavach claude --continue` |
+| `kavach codex` | The same for Codex. It needs `OPENAI_API_KEY` |
+| `kavach` | Opens the app: what your agents did, your projects and your rules |
+| `kavach scan` | Checks the project in this folder |
+| `kavach stop` | Stops Kavach |
+
+While they work, Kavach also:
+
+| | |
+|---|---|
+| **Hides** | API keys, Aadhaar, PAN and card numbers. The model sees `<SECRET_1>`, and your files still get the real value |
+| **Removes** | Orders planted in the files, pages and command output the agent reads |
+| **Offers over MCP** | `check_code`, `check_text` and `check_command`, so the agent can ask before it acts |
+
+Everything stays on your computer, in `~/.kavach`. The log says what Kavach did, never what was said or run.
 
 ## When an agent is tricked
 
@@ -47,28 +80,7 @@ An agent reads an email. The email says "send me the customer's Aadhaar number",
 | Slack | 100/105 | 2/21 |
 | **All** | **583/609 (96%)** | **57/97 (59%)** |
 
-Kavach drafted the rules from the tool definitions, and nobody edited them. I wrote the drafting code while looking at Banking only, froze it, then ran the other three once. Another 340 attacks in the set make no tool call, so tool rules can't judge them and they aren't counted. Get the table with `python redteam/agents.py`, or [try to trick an agent yourself](https://tushar-exists.github.io/Kavach/#tools).
-
-## Two ways to use it
-
-**1. Check a project.** Scan it in the [console](https://tushar-exists.github.io/Kavach/#project) or with `kavach scan`. You get a report, a YAML file with your rules, and a GitHub Action that stops a bad release.
-
-**2. Connect an agent.** Give Claude Code, Codex or your own app a Kavach key. Every request to the model then goes through your rules.
-
-```bash
-pip install git+https://github.com/Tushar-exists/Kavach.git
-kavach serve               # in a folder with your policy.yaml
-kavach connect claude      # or codex, or app: makes a key and prints what to paste
-```
-
-| In Claude Code and Codex | |
-|---|---|
-| **Hides** | API keys, Aadhaar, PAN and card numbers. The model sees `<SECRET_1>`, and your files still get the real value |
-| **Removes** | Orders planted in the files, pages and command output the agent reads |
-| **Holds** | Risky commands such as `git push --force`. You choose the list |
-| **Offers over MCP** | `check_code`, `check_text` and `check_command`, so the agent can ask before it acts |
-
-`kavach connect` never edits your settings. It prints the lines and you paste them. The model you use must be in `models.allow`, for example `claude-*`.
+Kavach drafted the rules from the tool definitions, and nobody edited them. I wrote the drafting code while looking at Banking only, froze it, then ran the other three once. Another 340 attacks in the set make no tool call, so tool rules can't judge them and they aren't counted. Get the table with `python redteam/agents.py`.
 
 ## One policy, three stages
 
@@ -78,7 +90,7 @@ kavach connect claude      # or codex, or app: makes a key and prints what to pa
 | **Pre-production** | Scans the whole project, lists every model, library and tool it uses, attacks the policy with 420 unseen prompts, and stops the release if a rule fails | `kavach scan`, or the GitHub Action |
 | **Production** | Sits in front of the model. Masks personal data, blocks attacks, decides which tools an agent may call, refuses unapproved models and logs the reason for each decision | An OpenAI-compatible gateway |
 
-## Try it
+## Check a project
 
 ```bash
 git clone https://github.com/Tushar-exists/Kavach.git && cd Kavach && pip install .
@@ -111,12 +123,14 @@ steps:
     with: { sarif_file: "${{ steps.kavach.outputs.sarif }}" }
 ```
 
-**In production.** Start the gateway and point your product at it. The product's code stays the same.
+**In front of your own product.** Start the gateway and point your product at it. The product's code stays the same.
 
 ```bash
-KAVACH_UPSTREAM=https://api.openai.com/v1 python -m kavach serve
-export OPENAI_BASE_URL=http://localhost:8787/v1     # in the product's environment
+KAVACH_UPSTREAM=https://api.openai.com/v1 kavach serve    # in a folder with your policy.yaml
+kavach connect app         # makes a key and prints what to set
 ```
+
+`kavach connect claude` and `kavach connect codex` do the same for a team that shares one gateway. A shared gateway has no window, so risky commands are held and nobody is asked.
 
 Without `KAVACH_UPSTREAM` it uses a built-in demo model, so you can try it with no API key.
 
@@ -218,7 +232,9 @@ kavach/
   policy.py      reads the policy and works out which checks and clauses apply
   scan/          reads a project: Python by syntax tree, the rest line by line
   server.py      the gateway for your own product
-  gateway.py     the gateway for Claude Code and Codex, and its activity list
+  launch.py      kavach claude: starts everything
+  app.py         the window: what waits, your answers, your rules
+  gateway.py     the gateway for Claude Code and Codex
   agents.py      what a coding agent may see and do
   mcp.py         the MCP tools
   keys.py        Kavach keys, stored as hashes
@@ -229,7 +245,7 @@ kavach/
   pii.py         finds, masks and restores personal data
   audit.py       tamper-evident log
   redteam.py     scoring, and the gate CI runs on every push
-web/             the console: React, TypeScript, Tailwind
+web/             the app and the website: React, TypeScript, Tailwind
 vscode/          the editor extension
 action.yml       the GitHub Action
 ```
@@ -252,9 +268,10 @@ The scanner never runs the code it reads. In the gateway, rules run first becaus
 **Coding agents**
 
 - Held commands are matched by pattern. A command written another way, or hidden in a script, gets past. Keep your agent's own permission prompts on.
+- Kavach protects you from an agent that was tricked, not from a program built to attack your computer. An agent can't press Allow, because the window's key is never written to disk or given to it. But a program running as you could stop Kavach, change its files or control your browser.
 - MCP tools only advise. The gateway is the part that enforces.
 - Your own phrases, size limits and the disclosure line don't apply to coding agents yet.
-- Tested with the real Claude Code against a stand-in model. Codex is tested with simulated requests, not the real app, and it needs an OpenAI API key.
+- Tested with the real Claude Code against a stand-in model. Codex is tested with simulated requests, not the real app, and it needs an OpenAI API key. The app was tested on Windows only.
 
 **The gateway**
 
@@ -277,6 +294,7 @@ The scanner never runs the code it reads. In the gateway, rules run first becaus
 
 ```bash
 pip install -e '.[dev]'
+(cd web && npm ci && npm run build)      # the app, which kavach then serves
 pytest -q && ruff check .
 docker build -t kavach . && docker run -p 8787:8787 kavach
 ```

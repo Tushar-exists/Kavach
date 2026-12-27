@@ -2,10 +2,12 @@
 
 import asyncio
 import json
+import threading
 import time
 from collections.abc import AsyncIterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
-from urllib.parse import urlsplit
+from pathlib import PurePath
 from uuid import uuid4
 
 import httpx
@@ -13,10 +15,11 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from .agents import AgentGuard, MessagesReply, ResponsesReply
+from .app import App, check_origin, folder_of
 from .audit import AuditLog
+from .guard import Guard
 from .keys import PREFIX, Keys
 from .mcp import Mcp
-from .policy import Policy
 from .tools import Judged
 
 # Everything else goes through unchanged, so new features of the agents keep working.
@@ -29,9 +32,13 @@ _OURS = {
     "cookie",
     "origin",
     "x-kavach-key",
+    "x-kavach-project",
 }
 _NOT_BACK = {"content-length", "content-encoding", "transfer-encoding", "connection", "set-cookie"}
-_LOCAL = {"localhost", "127.0.0.1", "::1"}
+# A call that waits for a person holds a thread, so replies don't share the server's own pool.
+_REPLIES = ThreadPoolExecutor(64, "reply")
+# Sent while a call waits, so the agent knows the connection is alive.
+_ALIVE = {"anthropic": 'event: ping\ndata: {"type": "ping"}\n\n', "openai": ": waiting\n\n"}
 
 
 class Upstreams:
@@ -70,13 +77,6 @@ def key_owner(keys: Keys, request: Request) -> str:
     return owner
 
 
-def _check_origin(request: Request) -> None:
-    # A web page must not be able to reach a gateway on someone's own machine.
-    origin = request.headers.get("origin")
-    if origin and urlsplit(origin).hostname not in _LOCAL:
-        raise HTTPException(403, "Requests from web pages are not accepted.")
-
-
 def _event(data: dict) -> str:
     return f"event: {data['type']}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
@@ -94,19 +94,17 @@ async def _events(response: httpx.Response) -> AsyncIterator[str]:
         yield "\n".join(data)
 
 
-def routes(policy: Policy, audit: AuditLog, keys: Keys, upstreams: Upstreams) -> APIRouter:
-    router, guard, mcp = APIRouter(), AgentGuard(policy), Mcp(policy)
-    formats = {
-        "anthropic": (guard.check_messages, MessagesReply),
-        "openai": (guard.check_responses, ResponsesReply),
-    }
+def routes(
+    rules: Guard, audit: AuditLog, keys: Keys, upstreams: Upstreams, app: App | None = None
+) -> APIRouter:
+    router = APIRouter()
 
     def log(request_id: str, who: str, agent: str, model: str, **entry) -> None:
         audit.append(
             {
                 "time": datetime.now(UTC).isoformat(timespec="milliseconds"),
                 "request_id": request_id,
-                "policy": f"{policy.name}@{policy.version}",
+                "policy": f"{rules.policy.name}@{rules.policy.version}",
                 "agent": agent,
                 "key": who,
                 "model": model,
@@ -132,16 +130,27 @@ def routes(policy: Policy, audit: AuditLog, keys: Keys, upstreams: Upstreams) ->
 
     async def relay(request: Request, provider: str, path: str, record: bool = True):
         who = key_owner(keys, request)
-        _check_origin(request)
+        check_origin(request)
+        # One set of rules for the whole turn, even if they are changed while it runs.
+        policy = rules.policy
+        guard = AgentGuard(policy)
+        check, make_reply = (
+            (guard.check_messages, MessagesReply)
+            if provider == "anthropic"
+            else (guard.check_responses, ResponsesReply)
+        )
         try:
             body = await request.json()
-            check, make_reply = formats[provider]
             started = time.perf_counter()
             body, review = await asyncio.to_thread(check, body)
         except (ValueError, TypeError, AttributeError, KeyError):
             return refuse(provider, "Kavach couldn't read this request.", 400)
         request_id, model = f"kavach-{uuid4().hex}", str(body.get("model"))
         name = "claude-code" if provider == "anthropic" else "codex"
+        folder, gone = folder_of(request), threading.Event()
+        project = {"project": PurePath(folder).name} if folder else {}
+        if app and record:
+            app.heard(name, folder)
         allowed = policy.models.permits(model)
         if record:
             log(
@@ -154,6 +163,7 @@ def routes(policy: Policy, audit: AuditLog, keys: Keys, upstreams: Upstreams) ->
                 masked=review.masked,
                 planted=review.planted,
                 guard_ms=round((time.perf_counter() - started) * 1000, 2),
+                **project,
             )
         if not allowed:
             return refuse(provider, f"Your policy doesn't approve the model {model}.", 403)
@@ -161,34 +171,47 @@ def routes(policy: Policy, audit: AuditLog, keys: Keys, upstreams: Upstreams) ->
         def on_call(judged: Judged) -> None:
             action = {"ask": "hold"}.get(judged.decision, judged.decision)
             tool = {"name": judged.name, "decision": judged.decision, "reason": judged.reason}
-            log(request_id, who, name, model, action=action, tools=[tool])
+            if judged.by_you:
+                tool["by_you"] = True
+            log(request_id, who, name, model, action=action, tools=[tool], **project)
 
         review.on_call = on_call
+        if app:
+            review.on_ask = lambda judged, given: app.ask(judged, given, name, folder, gone)
         try:
             answer = await forward(request, provider, path, body)
         except httpx.HTTPError as error:
             return refuse(provider, f"Provider failed: {type(error).__name__}", 502)
         headers = {k: v for k, v in answer.headers.items() if k not in _NOT_BACK}
         if "text/event-stream" in answer.headers.get("content-type", ""):
-            checked = _stream(answer, make_reply(guard, review))
+            checked = _stream(answer, make_reply(guard, review), _ALIVE[provider], gone)
             return StreamingResponse(checked, answer.status_code, headers)
         raw = await answer.aread()
         await answer.aclose()
         if record and answer.is_success:
-            whole = make_reply(guard, review).whole(json.loads(raw))
+            whole = await asyncio.get_running_loop().run_in_executor(
+                _REPLIES, make_reply(guard, review).whole, json.loads(raw)
+            )
             raw = json.dumps(whole, ensure_ascii=False).encode()
         return Response(raw, answer.status_code, headers)
 
-    async def _stream(answer: httpx.Response, reply) -> AsyncIterator[str]:
+    async def _stream(
+        answer: httpx.Response, reply, alive: str, gone: threading.Event
+    ) -> AsyncIterator[str]:
+        loop = asyncio.get_running_loop()
         try:
             async for data in _events(answer):
                 if data == "[DONE]":
                     yield "data: [DONE]\n\n"
                     continue
-                ready = reply.feed(json.loads(data))
+                work = loop.run_in_executor(_REPLIES, reply.feed, json.loads(data))
+                while not (await asyncio.wait({work}, timeout=5))[0]:
+                    yield alive
+                ready = work.result()
                 # While a call is being checked the agent still hears something, so it waits.
                 yield "".join(map(_event, ready)) or ": checking\n\n"
         finally:
+            gone.set()  # the agent stopped listening, so nothing waits for an answer
             await answer.aclose()
 
     @router.post("/v1/messages")
@@ -224,18 +247,12 @@ def routes(policy: Policy, audit: AuditLog, keys: Keys, upstreams: Upstreams) ->
     @router.post("/mcp")
     async def ask(request: Request):
         key_owner(keys, request)
-        _check_origin(request)
+        check_origin(request)
         try:
             message = await request.json()
         except ValueError:
             message = {}
-        status, body = await asyncio.to_thread(mcp.handle, message)
+        status, body = await asyncio.to_thread(Mcp(rules.policy).handle, message)
         return Response(status_code=status) if body is None else JSONResponse(body, status)
-
-    @router.get("/activity")
-    def activity(request: Request):
-        """The newest decisions, for the console. The log never holds message text."""
-        key_owner(keys, request)
-        return {"policy": f"{policy.name}@{policy.version}", "events": audit.latest(50)}
 
     return router

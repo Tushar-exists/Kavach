@@ -1,7 +1,9 @@
 import argparse
 import os
+import sys
 from pathlib import Path
 
+from . import launch
 from .audit import verify
 from .classifier import screen
 from .connect import AGENTS, steps
@@ -88,14 +90,39 @@ def verify_log(args) -> int:
     return broken is not None
 
 
+ABOUT = """\
+  kavach claude      start Claude Code with Kavach guarding it
+  kavach codex       the same for Codex
+  kavach             open the app: what your agents did, and your rules
+  kavach scan        check the project in this folder
+  kavach stop        stop Kavach
+
+For teams that share one gateway: serve, connect, keys, verify, tools, check.
+Add --help to any of them."""
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(prog="kavach")
-    commands = parser.add_subparsers(required=True)
+    given = sys.argv[1:]
+    if not given:
+        return launch.open_app()
+    if given[0] in launch.AGENTS:  # everything after the name is the agent's own
+        return launch.run(given[0], given[1:])
+    parser = argparse.ArgumentParser(
+        prog="kavach",
+        usage="kavach [command]",
+        epilog=ABOUT,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        add_help=False,
+    )
+    parser.add_argument("-h", "--help", action="help", help=argparse.SUPPRESS)
+    commands = parser.add_subparsers(required=True, help=argparse.SUPPRESS)
 
     def command(name: str, run, about: str) -> argparse.ArgumentParser:
-        added = commands.add_parser(name, help=about)
+        added = commands.add_parser(name, description=about)
         added.set_defaults(run=run)
         return added
+
+    command("stop", launch.stop, "stop Kavach")
 
     scanning = command("scan", scan, "check a project against a policy before release")
     scanning.add_argument("path", nargs="?", default=".")
