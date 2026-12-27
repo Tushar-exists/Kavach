@@ -1,0 +1,7 @@
+# Your Kavach rules. Change them in the app. If you edit this file, restart with: kavach stop
+name: my-rules
+frameworks: [owasp-llm, dpdp]
+models:
+  allow: ["*"]
+scan:
+  fail_on: high

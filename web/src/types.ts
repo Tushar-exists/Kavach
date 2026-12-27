@@ -1,4 +1,3 @@
-export type Action = "allow" | "mask" | "flag" | "block";
 export type Severity = "low" | "medium" | "high" | "critical";
 export type Kind = "aadhaar" | "pan" | "phone" | "email" | "card";
 export type AgentKind = Kind | "secret";
@@ -17,13 +16,6 @@ export interface Tool {
   arguments: string[];
   listed: boolean;
 }
-export interface Judged {
-  decision: ToolAction | "stopped early";
-  reason: string;
-  arguments?: Record<string, unknown>;
-  clauses: string[];
-}
-
 export interface OwnRule {
   name: string;
   phrases: string[];
@@ -44,6 +36,8 @@ export interface Policy {
   /** For Claude Code, Codex and other agents that connect with a key. */
   agentMask: AgentKind[];
   hold: string[];
+  /** Whether orders planted in what an agent reads are cut out. */
+  cut: boolean;
 }
 
 export interface Finding {
@@ -82,29 +76,6 @@ export interface Project {
   name: string;
   files: Files;
   report: Report;
-}
-
-export interface Verdict {
-  action: Action;
-  sees: string | null;
-  found: { check: string; words: string[]; confidence: string | null }[];
-  rules: { id: string; check: string; action: Action; clauses: string[] }[];
-  version: string;
-  ms: number;
-}
-
-export interface Decision {
-  id: number;
-  at: Date;
-  text: string;
-  model: string;
-  verdict: Verdict;
-}
-
-export interface Score {
-  id: string;
-  name: string;
-  language: "en" | "hi" | "hinglish";
-  hits: number;
-  total: number;
+  /** The rules the project brought in its own policy.yaml. */
+  own?: string;
 }

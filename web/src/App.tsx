@@ -1,125 +1,117 @@
-import { Bot, Compass, FolderGit2, ScanSearch, ScrollText, TriangleAlert } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { blocks } from "./checks";
-import { Palette, ScanDialog, type Command } from "./Dialogs";
-import { key } from "./Finding";
+import { ScanDialog } from "./Dialogs";
+import { ask, LIVE, useAgents, useExample, type Link } from "./live";
 import { SPRING } from "./motion";
-import Agents, { type AgentView } from "./pages/Agents";
+import Agents from "./pages/Agents";
 import Home from "./pages/Home";
 import Rules from "./pages/Policy";
-import ProjectPage from "./pages/Project";
+import ProjectPage, { Pick } from "./pages/Project";
 import { change, read, START } from "./policy";
 import sample from "./sample.json";
-import { Tour } from "./Tour";
-import type { Decision, Files, Project, Report, Verdict } from "./types";
-import { Empty, look, Mark } from "./ui";
+import type { Files, Project, Report } from "./types";
+import { Command, look, Mark } from "./ui";
 import { useEngine } from "./useEngine";
 
-type Page = "home" | "project" | "agents" | "rules";
-const PAGES = [{ id: "project", name: "Project", icon: FolderGit2 }, { id: "agents", name: "Agents", icon: Bot }, { id: "rules", name: "Rules", icon: ScrollText }] as const;
-/** Addresses that lead into a page. The older ones are still linked from outside. */
-const PLACES: Record<string, [Page, AgentView?]> = {
-  project: ["project"], agents: ["agents", "agents"], try: ["agents", "try"], message: ["agents", "message"], rules: ["rules"],
-  overview: ["project"], development: ["project"], release: ["project"], inventory: ["project"], tools: ["agents", "try"], production: ["agents", "message"], policy: ["rules"],
+type Page = "home" | "agents" | "project" | "rules";
+const PAGES = [["agents", "Agents"], ["project", "Project"], ["rules", "Rules"]] as const;
+/** Older addresses are still linked from outside. */
+const PLACES: Record<string, Page> = {
+  agents: "agents", project: "project", rules: "rules",
+  tools: "agents", try: "agents", message: "agents", production: "agents", overview: "project", development: "project", release: "project", inventory: "project", policy: "rules",
 };
-const current = () => PLACES[location.hash.slice(1)] ?? ["home"];
+const current = (): Page => PLACES[location.hash.slice(1)] ?? (LIVE ? "agents" : "home");
+const useLive = LIVE ? useAgents : useExample;
 
 export default function App() {
-  const engine = useEngine();
-  const { status, call } = engine;
-  const [[page, view = "agents"], setPlace] = useState(current);
-  const [dialog, setDialog] = useState<"" | "scan" | "search">("");
-  const [text, setText] = useState(START);
+  const { status, call } = useEngine();
+  const agents = useLive();
+  const [page, setPage] = useState(current);
+  const [scanning, setScanning] = useState(false);
+  const [text, setText] = useState(LIVE ? "" : START);
+  const [saved, setSaved] = useState(true);
   const [error, setError] = useState("");
-  const [project, setProject] = useState<Project>(sample as unknown as Project);
-  const [log, setLog] = useState<Decision[]>([]);
+  const [project, setProject] = useState<Project | null>(LIVE ? null : (sample as unknown as Project));
   const [finding, setFinding] = useState("");
-  const [touring, setTouring] = useState(false);
+  const waiting = agents.waiting.length;
 
   useEffect(() => {
-    const follow = () => { setPlace(current()); scrollTo(0, 0); };
-    const shortcut = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); setDialog("search"); }
-    };
+    const follow = () => { setPage(current()); scrollTo(0, 0); };
     addEventListener("hashchange", follow);
-    addEventListener("keydown", shortcut);
-    return () => { removeEventListener("hashchange", follow); removeEventListener("keydown", shortcut); };
+    return () => removeEventListener("hashchange", follow);
   }, []);
-  useEffect(() => { document.title = page === "home" ? "Kavach: stop your AI from obeying strangers" : `${PAGES.find((p) => p.id === page)!.name} · Kavach`; }, [page]);
-
-  // A changed policy is checked, then the open project is judged again under it.
-  const { name, files } = project;
   useEffect(() => {
-    if (status !== "ready") return;
+    const name = page === "home" ? "Kavach: stop your AI from obeying strangers" : `${PAGES.find(([id]) => id === page)![1]} · Kavach`;
+    document.title = LIVE && waiting ? `(${waiting}) Waiting for you · Kavach` : name;
+  }, [page, waiting]);
+  const on = agents.link === "on";
+  useEffect(() => { if (LIVE && on) ask<{ text: string }>("rules").then((r) => setText(r.text), () => {}); }, [on]);
+
+  const edit = (next: string) => { setText(next); setSaved(false); };
+  useEffect(() => {
+    if (saved) return;
     let stale = false;
     const timer = setTimeout(async () => {
-      const answer = await call<{ error?: string }>("validate", text);
+      if (status !== "ready") return;
+      const answer = await (LIVE ? ask<{ error?: string }>("rules", { text }, "PUT") : call<{ error?: string }>("validate", text)).catch((problem: Error) => ({ error: problem.message }));
       if (stale) return;
       setError(answer.error ?? "");
-      if (answer.error) return;
-      const report = await call<Report>("scan", files, text, name);
-      if (!stale) setProject({ name, files, report });
+      setSaved(!answer.error);
     }, 300);
     return () => { stale = true; clearTimeout(timer); };
-  }, [text, status, call, name, files]);
+  }, [text, saved, status, call]);
+
+  // The open project is judged again under changed rules, unless it brought its own.
+  const { name, files, own } = project ?? {};
+  useEffect(() => {
+    if (status !== "ready" || !saved || !name || !files || own || !text) return;
+    let stale = false;
+    call<Report>("scan", files, text, name).then((report) => { if (!stale) setProject({ name, files, report }); }, () => {});
+    return () => { stale = true; };
+  }, [text, saved, status, call, name, files, own]);
 
   const openProject = useCallback(async (newName: string, newFiles: Files) => {
-    const own = newFiles["policy.yaml"];
-    const valid = own && !(await call<{ error?: string }>("validate", own)).error;
-    const report = await call<Report>("scan", newFiles, valid ? own : text, newName);
-    if (valid) setText(own);
+    const brought = newFiles["policy.yaml"];
+    const own = brought && !(await call<{ error?: string }>("validate", brought)).error ? brought : undefined;
+    const report = await call<Report>("scan", newFiles, own ?? text, newName);
     setFinding("");
-    setProject({ name: newName, files: newFiles, report });
+    setProject({ name: newName, files: newFiles, report, own });
     location.hash = "project";
   }, [call, text]);
-
-  const send = useCallback(async (message: string, model: string) => {
-    const at = new Date();
-    const verdict = await call<Verdict>("check", message, model, text);
-    setLog((old) => [{ id: at.getTime() + Math.random(), at, text: message, model, verdict }, ...old].slice(0, 200));
-  }, [call, text]);
+  const openFolder = async (path: string) => { const found = await ask<{ name: string; files: Files }>("folder", { path }); await openProject(found.name, found.files); };
 
   const policy = read(text);
-  const { report } = project;
-  const blocking = report.findings.filter((f) => blocks(report, f.severity)).length;
-  const isSample = files === (sample.files as unknown as Files);
-  const scan = () => setDialog("scan");
-  const tour = () => setTouring(true);
-  const commands: Command[] = [
-    ...PAGES.map((p) => ({ name: p.name, group: "Page", icon: p.icon, run: () => { location.hash = p.id; } })),
-    { name: "Scan a project", group: "Action", icon: ScanSearch, run: scan },
-    { name: "Take the tour", group: "Action", icon: Compass, run: tour },
-    ...report.findings.map((f) => ({ name: report.rules[f.rule].title, group: f.path.split("/").at(-1) || "Project", icon: TriangleAlert, run: () => { setFinding(key(f)); location.hash = "project"; } })),
-  ];
-
-  const overlays = (
-    <>
-      <AnimatePresence>
-        {dialog === "scan" && <ScanDialog key="scan" ready={status === "ready"} onOpen={openProject} onClose={() => setDialog("")} />}
-        {dialog === "search" && <Palette key="search" commands={commands} onClose={() => setDialog((d) => (d === "search" ? "" : d))} />}
-      </AnimatePresence>
-      <AnimatePresence>{touring && <Tour onClose={() => setTouring(false)} />}</AnimatePresence>
-    </>
-  );
-  if (page === "home") return <><Home project={project} blocking={blocking} onScan={scan} onTour={tour} />{overlays}</>;
+  const blocking = project ? project.report.findings.filter((f) => blocks(project.report, f.severity)).length : 0;
+  const scan = () => setScanning(true);
+  const dialog = <AnimatePresence>{scanning && <ScanDialog key="scan" ready={status === "ready"} onOpen={openProject} onClose={() => setScanning(false)} />}</AnimatePresence>;
+  if (page === "home") return <><Home project={project!} blocking={blocking} onScan={scan} />{dialog}</>;
 
   return (
     <>
       <header className="sticky top-0 z-20 border-b border-line bg-white">
-        <nav aria-label="Main" className="mx-auto flex h-14 max-w-[960px] items-center gap-1 px-5">
-          <a href="#home" aria-label="Kavach home" className="mr-4 flex items-center gap-2 text-[16px] font-semibold tracking-[-0.02em]"><Mark /><span className="max-sm:hidden">Kavach</span></a>
-          {PAGES.map((p) => <a key={p.id} href={`#${p.id}`} aria-current={p.id === page ? "page" : undefined} className="relative flex h-14 items-center px-3 text-soft transition-colors duration-150 hover:text-ink aria-[current]:font-medium aria-[current]:text-ink">{p.name}{p.id === page && <motion.i layoutId="nav" className="absolute inset-x-3 -bottom-px h-0.5 bg-ink" transition={SPRING} />}</a>)}
-          <button className="ml-auto text-soft hover:text-ink" onClick={tour}>Tour</button>
+        <nav aria-label="Main" className="mx-auto flex h-14 max-w-[880px] items-center gap-1 px-5">
+          <a href={LIVE ? "#agents" : "#home"} aria-label="Kavach home" className="mr-4 flex items-center gap-2 text-[16px] font-semibold tracking-[-0.02em]"><Mark /><span className="max-sm:hidden">Kavach</span></a>
+          {PAGES.map(([id, title]) => <a key={id} href={`#${id}`} aria-current={id === page ? "page" : undefined} className="relative flex h-14 items-center gap-1.5 px-3 text-soft transition-colors duration-150 hover:text-ink aria-[current]:font-medium aria-[current]:text-ink">{title}{id === "agents" && waiting > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber px-1 text-[12px] font-semibold text-ink tabular-nums" aria-label={`${waiting} waiting`}>{waiting}</span>}{id === page && <motion.i layoutId="nav" className="absolute inset-x-3 -bottom-px h-0.5 bg-ink" transition={SPRING} />}</a>)}
+          {!LIVE && <a href="#agents" className={`${look("main")} ml-auto max-sm:hidden!`} onClick={() => setTimeout(() => document.getElementById("install")?.scrollIntoView({ behavior: "smooth", block: "center" }), 80)}>Get Kavach</a>}
         </nav>
       </header>
-      <main key={page} className="mx-auto max-w-[960px] animate-step px-5 pt-9 pb-24">
-        {status === "failed" && <p role="alert" className="mb-6 rounded-[10px] bg-stop/8 px-4 py-3 text-[#b81f13]">Python couldn't start in this browser, so you can look around but not scan or test.</p>}
-        {page === "project" && <ProjectPage project={project} sample={isSample} blocking={blocking} policy={text} chosen={finding} onChoose={setFinding} onScan={scan} onApprove={(model) => policy && setText(change(text, ["models", "allow"], [...policy.allow, model]))} />}
-        {page === "agents" && <Agents view={view} policy={policy} text={text} engine={engine} ready={status === "ready" && !error} log={log} onSend={send} broken={<Empty icon={ScrollText} title="Your rules have a mistake"><a className={look()} href="#rules">Fix it</a></Empty>} />}
-        {page === "rules" && <Rules text={text} policy={policy} error={error} project={project} engine={engine} onChange={setText} />}
+      <main key={page} className="mx-auto max-w-[880px] animate-step px-5 pt-9 pb-24">
+        {agents.link !== "on" ? <Shut link={agents.link} /> : <>
+          {status === "failed" && page !== "agents" && <p role="alert" className="mb-6 rounded-[10px] bg-stop/8 px-4 py-3 text-[#b81f13]">Python couldn't start in this browser, so you can look around but not scan.</p>}
+          {page === "agents" && <Agents {...agents} />}
+          {page === "project" && (project
+            ? <ProjectPage project={project} sample={files === (sample.files as unknown as Files)} blocking={blocking} policy={own ?? text} chosen={finding} onChoose={setFinding} onScan={LIVE ? () => setProject(null) : scan} onApprove={own || !policy ? undefined : (model) => edit(change(text, ["models", "allow"], [...policy.allow, model]))} />
+            : <Pick folders={agents.agents.map((a) => a.folder)} onFolder={openFolder} onGitHub={scan} />)}
+          {page === "rules" && <Rules text={text} policy={policy} error={error} saved={saved} project={project} onChange={edit} />}
+        </>}
       </main>
-      {overlays}
+      {dialog}
     </>
   );
 }
+
+/** Kavach lets in only the window it opened itself, so an agent can't open one and press Allow. */
+const Shut = ({ link }: { link: Link }) => link === "opening" ? null : (
+  <section className="card mx-auto mt-[8vh] max-w-[480px] p-8"><h1 className="text-[22px] leading-8 font-semibold tracking-[-0.025em]">{link === "off" ? "Kavach isn't running" : "Open Kavach from your terminal"}</h1><p className="mt-1 mb-5 text-soft">{link === "off" ? "Start it again with this. Your agents can't reach their model until then." : "For your safety, this page only works in a window that Kavach opened itself."}</p><Command>kavach</Command></section>
+);

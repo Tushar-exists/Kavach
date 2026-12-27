@@ -48,6 +48,7 @@ class AgentReview:
     masked: dict[str, int] = field(default_factory=dict)  # first seen in this turn
     planted: int = 0  # tool results removed in this turn
     judged: dict[str, Judged] = field(default_factory=dict)  # by call id
+    on_ask: Callable[[Judged, Any], Judged] = lambda judged, arguments: judged
     on_call: Callable[[Judged], None] = lambda judged: None
 
     @property
@@ -164,6 +165,8 @@ class AgentGuard:
         if call_id in review.judged:
             return review.judged[call_id]
         judged = self._judge(name, arguments, review)
+        if judged.decision == "ask":
+            judged = review.on_ask(judged, arguments)  # may wait for a person
         review.on_call(judged)  # written to the log before the agent hears about it
         review.judged[call_id] = judged
         return judged
@@ -196,6 +199,8 @@ class AgentGuard:
 
 
 def explain(judged: Judged) -> str:
+    if judged.by_you:
+        return f"You said no in Kavach, so {judged.name} didn't run."
     did, then = (
         ("refused", "Your policy doesn't allow it.")
         if judged.decision == "deny"

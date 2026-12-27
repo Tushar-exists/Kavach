@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 
 SKIP = {".git", "node_modules", ".venv", "venv", "dist", "build", "__pycache__", "vendor", "site"}
@@ -18,8 +19,12 @@ def wanted(path: str) -> bool:
 def read_project(root: str | Path) -> dict[str, str]:
     root = Path(root)
     files = {}
+    paths = []
+    for folder, inner, names in os.walk(root):
+        inner[:] = [name for name in inner if name not in SKIP]
+        paths += [Path(folder, name) for name in names]
     # By parts, because Windows would sort without regard to case.
-    for path in sorted(root.rglob("*"), key=lambda p: p.parts):
+    for path in sorted(paths, key=lambda p: p.parts):
         name = path.relative_to(root).as_posix()
         if wanted(name) and path.is_file() and path.stat().st_size <= MAX_BYTES:
             files[name] = path.read_text(encoding="utf-8", errors="ignore")

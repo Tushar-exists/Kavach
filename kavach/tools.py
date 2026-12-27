@@ -44,6 +44,7 @@ class Judged:
     reason: str  # names the argument, never its value
     personal_data: tuple[Kind, ...] = ()
     given: tuple[str, ...] = ()  # arguments the user is known to have supplied
+    by_you: bool = False  # a person answered
 
 
 def name_and_arguments(call: dict) -> tuple[str, str]:

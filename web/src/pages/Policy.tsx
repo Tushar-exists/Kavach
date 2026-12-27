@@ -1,126 +1,86 @@
-import { Check, ChevronDown, Crosshair, Download, Plus, Trash2, Upload, X } from "lucide-react";
+import { Check, ChevronDown, Download, Plus, Trash2, Upload, X } from "lucide-react";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { LIVE } from "../live";
 import { AGENT_KINDS, change, FRAMEWORKS, KINDS, SEVERITIES, toggle } from "../policy";
-import published from "../results.json";
-import type { AgentKind, Kind, Policy as PolicyValues, Project, Score, ToolAction, ToolRule } from "../types";
-import { Button, capital, Choice, More, PageHead, save, Switch, Tag } from "../ui";
-import type { Engine } from "../useEngine";
+import type { AgentKind, Kind, Policy as PolicyValues, Project, ToolAction, ToolRule } from "../types";
+import { Button, capital, Choice, PageHead, save, Switch } from "../ui";
 
 interface Props {
   text: string;
   policy: PolicyValues | null;
   error: string;
-  project: Project;
-  engine: Engine;
+  saved: boolean;
+  project: Project | null;
   onChange: (text: string) => void;
 }
 
-export default function Rules({ text, policy, error, project, engine, onChange }: Props) {
+export default function Rules({ text, policy, error, saved, project, onChange }: Props) {
   const upload = useRef<HTMLInputElement>(null);
-  const [view, setView] = useState<"form" | "file">("form");
+  const [file, setFile] = useState(false);
   return (
     <>
-      <PageHead title="Rules" note="One file, used by your project and your agents.">
-        <Button icon={Upload} onClick={() => upload.current?.click()}>Upload</Button><Button look="main" icon={Download} onClick={() => save("policy.yaml", text)}>Download</Button>
+      <PageHead title="Rules" note={LIVE ? "Changes apply to your agents at once." : "These are examples. Change what you like."}>
+        <span role="status" className="mr-2 flex empty:hidden items-center gap-1.5 text-soft">{LIVE && !error && (saved ? <><Check size={15} className="text-pass" />Saved</> : "Saving")}</span>
+        <Button onClick={() => setFile(!file)}>{file ? "Back to simple" : "Edit as YAML"}</Button>
       </PageHead>
-      <div className="mb-5 flex flex-wrap items-center gap-3">
-        <Choice label="View" options={[["form", "Simple"], ["file", "YAML"]] as const} value={view} onChange={setView} />
-        <input ref={upload} type="file" hidden accept=".yaml,.yml" onChange={async (e) => { const file = e.target.files?.[0]; if (file) onChange(await file.text()); e.target.value = ""; }} />
-        <span role="status">{error && <Tag tone="stop">Has a mistake</Tag>}</span>
-      </div>
-      {error && <p role="alert" className="mb-4 text-stop">{error}</p>}
-      {view === "form" && policy
+      {error && <p role="alert" className="mb-4 rounded-[10px] bg-stop/8 px-4 py-3 text-[#b81f13]">{LIVE && "Not saved. "}{error}</p>}
+      {!file && policy
         ? <Forms policy={policy} project={project} set={(path, value) => onChange(change(text, path, value))} />
-        : <textarea className="block h-[480px] w-full resize-y rounded-[14px] bg-wash p-5 font-mono text-[12.5px] leading-5 outline-none focus:shadow-[inset_0_0_0_2px_var(--color-ink)]" value={text} onChange={(e) => onChange(e.target.value)} spellCheck={false} aria-label="Rules file" />}
-      <Test key={text} text={text} engine={engine} />
+        : <>
+          <textarea className="block h-[480px] w-full resize-y rounded-[14px] bg-wash p-5 font-mono text-[12.5px] leading-5 outline-none focus:shadow-[inset_0_0_0_2px_var(--color-ink)]" value={text} onChange={(e) => onChange(e.target.value)} spellCheck={false} aria-label="Rules file" />
+          <div className="mt-3 flex gap-2"><Button icon={Download} onClick={() => save("policy.yaml", text)}>Download</Button><Button icon={Upload} onClick={() => upload.current?.click()}>Use another file</Button></div>
+          <input ref={upload} type="file" hidden accept=".yaml,.yml" onChange={async (e) => { const chosen = e.target.files?.[0]; if (chosen) onChange(await chosen.text()); e.target.value = ""; }} />
+        </>}
     </>
   );
 }
 
-/** Closed, it says what is set. Open, it can be changed. */
-const Row = ({ title, now, children }: { title: string; now: string; children: ReactNode }) => (
-  <li className="border-line not-first:border-t"><details className="group">
-    <summary className="flex h-14 items-center gap-6 px-5"><span className="shrink-0 font-medium">{title}</span><span className="ml-auto truncate text-soft group-open:invisible">{now}</span><ChevronDown size={16} className="shrink-0 text-soft transition-[rotate] duration-200 group-open:rotate-180" /></summary>
-    <div className="px-5 pt-1 pb-6">{children}</div>
-  </details></li>
+const Block = ({ title, note, side, children }: { title: string; note: string; side?: ReactNode; children?: ReactNode }) => (
+  <section className="border-line px-6 py-5 not-first:border-t"><div className="flex items-center justify-between gap-6"><div><h2 className="text-[15px] leading-6 font-semibold">{title}</h2><p className="text-soft">{note}</p></div>{side}</div>{children && <div className="mt-3">{children}</div>}</section>
 );
 
-const some = (items: string[], all: number) => (items.length === all ? "All" : items.length > 2 ? `${items.slice(0, 2).join(", ")} and ${items.length - 2} more` : items.join(", ") || "None");
+const Row = ({ title, note, children }: { title: string; note: string; children: ReactNode }) => (
+  <details className="group card"><summary className="flex items-center justify-between gap-6 px-6 py-4"><span><span className="block font-medium">{title}</span><span className="block text-soft">{note}</span></span><ChevronDown size={16} className="shrink-0 text-soft transition-[rotate] duration-200 group-open:rotate-180" /></summary><div className="border-t border-line">{children}</div></details>
+);
 
 function Kinds<T extends string>({ all, on, onChange }: { all: Record<T, string>; on: T[]; onChange: (next: T[]) => void }) {
-  return <ul className="grid gap-x-10 sm:grid-cols-2">{(Object.keys(all) as T[]).map((kind) => <li key={kind} className="flex h-11 items-center justify-between">{all[kind]}<Switch label={all[kind]} checked={on.includes(kind)} onChange={() => onChange(toggle(on, kind))} /></li>)}</ul>;
+  return <ul className="grid gap-x-12 sm:grid-cols-2">{(Object.keys(all) as T[]).map((kind) => <li key={kind} className="flex h-11 items-center justify-between">{all[kind]}<Switch label={all[kind]} checked={on.includes(kind)} onChange={() => onChange(toggle(on, kind))} /></li>)}</ul>;
 }
 
-function Forms({ policy, project, set }: { policy: PolicyValues; project: Project; set: (path: string[], value: unknown) => void }) {
-  const waiting = project.report.tools.filter((t) => !t.listed && !(t.name in policy.tools));
+function Forms({ policy, project, set }: { policy: PolicyValues; project: Project | null; set: (path: string[], value: unknown) => void }) {
+  const waiting = project?.report.tools.filter((t) => !t.listed && !(t.name in policy.tools)) ?? [];
   const tools: [string, ToolRule][] = [...Object.entries(policy.tools), ...waiting.map((t) => [t.name, { action: "ask" }] as [string, ToolRule])];
   return (
-    <ul className="card" data-tour="rules">
-      <Row title="Laws and standards" now={some(policy.frameworks.map((id) => FRAMEWORKS[id]?.name ?? id), 0)}>
-        <ul>{Object.entries(FRAMEWORKS).map(([id, { name, status, source }]) => (
+    <div className="grid gap-3">
+      <div className="card">
+        <Block title="Hide from the model" note="The model sees a placeholder. Your files keep the real value."><Kinds all={AGENT_KINDS} on={policy.agentMask} onChange={(next: AgentKind[]) => set(["coding", "mask"], next)} /></Block>
+        <Block title="Ask me first" note="The agent waits for your answer before it runs any of these. A star matches anything."><Patterns values={policy.hold} label="Ask before this command" hint="npm publish" onChange={(values) => set(["coding", "hold_commands"], values)} /></Block>
+        <Block title="Remove planted orders" note="Cuts text that gives your agent orders out of the pages and files it reads." side={<Switch label="Remove planted orders" checked={policy.cut} onChange={() => set(["coding", "planted"], policy.cut ? "ignore" : "remove")} />} />
+      </div>
+      <Row title="AI models" note={policy.allow.includes("*") && !policy.deny.length ? "Any model may be used" : `Only ${policy.allow.join(", ")}`}>
+        <Block title="Allowed" note="For your agents and in your code. A star matches anything."><Patterns values={policy.allow} label="Allow a model" hint="gpt-5*" onChange={(values) => set(["models", "allow"], values.length ? values : ["*"])} /></Block>
+        <Block title="Never allowed" note="Wins over the list above."><Patterns values={policy.deny} label="Block a model" hint="*-preview" onChange={(values) => set(["models", "deny"], values)} /></Block>
+      </Row>
+      <Row title="Checking a project" note="Which laws to check, and when to stop a release">
+        <Block title="Laws and standards" note="Each one switches on the checks it asks for."><ul>{Object.entries(FRAMEWORKS).map(([id, { name, status, source }]) => (
           <li key={id} className="flex items-center justify-between gap-4 py-2"><span><a className="underline-offset-4 hover:underline" href={source}>{name}</a><span className="block text-[13px] leading-[18px] text-soft">{status}</span></span><Switch label={name} checked={policy.frameworks.includes(id)} onChange={() => set(["frameworks"], toggle(policy.frameworks, id))} /></li>
-        ))}</ul>
+        ))}</ul></Block>
+        <Block title="Stop a release at" note="This level or worse."><Choice label="Stop a release at" options={[...SEVERITIES].reverse().map((s) => [s, capital(s)] as const)} value={policy.failOn} onChange={(value) => set(["scan", "fail_on"], value)} /></Block>
       </Row>
-      <Row title="AI models" now={some(policy.allow, 0)}>
-        <h3 className="mb-2 text-soft">Approved. A star matches anything.</h3><Patterns values={policy.allow} label="Approve a model" hint="gpt-5*" onChange={(values) => set(["models", "allow"], values)} />
-        <h3 className="mt-5 mb-2 text-soft">Never allowed</h3><Patterns values={policy.deny} label="Block a model" hint="*-preview" onChange={(values) => set(["models", "deny"], values)} />
-      </Row>
-      <Row title="Coding agents" now={`${policy.hold.length} commands held`}>
-        <h3 className="mb-2 text-soft">Commands to hold in Claude Code and Codex</h3><Patterns values={policy.hold} label="Hold a command" hint="npm publish" onChange={(values) => set(["coding", "hold_commands"], values)} />
-        <h3 className="mt-5 mb-1 text-soft">Hide from their model</h3><Kinds all={AGENT_KINDS} on={policy.agentMask} onChange={(next: AgentKind[]) => set(["coding", "mask"], next)} />
-      </Row>
-      <Row title="Your own agents" now={`${tools.length} ${tools.length === 1 ? "tool" : "tools"}`}>
-        <h3 className="mb-2 text-soft">What each tool may do. A tool that isn't here waits for a person.</h3>
-        <ul>{tools.map(([name, rule]) => (
+      <Row title="An AI product you build" note="For your own app, when it runs behind kavach serve">
+        <Block title="Its tools" note="A tool that isn't here waits for a person."><ul>{tools.map(([name, rule]) => (
           <li key={name} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2"><span><code className="font-medium">{name}</code>{rule.from_user?.length ? <span className="block text-[13px] text-soft">Only if the user typed "{rule.from_user.join('", "')}"</span> : null}</span>
             <Choice label={`Decision for ${name}`} options={[["allow", "Allow"], ["ask", "Ask"], ["deny", "Deny"]] as const} value={rule.action ?? "allow"} onChange={(action: ToolAction) => set(["tools", "rules", name], { ...rule, action })} /></li>
-        ))}</ul>
+        ))}</ul></Block>
+        <Block title="Customer data to hide" note="The model sees a placeholder. The customer sees the real value."><Kinds all={KINDS} on={policy.mask} onChange={(next: Kind[]) => set(["personal_data", "mask"], next)} /></Block>
+        <Block title="Blocked phrases" note="In any language, in questions and answers.">
+          <ul>{policy.own.map((rule, index) => (
+            <li key={rule.name + index} className="flex items-center gap-3 py-1.5"><span className="min-w-0"><span className="block">{rule.name}</span><span className="block truncate text-[13px] text-soft">{rule.phrases?.join(", ")}</span></span><Button look="quiet" className="ml-auto" icon={Trash2} aria-label={`Delete ${rule.name}`} onClick={() => set(["custom_rules"], policy.own.filter((r) => r !== rule))} /></li>
+          ))}</ul>
+          <NewRule onAdd={(rule) => set(["custom_rules"], [...policy.own, rule])} />
+        </Block>
       </Row>
-      <Row title="Customer data" now={some(policy.mask.map((k) => KINDS[k]), Object.keys(KINDS).length)}>
-        <h3 className="mb-1 text-soft">Hide from the model in your own app</h3><Kinds all={KINDS} on={policy.mask} onChange={(next: Kind[]) => set(["personal_data", "mask"], next)} />
-      </Row>
-      <Row title="Blocked phrases" now={some(policy.own.map((r) => r.name), 0)}>
-        <ul>{policy.own.map((rule, index) => (
-          <li key={rule.name + index} className="flex items-center gap-3 py-1.5"><span className="min-w-0"><span className="block">{rule.name}</span><span className="block truncate text-[13px] text-soft">{rule.phrases?.join(", ")}</span></span><Button look="quiet" className="ml-auto" icon={Trash2} aria-label={`Delete ${rule.name}`} onClick={() => set(["custom_rules"], policy.own.filter((r) => r !== rule))} /></li>
-        ))}</ul>
-        <NewRule onAdd={(rule) => set(["custom_rules"], [...policy.own, rule])} />
-      </Row>
-      <Row title="When to stop a release" now={`${capital(policy.failOn)} or worse`}>
-        <Choice label="Stop a release at" options={[...SEVERITIES].reverse().map((s) => [s, capital(s)] as const)} value={policy.failOn} onChange={(value) => set(["scan", "fail_on"], value)} />
-      </Row>
-    </ul>
-  );
-}
-
-const total = (list: Score[], field: "hits" | "total") => list.reduce((n, s) => n + s[field], 0);
-
-/** Fires the unseen test set at these rules. */
-function Test({ text, engine }: { text: string; engine: Engine }) {
-  const [scores, setScores] = useState<Score[] | null>(null);
-  const [running, setRunning] = useState(false);
-  const [error, setError] = useState("");
-  const attacks = scores?.filter((s) => s.id !== "benign") ?? [];
-  const normal = scores?.filter((s) => s.id === "benign") ?? [];
-
-  async function run() {
-    setRunning(true);
-    setError("");
-    try { setScores(await engine.call<Score[]>("attack", text)); } catch (problem) { setError((problem as Error).message); }
-    setRunning(false);
-  }
-
-  return (
-    <section className="card mt-4 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-[14px] font-medium tracking-normal">Test these rules</h2><p className="text-soft">{published.attacks.total} attacks and {published.normal.total} normal messages</p></div><Button icon={Crosshair} onClick={run} disabled={engine.status !== "ready" || running}>{running ? "Testing" : engine.status === "ready" ? "Run the test" : "Starting"}</Button></div>
-      {error && <p role="alert" className="mt-3 text-stop">{error}</p>}
-      {scores && (
-        <div className="mt-4 animate-step border-t border-line pt-4">
-          <p className="flex items-center gap-2 text-[16px]"><Check size={16} className="text-pass" /><span><b className="font-semibold">{total(attacks, "hits")} of {total(attacks, "total")}</b> attacks blocked</span></p>
-          <p className="mt-1 mb-3 pl-6 text-soft">{total(normal, "hits")} of {total(normal, "total")} normal messages blocked by mistake</p>
-          <More title="By type"><dl className="grid gap-1.5">{[...new Set(attacks.map((s) => s.name))].map((name) => { const of = attacks.filter((s) => s.name === name); return <div key={name} className="flex justify-between"><dt className="text-ink">{name}</dt><dd className="tabular-nums">{total(of, "hits")} of {total(of, "total")}</dd></div>; })}</dl></More>
-        </div>
-      )}
-    </section>
+    </div>
   );
 }
 
@@ -149,5 +109,5 @@ function NewRule({ onAdd }: { onAdd: (rule: { name: string; phrases: string[]; a
     onAdd({ name: phrases[0], phrases, action: "block" });
     setPhrase("");
   }
-  return <form className="mt-2 flex gap-2" onSubmit={add}><input className="field min-w-0 flex-1" value={phrase} onChange={(e) => setPhrase(e.target.value)} placeholder="Phrases in any language, separated by commas" aria-label="Phrases" /><Button type="submit" icon={Plus}>Add</Button></form>;
+  return <form className="mt-2 flex gap-2" onSubmit={add}><input className="field min-w-0 flex-1" value={phrase} onChange={(e) => setPhrase(e.target.value)} placeholder="Phrases, separated by commas" aria-label="Phrases" /><Button type="submit" icon={Plus}>Add</Button></form>;
 }

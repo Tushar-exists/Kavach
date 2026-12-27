@@ -2,9 +2,6 @@ from functools import cache
 from pathlib import Path
 
 import yaml
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.linear_model import LogisticRegression
-from sklearn.pipeline import make_pipeline, make_union
 
 from .detect import Finding, detect
 from .text import normalise
@@ -24,6 +21,11 @@ def load_examples(path: Path = TRAINING) -> tuple[list[str], list[str]]:
 
 
 def build():
+    # Slow to load, so only what needs the model waits for it.
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline, make_union
+
     return make_pipeline(
         make_union(
             TfidfVectorizer(

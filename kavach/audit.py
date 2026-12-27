@@ -1,5 +1,6 @@
 import json
 import threading
+from collections import deque
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
@@ -24,10 +25,12 @@ class AuditLog:
         self._lock = threading.Lock()
         lines = self.path.read_text(encoding="utf-8").splitlines() if self.path.exists() else []
         self._last = sha256(lines[-1].encode()).hexdigest() if lines else _START
+        self.count = len(lines)
+        self._notable = deque(filter(_notable, map(json.loads, lines)), maxlen=100)
 
-    def latest(self, count: int) -> list[dict]:
-        lines = self.path.read_text(encoding="utf-8").splitlines() if self.path.exists() else []
-        return [json.loads(line) for line in lines[: -count - 1 : -1]]
+    def notable(self) -> list[dict]:
+        """The newest lines where Kavach or a person did something."""
+        return list(self._notable)[::-1]
 
     def write(self, request_id: str, policy: Policy, review: Review, guard_ms: float) -> None:
         entry = {
@@ -49,10 +52,18 @@ class AuditLog:
 
     def append(self, entry: dict) -> None:
         with self._lock:
-            line = json.dumps({**entry, "previous": self._last}, ensure_ascii=False)
+            entry = {**entry, "previous": self._last}
+            line = json.dumps(entry, ensure_ascii=False)
             with self.path.open("a", encoding="utf-8") as file:
                 file.write(line + "\n")
             self._last = sha256(line.encode()).hexdigest()
+            if _notable(entry):
+                self._notable.append(entry)
+            self.count += 1
+
+
+def _notable(entry: dict) -> bool:
+    return entry["action"] != "allow" or any(t.get("by_you") for t in entry.get("tools", []))
 
 
 def verify(path: str | Path) -> int | None:

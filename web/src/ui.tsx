@@ -1,4 +1,4 @@
-import { X, type LucideIcon } from "lucide-react";
+import { Check, Copy, X, type LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -6,6 +6,8 @@ import { SPRING } from "./motion";
 import type { Severity } from "./types";
 
 export const REPO = "https://github.com/Tushar-exists/Kavach";
+export const SITE = "https://tushar-exists.github.io/Kavach";
+export const INSTALL = `pip install ${SITE}/kavach-${__VERSION__}-py3-none-any.whl`;
 
 const BUTTON = "inline-flex h-[36px] items-center justify-center gap-2 rounded-[9px] font-medium whitespace-nowrap transition-[background-color,box-shadow,scale,color,filter] duration-150 enabled:active:scale-[0.97]";
 const LOOKS = {
@@ -23,6 +25,16 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 export const Button = ({ look: name = "plain", icon: Icon, children, className = "", ...rest }: ButtonProps) => (
   <button type="button" className={`${LOOKS[name]} ${children ? "px-3.5" : "w-[36px] shrink-0"} ${className}`} {...rest}>{Icon && <Icon size={16} />}{children}</button>
 );
+
+/** One line for the terminal, with a button that copies it. */
+export function Command({ children }: { children: string }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => { if (!done) return; const timer = setTimeout(() => setDone(false), 1500); return () => clearTimeout(timer); }, [done]);
+  return (
+    <div className="flex w-full min-w-0 items-center gap-2 rounded-[10px] bg-wash py-1.5 pr-1.5 pl-4"><code className="min-w-0 flex-1 overflow-x-auto text-[13.5px]! whitespace-nowrap [scrollbar-width:none]">{children}</code>
+      <Button look="quiet" icon={done ? Check : Copy} aria-label={done ? "Copied" : `Copy ${children}`} onClick={() => navigator.clipboard.writeText(children).then(() => setDone(true), () => {})} /></div>
+  );
+}
 
 export const PageHead = ({ title, note, children }: { title: ReactNode; note?: ReactNode; children?: ReactNode }) => (
   <header className="mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">

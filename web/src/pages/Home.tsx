@@ -7,7 +7,7 @@ import { Count, EASE, Rise, Words } from "../motion";
 import { FRAMEWORKS } from "../policy";
 import results from "../results.json";
 import type { Project } from "../types";
-import { Choice, Level, look, Mark, PLATES, REPO } from "../ui";
+import { Choice, INSTALL, Level, look, Mark, PLATES, REPO } from "../ui";
 import Wire, { STEPS } from "../Wire";
 
 const sum = (field: "stopped" | "attacks") => benchmark.suites.reduce((n, s) => n + s[field], 0);
@@ -18,24 +18,24 @@ interface Props {
   project: Project;
   blocking: number;
   onScan: () => void;
-  onTour: () => void;
 }
 
-export default function Home({ project, blocking, onScan, onTour }: Props) {
+export default function Home({ project, blocking, onScan }: Props) {
   const film = useRef<HTMLDivElement>(null);
   const night = useRef<HTMLDivElement>(null);
+  const get = useRef<HTMLDivElement>(null);
   const dark = useInView(night, { margin: "0px 0px -94% 0px" });
   const { scrollY } = useScroll();
   const [moved, setMoved] = useState(false);
   useMotionValueEvent(scrollY, "change", (y) => setMoved(y > 8));
-  const start = <div className="flex flex-wrap justify-center gap-3"><button className={`${look("main")} ${TALL}`} onClick={onScan}>Check a project</button><a className={`${look()} ${TALL}`} href="#agents">Connect an agent</a></div>;
+  const start = <div className="flex flex-wrap justify-center gap-3"><button className={`${look("main")} ${TALL}`} onClick={() => get.current?.scrollIntoView({ behavior: "smooth", block: "center" })}>Get Kavach</button><a className={`${look()} ${TALL}`} href="#agents">Try it here</a></div>;
   return (
     <div className="overflow-x-clip">
       <header className={`fixed inset-x-0 top-0 z-30 border-b transition-colors duration-300 ${dark ? "border-white/10 bg-ink/85 text-white backdrop-blur-xl [&_a]:text-white [&_a:last-child]:bg-white [&_a:last-child]:text-ink" : moved ? "border-line bg-white/85 backdrop-blur-xl" : "border-transparent"}`}>
         <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-1 px-5">
           <a href="#home" className="mr-auto flex items-center gap-2 text-[17px] font-semibold tracking-[-0.02em]"><Mark />Kavach</a>
           <a className={look("quiet")} href={REPO}><CodeXml size={16} /><span className="max-sm:sr-only">GitHub</span></a>
-          <a className={look("main")} href="#project">Open Kavach</a>
+          <a className={look("main")} href="#agents">Try it here</a>
         </div>
       </header>
 
@@ -43,7 +43,7 @@ export default function Home({ project, blocking, onScan, onTour }: Props) {
         <section className="px-5 pt-[clamp(120px,19vh,200px)] text-center">
           <h1 className="mx-auto text-[clamp(44px,7.6vw,104px)] leading-[0.98] font-semibold tracking-[-0.052em]"><Words text="Stop your AI from" /><br /><Words text="obeying strangers." delay={0.24} /></h1>
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 0.65, ease: EASE }}>
-            <p className="mx-auto mt-7 mb-8 max-w-[38ch] text-[clamp(17px,1.5vw,20px)] leading-[1.5] text-pretty text-soft">Kavach checks your AI code before release, and guards your agents while they work.</p>
+            <p className="mx-auto mt-7 mb-8 max-w-[38ch] text-[clamp(17px,1.5vw,20px)] leading-[1.5] text-pretty text-soft">Kavach stands between your coding agent and its model. It hides your keys, and asks you before anything risky runs.</p>
             {start}
           </motion.div>
         </section>
@@ -52,10 +52,10 @@ export default function Home({ project, blocking, onScan, onTour }: Props) {
         <Story />
 
         <section className="mx-auto max-w-[1200px] px-5 py-[clamp(90px,13vw,180px)]">
-          <h2 className={`${BIG} mb-14 text-center`}><Words text="Two ways to start." /></h2>
-          <div className="grid gap-5 lg:grid-cols-2">
-            <Way title="Check a project" text="Scan your code. Get the exact line, the fix, a report and your rules as YAML." action={<><button className={look("main")} onClick={onScan}>Scan a project</button><a className={look("quiet")} href="#project">See an example</a></>}><Problems project={project} blocking={blocking} /></Way>
-            <Way order={1} title="Connect an agent" text="One key puts Claude Code, Codex or your own app behind your rules." action={<><a className={look("main")} href="#agents">Connect an agent</a><a className={look("quiet")} href="#try">Try an attack</a></>}><Terminal /></Way>
+          <h2 className={`${BIG} mb-14 text-center`}><Words text="One command to start." /></h2>
+          <div ref={get} className="grid gap-5 lg:grid-cols-[1.25fr_1fr]">
+            <Way title="Guard your agent" text="Claude Code opens as usual, already signed in. When it tries something risky, you get a window with two buttons: Don't allow, and Allow once." action={<a className={look()} href="#agents">Try it here</a>}><Terminal /></Way>
+            <Way order={1} title="Check your code" text="Find exposed keys, unapproved models and risky AI code. Every problem comes with its line and its fix." action={<><button className={look()} onClick={onScan}>Check a project</button><a className={look("quiet")} href="#project">See an example</a></>}><Problems project={project} blocking={blocking} /></Way>
           </div>
         </section>
 
@@ -67,7 +67,7 @@ export default function Home({ project, blocking, onScan, onTour }: Props) {
 
       <footer className="bg-ink px-5 pb-10 text-white/65"><div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t border-white/12 pt-7">
         <span>Open source, MIT licence. Not related to Indian Railways' Kavach.</span>
-        <span className="flex gap-6"><button className="hover:text-white" onClick={onTour}>Quick tour</button><a className="hover:text-white" href={`${REPO}/blob/main/docs/DESIGN.md`}>Design notes</a><a className="hover:text-white" href={REPO}>GitHub</a></span>
+        <span className="flex gap-6"><a className="hover:text-white" href={`${REPO}/blob/main/docs/DESIGN.md`}>Design notes</a><a className="hover:text-white" href={REPO}>GitHub</a></span>
       </div></footer>
     </div>
   );
@@ -109,7 +109,7 @@ function Film({ box }: { box: React.RefObject<HTMLDivElement | null> }) {
         <div className="absolute inset-x-[8%] -top-8 bottom-1/4 -z-10 rounded-full bg-[#5fc9d2]/30 blur-[90px]" />
         <div className="relative overflow-hidden rounded-[clamp(12px,1.8vw,26px)] bg-[#f5f7f7] shadow-[0_0_0_1px_rgb(12_26_29/0.09),0_50px_100px_-30px_rgb(12_26_29/0.35)]">
           <video ref={video} className="block aspect-video w-full" src="film.mp4" poster="film.jpg" muted loop playsInline preload="metadata" controls={loud} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
-            aria-label="A 41 second film. A stranger's email orders an AI to send out an Aadhaar number, and Kavach holds the call. Then the two ways to use Kavach: check a project, and connect an agent." />
+            aria-label="A 41 second film. A stranger's email orders an AI to send out an Aadhaar number, and Kavach holds the call. Then the two things Kavach does: it checks a project, and it guards an agent." />
         </div>
         {!loud && <div className="mt-4 flex justify-center gap-2 md:absolute md:right-5 md:bottom-5">
           <button aria-label={playing ? "Pause the film" : "Play the film"} className="grid size-11 place-items-center rounded-full bg-white text-ink shadow-float transition-transform duration-200 hover:scale-105 active:scale-95" onClick={() => { setHalted(playing); if (playing) video.current?.pause(); else video.current?.play().catch(() => {}); }}>{playing ? <Pause size={17} /> : <Play size={17} />}</button>
@@ -156,7 +156,7 @@ const Way = ({ title, text, action, order = 0, children }: { title: string; text
 function Problems({ project, blocking }: { project: Project; blocking: number }) {
   const rows = grouped(project.report.findings).slice(0, 5);
   return (
-    <div aria-hidden="true" className="h-[310px] overflow-hidden rounded-tl-[16px] bg-white pt-5 pl-5 shadow-float md:pt-6 md:pl-6">
+    <div aria-hidden="true" className="h-[330px] overflow-hidden rounded-tl-[16px] bg-white pt-5 pl-5 shadow-float md:pt-6 md:pl-6">
       <p className="text-[17px] font-semibold">{project.name}</p><p className={blocking ? "text-stop" : "text-pass"}>{blocking ? `${blocking} to fix before release` : "Ready to release"}</p>
       <ul className="mt-3">{rows.map(([rule, places], i) => (
         <motion.li key={rule} className="flex h-[46px] items-center gap-5 border-t border-line whitespace-nowrap" initial={{ opacity: 0, x: 40 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true, amount: 0.6 }} transition={{ duration: 0.8, delay: 0.2 + i * 0.09, ease: EASE }}><span className="w-20 shrink-0"><Level severity={places[0].severity} /></span><span className="font-medium">{project.report.rules[rule].title}</span></motion.li>
@@ -165,22 +165,16 @@ function Problems({ project, blocking }: { project: Project; blocking: number })
   );
 }
 
-const APPS = [["claude", "Claude Code"], ["codex", "Codex"], ["app", "Your app"]] as const;
+const APPS = [["claude", "Claude Code"], ["codex", "Codex"]] as const;
 type App = (typeof APPS)[number][0];
-/** The first lines `kavach connect` prints for each. */
-const PRINTS: Record<App, string[]> = {
-  claude: ["export ANTHROPIC_BASE_URL=http://localhost:8787", "export ANTHROPIC_CUSTOM_HEADERS=\"x-kavach-key: kv_…\""],
-  codex: ["[model_providers.kavach]", "base_url = \"http://localhost:8787/v1\"", "wire_api = \"responses\""],
-  app: ["export OPENAI_BASE_URL=http://localhost:8787/v1", "export OPENAI_API_KEY=kv_…"],
-};
+/** The two commands, and what comes back. */
 function Terminal() {
   const [app, setApp] = useState<App>("claude");
   const [typed, setTyped] = useState(0);
-  const [copied, setCopied] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const seen = useInView(box, { once: true, amount: 0.6 });
   const still = useReducedMotion();
-  const command = `kavach connect ${app}`;
+  const command = `kavach ${app}`;
   useEffect(() => {
     if (!seen) return;
     let n = still ? command.length : 0;
@@ -188,14 +182,23 @@ function Terminal() {
     const timer = setInterval(() => { n += 1; setTyped(n); if (n >= command.length) clearInterval(timer); }, 45);
     return () => clearInterval(timer);
   }, [command, seen, still]);
+  const done = typed >= command.length;
+  return (
+    <div ref={box} className="flex h-[330px] flex-col rounded-tl-[16px] bg-ink p-5 text-white shadow-float md:p-6">
+      <div className="mb-6 self-start rounded-[12px] bg-white p-0.5 text-ink"><Choice label="Your agent" options={APPS} value={app} onChange={setApp} /></div>
+      <p className="mb-1.5 text-white/60">Once</p><Line text={INSTALL} />
+      <p className="mt-5 mb-1.5 text-white/60">Then, in your project's folder</p><Line text={command} typed={typed} />
+      <motion.p key={app} initial={false} animate={{ opacity: done ? 1 : 0, y: done ? 0 : 8 }} transition={{ duration: 0.5, ease: EASE }} className="mt-5 flex items-center gap-2.5 text-[15px]"><i className="size-2 shrink-0 rounded-full bg-[#5fc9d2]" />Guarding {APPS.find(([id]) => id === app)![1]} in shop</motion.p>
+    </div>
+  );
+}
+
+function Line({ text, typed = text.length }: { text: string; typed?: number }) {
+  const [copied, setCopied] = useState(false);
   useEffect(() => { if (!copied) return; const timer = setTimeout(() => setCopied(false), 1500); return () => clearTimeout(timer); }, [copied]);
   return (
-    <div ref={box} className="flex h-[310px] flex-col rounded-tl-[16px] bg-ink p-5 text-white shadow-float md:p-6">
-      <div className="-m-1 self-start rounded-[12px] bg-white p-0.5 text-ink"><Choice label="What to connect" options={APPS} value={app} onChange={setApp} /></div>
-      <div className="mt-8 flex items-center gap-2"><code className="text-[clamp(14px,1.4vw,18px)]! leading-7!"><span className="text-[#5fc9d2]">$ </span><span aria-hidden="true">{command.slice(0, typed)}</span><span className="sr-only">{command}</span><i className="ml-1 inline-block h-5 w-2.5 animate-pulse bg-[#5fc9d2] align-[-3px]" /></code>
-        <button aria-label={copied ? "Copied" : "Copy the command"} className="ml-auto grid size-9 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white" onClick={() => navigator.clipboard.writeText(command).then(() => setCopied(true), () => {})}>{copied ? <Check size={16} /> : <Copy size={16} />}</button></div>
-      <motion.div key={app} initial={false} animate={{ opacity: typed >= command.length ? 1 : 0, y: typed >= command.length ? 0 : 8 }} transition={{ duration: 0.5, ease: EASE }}><code className="mt-4 block text-[clamp(13px,1.2vw,15px)]! leading-7! text-white/70"><span className="text-white">Then paste what it prints:</span>{PRINTS[app].map((line) => <span key={line} className="block truncate">{line}</span>)}</code></motion.div>
-    </div>
+    <div className="flex items-center gap-2 rounded-[10px] bg-white/8 py-1 pr-1 pl-4"><code className="min-w-0 flex-1 overflow-x-auto text-[clamp(13px,1.2vw,15px)]! leading-7! whitespace-nowrap [scrollbar-width:none]"><span aria-hidden="true">{text.slice(0, typed)}</span><span className="sr-only">{text}</span>{typed < text.length && <i className="ml-1 inline-block h-4 w-2 bg-[#5fc9d2] align-[-2px]" />}</code>
+      <button aria-label={copied ? "Copied" : `Copy ${text}`} className="grid size-9 shrink-0 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white" onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(true), () => {})}>{copied ? <Check size={16} /> : <Copy size={16} />}</button></div>
   );
 }
 

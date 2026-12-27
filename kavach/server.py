@@ -1,13 +1,16 @@
 import json
 import os
+import threading
 import time
+from pathlib import Path
 from uuid import uuid4
 
 from fastapi import FastAPI, Header, Request
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import VERSION
+from . import app as window
 from .audit import AuditLog
 from .classifier import classify
 from .gateway import Upstreams, key_owner, routes
@@ -17,7 +20,6 @@ from .policy import load_policy
 from .providers import DemoProvider, HttpProvider, ProviderError
 
 ANTHROPIC, OPENAI = "https://api.anthropic.com", "https://api.openai.com/v1"
-CONSOLE = "https://tushar-exists.github.io"
 
 
 class ChatRequest(BaseModel):
@@ -71,20 +73,17 @@ def create_app(
     audit: AuditLog,
     keys: Keys | None = None,
     upstreams: Upstreams | None = None,
+    here: window.App | None = None,
 ) -> FastAPI:
     app = FastAPI(title="Kavach")
     keys = keys or Keys(audit.path.with_name("keys.json"))
     upstreams = upstreams or Upstreams(ANTHROPIC, OPENAI, {})
-    app.include_router(routes(guard.policy, audit, keys, upstreams))
-    # The console is a web page. It may read recent decisions, and nothing else.
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=[CONSOLE],
-        allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
-        allow_methods=["GET"],
-        allow_headers=["x-kavach-key"],
-    )
-    policy_version = f"{guard.policy.name}@{guard.policy.version}"
+    app.include_router(routes(guard, audit, keys, upstreams, here))
+    if here:
+        window.install(app, here)
+
+    def policy_version() -> str:
+        return f"{guard.policy.name}@{guard.policy.version}"
 
     def screen_reply(completion: dict, review: Review) -> None:
         for choice in completion["choices"]:
@@ -96,7 +95,12 @@ def create_app(
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "policy": policy_version}
+        return {
+            "status": "ok",
+            "policy": policy_version(),
+            "version": VERSION,
+            "app": bool(here),
+        }
 
     @app.post("/v1/chat/completions")
     async def chat(request: ChatRequest, http: Request, authorization: str | None = Header(None)):
@@ -128,7 +132,7 @@ def create_app(
         completion["kavach"] = {
             "request_id": request_id,
             "action": review.action,
-            "policy": policy_version,
+            "policy": policy_version(),
             "rules": [{"id": r.id, "clauses": r.clauses} for r in review.fired],
             "tools": [
                 {"name": t.name, "decision": t.decision, "reason": t.reason} for t in review.tools
@@ -143,11 +147,18 @@ def create_app(
 
 
 def app_from_env() -> FastAPI:
-    classify("warm up")  # train now, not during the first request
+    address = os.environ.get("KAVACH_APP")
+    # Train now, not during the first request. The app doesn't wait for it, so it opens sooner.
+    training = threading.Thread(target=classify, args=("warm up",), daemon=True)
+    training.start()
+    if not address:
+        training.join()
     upstream = os.environ.get("KAVACH_UPSTREAM", "demo")
     log = AuditLog(os.environ.get("KAVACH_LOG", "data/audit.jsonl"))
+    rules = Path(os.environ.get("KAVACH_POLICY", "policy.yaml"))
+    guard = Guard(load_policy(rules))
     return create_app(
-        Guard(load_policy(os.environ.get("KAVACH_POLICY", "policy.yaml"))),
+        guard,
         DemoProvider() if upstream == "demo" else HttpProvider(upstream),
         log,
         Keys(os.environ.get("KAVACH_KEYS", log.path.with_name("keys.json"))),
@@ -159,4 +170,5 @@ def app_from_env() -> FastAPI:
                 "openai": os.environ.get("OPENAI_API_KEY"),
             },
         ),
+        window.App(guard, log, rules, address) if address else None,
     )
