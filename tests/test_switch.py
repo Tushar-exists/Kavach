@@ -22,6 +22,9 @@ def shop(tmp_path, monkeypatch):
     found = {"claude": "claude", "python": sys.executable}
     monkeypatch.setattr(switch.shutil, "which", found.get)
     monkeypatch.setattr(switch, "_python", lambda: "python")
+    monkeypatch.setattr(switch, "_cursors", list)
+    monkeypatch.setattr(switch.Path, "home", lambda: tmp_path / "me")
+    monkeypatch.delenv("ANTHROPIC_BASE_URL", raising=False)
     folder = tmp_path / "shop"
     (folder / ".git/info").mkdir(parents=True)
     (folder / "package.json").write_text(PACKAGE, newline="")
@@ -44,7 +47,9 @@ def test_on_guards_plain_claude_and_the_app_and_off_takes_it_back(shop, capsys):
     assert scripts["dev"] == "python -m kavach run npm run dev:unguarded --"
     assert scripts["dev:unguarded"] == 'PORT=3000 next dev && echo "bye"'
     assert ".claude/settings.local.json" in (shop / ".git/info/exclude").read_text()
-    assert switch.projects() == [{"folder": str(shop), "claude": True, "app": True, "whole": True}]
+    assert switch.projects() == [
+        {"folder": str(shop), "claude": True, "cursor": False, "app": True, "whole": True}
+    ]
     assert turn(switch.on, shop) == 0  # twice changes nothing more
     assert json.loads((shop / switch.SETTINGS).read_text()) == settings
     assert (shop / "package.json").read_text().count(":unguarded") == 2
@@ -81,7 +86,7 @@ def test_other_settings_are_never_written_over(shop, text, capsys):
     file.write_text(text)
     turn(switch.on, shop)
     assert file.read_text() == text
-    assert switch.SETTINGS.as_posix() in capsys.readouterr().out
+    assert "left it alone" in capsys.readouterr().out
 
 
 def test_with_keys_in_use_the_project_gets_its_own_and_gives_it_back(shop):
@@ -138,8 +143,41 @@ def test_the_script_that_hosts_run_is_never_changed(shop):
 def test_a_folder_without_ai_is_left_alone(shop, monkeypatch, capsys):
     monkeypatch.setattr(switch.shutil, "which", lambda name: None)
     (shop / "chat.js").unlink()
+    plain = PACKAGE.replace("openai", "react")
+    (shop / "package.json").write_text(plain, newline="")
     assert turn(switch.on, shop) == 1
-    assert (shop / "package.json").read_text() == PACKAGE and not launch.HOME.exists()
+    assert (shop / "package.json").read_text() == plain and not launch.HOME.exists()
+
+
+def test_claude_code_that_goes_through_another_proxy_is_left_alone(shop, monkeypatch, capsys):
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://proxy.example")
+    assert turn(switch.on, shop) == 0
+    assert not (shop / switch.SETTINGS).exists() and "proxy.example" in capsys.readouterr().out
+
+
+def test_kavach_never_takes_itself_for_someones_proxy(shop, monkeypatch):
+    """Claude Code wakes Kavach with Kavach's own address in its settings."""
+    given = []
+
+    class Server:
+        def __init__(self, command, env, **_):
+            given.append(env)
+
+        poll = staticmethod(lambda: None)
+
+    monkeypatch.setattr(launch.subprocess, "Popen", Server)
+    monkeypatch.setattr(launch, "_agree", lambda rules: None)
+    for address, kept in (
+        (launch.ADDRESS, None),
+        (f"http://localhost:{launch.PORT}/", None),
+        ("https://proxy.example", "https://proxy.example"),
+    ):
+        answers = iter([False, True])
+        monkeypatch.setattr(launch, "_running", lambda left=answers: next(left))
+        monkeypatch.setenv("ANTHROPIC_BASE_URL", address)
+        monkeypatch.delenv("KAVACH_ANTHROPIC_UPSTREAM", raising=False)
+        assert launch.start()
+        assert given[-1].get("KAVACH_ANTHROPIC_UPSTREAM") == kept
 
 
 def test_a_team_gets_rules_and_a_check_that_work(shop):

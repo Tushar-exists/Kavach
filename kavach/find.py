@@ -16,13 +16,13 @@ from .locked import loose
 from .scan import browser, read_project
 from .scan.catalogue import PACKAGES
 from .scan.project import CODE, SKIP
+from .switch import _cursors
 
 GUARDED = {"claude": "Claude Code", "codex": "Codex"}
 OTHERS = {
     "gemini": "Gemini CLI",
     "aider": "Aider",
-    "cursor": "Cursor",
-    "cursor-agent": "Cursor's agent",
+    "cursor-agent": "Cursor's agent in the terminal",
     "windsurf": "Windsurf",
     "opencode": "opencode",
     "goose": "Goose",
@@ -40,12 +40,27 @@ _USES = {
     )
     for name in set(PACKAGES["provider"].values())
 }
+# Many apps call a model through a framework, or with nothing but its address and a key.
+_HINTS = {
+    "OpenAI": r"\bOPENAI_(?:API_KEY|BASE_URL|API_BASE)\b|api\.openai\.com|@ai-sdk/openai"
+    r"|langchain[_-]openai|@langchain/openai",
+    "Anthropic": r"\bANTHROPIC_(?:API_KEY|BASE_URL)\b|api\.anthropic\.com|@ai-sdk/anthropic"
+    r"|langchain[_-]anthropic|@langchain/anthropic",
+}
+_LISTED = re.compile(r"(?:^|/)(?:package\.json|requirements[\w.-]*\.txt|pyproject\.toml)$")
 
 
 def uses(files: dict[str, str]) -> list[str]:
     """The AI providers whose libraries this code loads."""
     code = "\n".join(text for path, text in files.items() if Path(path).suffix in CODE)
-    return sorted(name for name, used in _USES.items() if used.search(code))
+    found = {name for name, used in _USES.items() if used.search(code)}
+    lists = "\n".join(text for path, text in files.items() if _LISTED.search(path))
+    found |= {name for name, says in _HINTS.items() if re.search(says, f"{code}\n{lists}")}
+    for package, name in PACKAGES["provider"].items():
+        written = re.escape(package).replace("_", "[_-]")
+        if re.search(rf"(?:^|[\"'])\s*{written}(?:[\"']|\s*[=<>~!\[;]|\s*$)", lists, re.M):
+            found.add(name)
+    return sorted(found)
 
 
 _PARTS = {"package.json", "requirements.txt", "pyproject.toml", ".env"}
@@ -96,6 +111,8 @@ def main(args) -> int:
     for program, name in GUARDED.items():
         if shutil.which(program):
             print(f"  {name}: Kavach guards it when you start it with: kavach {program}")
+    if _cursors():
+        print("  Cursor: Kavach guards it in the folders where you type: kavach on")
     for program, name in OTHERS.items():
         if shutil.which(program):
             print(f"  {name}: Kavach can't guard this one yet")

@@ -1,7 +1,10 @@
 import json
 from types import SimpleNamespace
 
+import pytest
+
 from kavach import find
+from kavach.find import uses
 
 
 def test_it_lists_what_kavach_does_not_guard(tmp_path, monkeypatch, capsys):
@@ -25,3 +28,24 @@ def test_it_lists_what_kavach_does_not_guard(tmp_path, monkeypatch, capsys):
     assert "Aider: Kavach can't guard this one yet" in said
     assert "uses OpenAI, not guarded yet" in said and "uses OpenAI, behind Kavach" in said
     assert "site" not in said and "hush" not in said and said.count("kavach lock") == 2
+
+
+@pytest.mark.parametrize(
+    "path, text, name",
+    [
+        ("package.json", '{"dependencies": {"openai": "^5.0.0"}}', "OpenAI"),
+        ("package.json", '{"dependencies": {"@ai-sdk/anthropic": "^2.0.0"}}', "Anthropic"),
+        ("requirements.txt", "flask\nopenai>=1\n", "OpenAI"),
+        ("requirements.txt", "langchain-openai\n", "OpenAI"),
+        ("pyproject.toml", 'dependencies = ["anthropic>=0.40"]', "Anthropic"),
+        ("chat.mjs", 'fetch(process.env.OPENAI_BASE_URL + "/chat/completions")', "OpenAI"),
+        ("app/route.ts", 'import { openai } from "@ai-sdk/openai";', "OpenAI"),
+    ],
+)
+def test_an_ai_app_is_seen_however_it_calls_its_model(path, text, name):
+    assert uses({path: text}) == [name]
+
+
+def test_an_ordinary_app_is_not_an_ai_app():
+    files = {"package.json": '{"name": "together-we-run", "dependencies": {"react": "19"}}'}
+    assert uses({**files, "a.py": "import json\n", "requirements.txt": "flask==3\n"}) == []

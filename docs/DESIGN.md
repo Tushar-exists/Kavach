@@ -49,6 +49,10 @@ Claude Code and Codex already let you change where requests go, so Kavach sits t
 
 **Be a switch, not a command.** The first versions guarded an agent only when you started it with `kavach claude`. A guard that has to be remembered is forgotten within a week. `switch.py` puts Kavach where the project already looks: in Claude Code's settings for that folder, with a start-up hook that wakes Kavach first, and in the `dev` script. It tells you what it will change, never writes over a file it can't read, and leaves `start` alone, because hosts run that.
 
+**In Cursor, stand in front of the step.** Cursor's requests go through its own servers, so there is no conversation to clean. Its hooks run a program before each step and wait for it. Kavach's is one small file that loads nothing else, because it starts for every command. Two things came from reading how Cursor runs hooks: an older version throws away the whole file for one hook name it doesn't know, and lets a step go ahead after 30 seconds. So `kavach on` writes only what the installed versions know, and answers no in time.
+
+**Notice yourself.** Claude Code wakes Kavach with Kavach's own address in its settings. Kavach once took that for someone's proxy and sent every request to itself. Now it knows its own address, and marks what it sends, so a request that comes back stops there.
+
 **Ship the numbers, not the library.** The small model used to be trained at every start, which took ten seconds and 280 MB of scikit-learn. Now `train.py` writes its weights as plain numbers to a 0.6 MB file, and fifty lines of Python use them. The chances differ by less than 0.0001, and a test trains the model again to prove that the file still matches `training.yaml`.
 
 **Make a yes worth something.** A guard that asks too often teaches people to click yes. So one yes can cover an hour, but only for something a person can picture: one server, one recipient, one folder, one tool. `scope.py` refuses to offer it when a command is too clever to be sure, and never for a step that destroys something. For those there is `undo.py`.

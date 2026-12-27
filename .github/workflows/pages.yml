@@ -29,6 +29,7 @@ jobs:
         run: |
           mkdir kavach/web && cp -r site/index.html site/assets kavach/web/
           pipx run build --wheel --outdir site
+          python3 -c "import json, kavach; print(json.dumps({'version': kavach.VERSION}))" > site/version.json
       - run: npm run package
         working-directory: vscode
       - uses: actions/configure-pages@v5

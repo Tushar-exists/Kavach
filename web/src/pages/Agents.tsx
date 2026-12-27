@@ -57,8 +57,8 @@ function Ask({ call, onAnswer }: { call: Waiting; onAnswer: (allow: boolean, lon
 }
 
 /** One project, and whether everything in it still goes through Kavach. */
-const On = ({ project: { folder, claude, app, whole } }: { project: Guarded }) => (
-  <li className="flex flex-wrap items-center gap-x-3.5 border-line px-5 py-3.5 not-first:border-t"><i className={`size-2 rounded-full ${whole ? "bg-pass" : "bg-amber"}`} /><b className="font-medium" title={folder}>{last(folder)}</b><span className="text-soft">{whole ? [claude && "Claude Code", app && "your app"].filter(Boolean).join(" and ") : <>Something was changed there. Run <code>{RUN} on</code> in it again.</>}</span></li>
+const On = ({ project: { folder, claude, cursor, app, whole } }: { project: Guarded }) => (
+  <li className="flex flex-wrap items-center gap-x-3.5 border-line px-5 py-3.5 not-first:border-t"><i className={`size-2 rounded-full ${whole ? "bg-pass" : "bg-amber"}`} /><b className="font-medium" title={folder}>{last(folder)}</b><span className="text-soft">{whole ? new Intl.ListFormat("en").format([claude && "Claude Code", cursor && "Cursor", app && "your app"].filter((x) => !!x) as string[]) : <>Something was changed there. Run <code>{RUN} on</code> in it again.</>}</span></li>
 );
 
 const Rest = ({ entries }: { entries: [string, string][] }) => entries.length > 0 && <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1 font-mono text-[13px] leading-6 not-first:mt-3 not-first:border-t not-first:border-white/15 not-first:pt-3">{entries.map(([key, value]) => <div key={key} className="contents"><dt className="text-white/60">{key}</dt><dd className="break-words whitespace-pre-wrap">{value}</dd></div>)}</dl>;

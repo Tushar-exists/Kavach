@@ -15,7 +15,7 @@ from .audit import AuditLog
 from .classifier import classify
 from .gateway import Upstreams, key_owner, routes
 from .guard import REFUSAL, Guard, Review
-from .keys import PREFIX, Keys
+from .keys import GIVEN, Keys
 from .policy import load_policy
 from .providers import DemoProvider, HttpProvider, ProviderError
 
@@ -105,7 +105,7 @@ def create_app(
     @app.post("/v1/chat/completions")
     async def chat(request: ChatRequest, http: Request, authorization: str | None = Header(None)):
         key_owner(keys, http)
-        if authorization and authorization.startswith(f"Bearer {PREFIX}"):
+        if authorization and Keys.is_one(authorization.removeprefix("Bearer ")):
             # The provider must never see a Kavach key.
             own = upstreams.keys.get("openai")
             authorization = f"Bearer {own}" if own else None
@@ -148,6 +148,8 @@ def create_app(
 
 def app_from_env() -> FastAPI:
     address = os.environ.get("KAVACH_APP")
+    if 0 < len(os.environ.get(GIVEN, "")) < 20:
+        raise SystemExit(f"{GIVEN} is too easy to guess. Use 20 characters or more.")
     # Train now, not during the first request. The app doesn't wait for it, so it opens sooner.
     training = threading.Thread(target=classify, args=("warm up",), daemon=True)
     training.start()

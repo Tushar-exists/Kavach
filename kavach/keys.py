@@ -1,12 +1,15 @@
 """Kavach keys. Each developer or product gets one, so the log can say whose agent did what."""
 
 import json
+import os
 import secrets
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
 
 PREFIX = "kv_"
+# A host's settings page is the only place to put a key where the disk is wiped at each start.
+GIVEN = "KAVACH_SERVER_KEY"
 
 
 class Keys:
@@ -34,7 +37,20 @@ class Keys:
         self._save(kept)
         return len(kept) < len(keys)
 
+    def needed(self) -> bool:
+        return bool(os.environ.get(GIVEN) or self.all())
+
+    @staticmethod
+    def is_one(key: str) -> bool:
+        """Whether this is a key for Kavach, and not one for a provider."""
+        given = os.environ.get(GIVEN, "")
+        same = bool(given) and secrets.compare_digest(key.encode(), given.encode())
+        return same or key.startswith(PREFIX)
+
     def owner(self, key: str) -> str | None:
+        given = os.environ.get(GIVEN, "")
+        if given and secrets.compare_digest(key.encode(), given.encode()):
+            return "server"
         return self.all().get(_hash(key), {}).get("name")
 
     def _save(self, keys: dict) -> None:

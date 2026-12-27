@@ -40,6 +40,7 @@ test("your habits are only named once there are enough answers", () => {
 
 test("a call that waits is described for a person", () => {
   expect(wants({ tool: "mcp__mail__send_email" } as Waiting)).toBe("wants to send email");
+  expect(wants({ tool: "Read" } as Waiting)).toBe("wants to open a file");
   expect(why('It matches "git push *--force".')).toContain('"git push *--force"');
   expect(why("Something new.")).toBe("Something new.");
 });
