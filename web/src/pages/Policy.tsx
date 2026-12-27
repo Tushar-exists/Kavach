@@ -60,6 +60,7 @@ function Forms({ policy, project, set }: { policy: PolicyValues; project: Projec
           <h3 className="mt-3 mb-2 text-soft">Your own commands. A star matches anything.</h3><Patterns values={policy.hold} label="Ask before this command" hint="npm publish" onChange={(values) => set(["coding", "hold_commands"], values)} />
         </Block>
         <Block title="Remove planted orders" note="Cuts the paragraph out of a page or file when it tries to give your agent orders." side={<Switch label="Remove planted orders" checked={policy.cut} onChange={() => set(["coding", "planted"], policy.cut ? "ignore" : "remove")} />} />
+        <Block title="Stay in the project" note="Asks you before an agent changes a file outside the folder it was started in." side={<Switch label="Stay in the project" checked={policy.outside} onChange={() => set(["coding", "outside"], policy.outside ? "allow" : "ask")} />} />
         <Block title="Keep me sharp" note="Now and then, Kavach asks about a made-up dangerous command. It never runs, and you hear at once that it was practice." side={<Switch label="Keep me sharp" checked={policy.practice} onChange={() => set(["coding", "practice"], !policy.practice)} />} />
         <Block title="Stop at a daily limit" note="For each agent and each app, so a stuck one can't use up your money overnight."><Choice label="Daily limit" options={limits(policy.daily)} value={String(policy.daily ?? 0)} onChange={(value) => set(["spending", "daily_tokens"], Number(value) || null)} /></Block>
       </div>

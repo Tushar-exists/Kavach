@@ -121,6 +121,12 @@ _PATTERNS = [
         None,
     ),
     ("secret", _IN_CONTEXT, None),
+    (
+        "iban",
+        re.compile(r"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,3})?\b"),
+        lambda s: iban_ok(s),
+    ),
+    ("ssn", re.compile(r"(?<![\w.-])(?!000|666|9)\d{3}-(?!00)\d\d-(?!0000)\d{4}(?![\w-])"), None),
     ("email", re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), None),
     (
         "card",
@@ -137,13 +143,23 @@ _PATTERNS = [
         "phone",
         re.compile(
             r"(?<![\d+])(?:\+?91[ -]?|0)?[6-9]"
-            r"(?:\d{9}|\d{4}[ -]\d{5}|\d{2}[ -]\d{3}[ -]\d{4})(?!\d)",
+            r"(?:\d{9}|\d{4}[ -]\d{5}|\d{2}[ -]\d{3}[ -]\d{4})(?!\d)"
+            # Any country, if its code is there, and the way it's written in North America.
+            r"|(?<![\w+])\+[1-9]\d{0,2}(?:[ .-]?\(?\d{1,4}\)?){2,5}(?![\d-])"
+            r"|(?<![\w.+-])(?:1[ .-])?(?:\([2-9]\d\d\) ?|[2-9]\d\d[.-])[2-9]\d\d[.-]\d{4}(?![\w-])",
             re.ASCII,
         ),
-        None,
+        lambda s: not s.startswith("+") or 8 <= len(_digits(s)) <= 15,
     ),
     ("otp", _OTP, None),
 ]
+
+
+def iban_ok(text: str) -> bool:
+    code = text.replace(" ", "")
+    if not 15 <= len(code) <= 34:
+        return False
+    return int("".join(str(int(c, 36)) for c in code[4:] + code[:4])) % 97 == 1
 
 
 def _ascii_digits(text: str) -> str:
@@ -220,7 +236,7 @@ class Vault:
     def _key(kind: str, value: str) -> str:
         if kind == "secret":
             return value
-        if kind in ("email", "pan"):
-            return value.lower()
+        if kind in ("email", "pan", "iban"):
+            return value.lower().replace(" ", "")
         digits = _digits(_ascii_digits(value))
         return digits[-10:] if kind == "phone" else digits

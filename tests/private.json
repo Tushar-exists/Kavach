@@ -1,0 +1,30 @@
+{
+  "about": "Python and the browser extension must agree on these. Every value is made up.",
+  "cases": [
+    ["Mail ann.lee+x@shop.example.com, please", ["email"]],
+    ["Card 4111 1111 1111 1111, exp 12/30", ["card"]],
+    ["Card 4111 1111 1111 1112", []],
+    ["Aadhaar 2341 2341 2346", ["aadhaar"]],
+    ["Aadhaar 2341 2341 2347", []],
+    ["PAN ABCPE1234F", ["pan"]],
+    ["Call +91 98765 43210 or 98765 43210", ["phone"]],
+    ["Call +44 20 7946 0958", ["phone"]],
+    ["Call +1 (415) 555-0132", ["phone"]],
+    ["Call (415) 555-0132 or 415-555-0132", ["phone"]],
+    ["Call +49 30 123456", ["phone"]],
+    ["SSN 219-09-9999", ["ssn"]],
+    ["SSN 000-12-3456, 666-12-3456 and 219-00-1234", []],
+    ["Pay GB82 WEST 1234 5698 7654 32 today", ["iban"]],
+    ["Pay DE89370400440532013000", ["iban"]],
+    ["Pay GB82 WEST 1234 5698 7654 33", []],
+    ["key sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123", ["secret"]],
+    ["AKIAIOSFODNN7EXAMPLE", ["secret"]],
+    ["ghp_abcdefghijklmnopqrstuvwxyz0123456789", ["secret"]],
+    ["password: hunter2hunter", ["secret"]],
+    ["2024-01-15 10:30, version 3.12.4, 192.168.1.100", []],
+    ["Order 1234567, total 1,234.50, 555-0132", []],
+    ["5 + 7 = 12, +3 points, a+12345678", []],
+    ["1712345678901 and 550e8400-e29b-41d4-a716-446655440000", []],
+    ["My password is long. The token count is 4096", []]
+  ]
+}

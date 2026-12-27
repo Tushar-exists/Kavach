@@ -10,7 +10,7 @@ export const FRAMEWORKS: Record<
 > = catalogue as never;
 
 export const KINDS: Record<Kind, string> = {
-  aadhaar: "Aadhaar number", pan: "PAN", phone: "Phone number", email: "Email address", card: "Payment card", otp: "OTP, PIN or CVV",
+  aadhaar: "Aadhaar number", pan: "PAN", phone: "Phone number", email: "Email address", card: "Payment card", ssn: "US Social Security number", iban: "IBAN", otp: "OTP, PIN or CVV",
 };
 export const AGENT_KINDS: Record<AgentKind, string> = { secret: "Keys and passwords", ...KINDS };
 /** What Kavach can recognise in a command, however it is written. */
@@ -55,6 +55,7 @@ export function read(text: string): Policy | null {
     risks: raw.coding?.ask_before ? list(raw.coding.ask_before) : agent.ask_before as Risk[],
     cut: raw.coding?.planted !== "ignore",
     practice: raw.coding?.practice === true,
+    outside: raw.coding?.outside !== "allow",
     daily: raw.spending?.daily_tokens ?? null,
   };
 }

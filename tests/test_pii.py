@@ -213,3 +213,17 @@ def test_a_long_text_takes_little_time(piece):
     start = time.perf_counter()
     find(piece * (100_000 // len(piece)), ["otp", "secret"])
     assert time.perf_counter() - start < 5
+
+
+def _shared():
+    import json
+    from pathlib import Path
+
+    file = Path(__file__).with_name("private.json")
+    return json.loads(file.read_text("utf-8"))["cases"]
+
+
+@pytest.mark.parametrize(("text", "kinds"), _shared())
+def test_python_and_the_browser_extension_agree(text, kinds):
+    every = ("secret", "aadhaar", "pan", "phone", "email", "card", "ssn", "iban")
+    assert list(dict.fromkeys(m.kind for m in find(text, every))) == kinds

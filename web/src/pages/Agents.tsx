@@ -15,7 +15,7 @@ export default function Agents({ waiting, agents, events, used, paused, answer, 
   return (
     <>
       <PageHead title="Agents" note={!LIVE ? "This is an example. Press a button to see what happens." : now ? <span className="flex items-center gap-2"><i className="size-2 rounded-full bg-pass" />Guarding {now.agent === "app" ? `your app ${now.folder}` : `${AGENTS[now.agent] ?? now.agent}${now.folder && ` in ${last(now.folder)}`}`}</span> : undefined}>{LIVE && <Notify waiting={waiting} />}{!paused && (!LIVE || now) && <Button icon={OctagonX} onClick={() => pause(true)}>Stop everything</Button>}</PageHead>
-      {LIVE && !now && !events.length
+      {LIVE && !now && !events.length && !waiting.length
         ? <section className="card max-w-[620px] p-7"><h2 className="mb-4 text-[19px] leading-7 font-semibold">Start your agent with Kavach</h2>{start}</section>
         : <>
           <div aria-live="assertive"><AnimatePresence mode="popLayout" initial={false}>

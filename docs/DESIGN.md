@@ -47,6 +47,14 @@ Claude Code and Codex already let you change where requests go, so Kavach sits t
 
 **Look where the command leads.** Of 72 recorded cases of [real harm by coding agents](https://arxiv.org/abs/2611.26553), 62 had no attacker: an agent ran something ordinary against the wrong thing. So `scripts.py` reads the script behind a command, and the address of its database. A project's script may clear the project's own folders, because asking at every build would teach people to click Allow.
 
+**Make a yes worth something.** A guard that asks too often teaches people to click yes. So one yes can cover an hour, but only for something a person can picture: one server, one recipient, one folder, one tool. `scope.py` refuses to offer it when a command is too clever to be sure, and never for a step that destroys something. For those there is `undo.py`.
+
+**Take the key away, not only the tokens.** Counting tokens doesn't help if the key lies in `.env`, because a script can go to the provider by itself. `locked.py` leaves a stand-in there that only Kavach can turn into the real one.
+
+**Remember who wrote it.** Kavach trusts what a person typed. In a second agent, the first one's words arrive in the same place as a person's. `origin.py` keeps a fingerprint of each line in which a model names an address or an account that the person never did.
+
+**Read PDFs without a library.** A guard is a good place to hide a backdoor, and two well-known ones were backdoored in 2026, so every dependency has to earn its place. `pdf.py` is small because it only has to notice words, not to draw a page.
+
 **Trust the record, not the claim.** One study found that agents reported [45 to 48% of their failures as success](https://arxiv.org/abs/2606.09863) in two areas, and that an AI judge couldn't tell. Kavach saw each command and its result, so `claims.py` compares the two without another model. It covers one claim, that the tests pass, and stays silent whenever something could have happened out of sight: a wrong accusation costs more trust than a missed one.
 
 **A picture is a message to a stranger.** Showing a reply loads its pictures, and an address can carry a whole chat away. `pictures.py` doesn't try to judge an address. It keeps the ones the app gave to the model, and removes the ones the model made up.

@@ -57,7 +57,7 @@ class Models(Strict):
 
 
 class PersonalData(Strict):
-    mask: list[Kind] = ["aadhaar", "pan", "phone", "email", "card", "otp"]
+    mask: list[Kind] = ["aadhaar", "pan", "phone", "email", "card", "ssn", "iban", "otp"]
     restore: bool = True
     most_in_reply: int | None = Field(50, gt=0)  # different emails, phones and so on, for apps
 
@@ -85,7 +85,7 @@ class CustomRule(Strict):
 class Coding(Strict):
     """Claude Code, Codex and other agents that work on a developer's machine."""
 
-    mask: list[Kind] = ["secret", "aadhaar", "pan", "card"]
+    mask: list[Kind] = ["secret", "aadhaar", "pan", "card", "ssn", "iban"]
     planted: Literal["remove", "ignore"] = "remove"  # orders found in what a tool read
     ask_before: list[Risk] = ["delete", "download", "send", "git", "data"]
     hold_commands: list[str] = []  # your own patterns, such as "npm publish"

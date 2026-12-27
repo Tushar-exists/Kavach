@@ -1,5 +1,5 @@
 export type Severity = "low" | "medium" | "high" | "critical";
-export type Kind = "aadhaar" | "pan" | "phone" | "email" | "card" | "otp";
+export type Kind = "aadhaar" | "pan" | "phone" | "email" | "card" | "ssn" | "iban" | "otp";
 export type AgentKind = Kind | "secret";
 export type Risk = "delete" | "download" | "send" | "git" | "data";
 export type Files = Record<string, string>;
@@ -43,6 +43,7 @@ export interface Policy {
   cut: boolean;
   /** Whether made-up commands are asked about now and then. */
   practice: boolean;
+  outside: boolean;
   /** Tokens a day for each agent and app. Null is no limit. */
   daily: number | null;
 }

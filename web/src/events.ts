@@ -22,7 +22,7 @@ export function why(reason: string): string {
 export const short = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)} million` : n >= 1000 ? `${Math.round(n / 1000).toLocaleString()} thousand` : String(n));
 
 const count = (n: number, kind: string) => {
-  const name = AGENT_KINDS[kind as AgentKind]?.replace(/^(?!API|PAN|OTP|Aadhaar)./, (c) => c.toLowerCase()) ?? "private value";
+  const name = AGENT_KINDS[kind as AgentKind]?.replace(/^(?!API|PAN|OTP|Aadhaar|US |IBAN)./, (c) => c.toLowerCase()) ?? "private value";
   if (kind === "secret") return n > 1 ? `${n} keys or passwords` : "1 key or password";
   return `${n} ${name}${n > 1 ? (name.endsWith("address") ? "es" : "s") : ""}`;
 };

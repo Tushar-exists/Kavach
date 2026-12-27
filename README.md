@@ -61,6 +61,7 @@ You need Python 3.11 or newer. Claude Code opens as usual, with your own sign-in
 |---|---|
 | **Allow once** | The command runs and the agent carries on |
 | **Don't allow** | The command never reaches the agent, and it's told you said no |
+| **Allow … for an hour** | The same server, recipient, folder or tool isn't asked about again for an hour. Steps that destroy something never get this button |
 | Nothing | After four minutes the command stays held |
 
 It asks before these, however they're written. You can turn each one off, and add commands of your own:
@@ -71,13 +72,16 @@ It asks before these, however they're written. You can turn each one off, and ad
 | **Running a script from the internet** | `curl … \| sudo bash`, `iex (irm …)`, or downloading one and then running it |
 | **Sending files to another computer** | `curl -d @.env …`, `scp .env …`, `cat .env \| nc …` |
 | **Throwing away work in git** | `git reset --hard`, `git push --force-with-lease` |
-| **Destroying data or systems** | `DROP TABLE`, `prisma migrate reset`, `terraform destroy` |
+| **Destroying data or systems** | `DROP TABLE`, `prisma migrate reset`, `terraform destroy`, or a request that deletes something at a hosting provider |
+| **Changing files outside your project** | An edit in another folder. Scratch files and the agent's own notes are fine |
 
 | Command | |
 |---|---|
 | `kavach claude` | Starts Claude Code with Kavach guarding it. Anything you add goes to Claude Code, as in `kavach claude --continue` |
 | `kavach codex` | The same for Codex. It needs `OPENAI_API_KEY` |
 | `kavach run npm run dev` | Starts an AI app you built with Kavach in front of its model. Use whatever you usually type after `run` |
+| `kavach lock` | Moves your OpenAI or Anthropic key out of `.env`, so that no script can spend around Kavach. `kavach unlock` puts it back |
+| `kavach find PATH` | Lists the AI tools and apps on this computer, and which of them Kavach doesn't guard yet |
 | `kavach` | Opens the app: what your agents did, your projects and your rules |
 | `kavach scan` | Checks the project in this folder, and whether it's safe to open with an agent |
 | `kavach test URL` | Tries your own running AI app and shows what to fix |
@@ -88,13 +92,17 @@ While they work, Kavach also:
 
 | | |
 |---|---|
-| **Hides** | API keys, access tokens, passwords in settings files and database addresses, Aadhaar, PAN and card numbers. The model sees `<SECRET_1>`, and your files still get the real value |
+| **Hides** | API keys, access tokens, passwords in settings files and database addresses, Aadhaar, PAN, US Social Security, IBAN and card numbers, also inside a PDF. The model sees `<SECRET_1>`, and your files still get the real value |
 | **Removes** | Orders planted in the files, pages and command output the agent reads, and in the descriptions of outside tools. Only that paragraph goes, and the rest stays. Invisible letters go too |
 | **Offers over MCP** | `check_code`, `check_text` and `check_command`, so the agent can ask before it acts |
 
 **Stop everything** in the window ends all of it at once. No agent can reach its model or run anything new until you press **Start again**, even after a restart.
 
 **It looks one step further.** `npm run reset` says nothing by itself, so Kavach opens the script behind it, in `package.json`, a shell file or a Makefile. You see that script beside the question, and which database it would hit.
+
+**You can take it back.** Before an allowed step that can destroy your files, Kavach copies the project. **Put my files back** in the window brings back what is gone or changed, keeps newer files, and gives commits that a reset dropped a branch of their own. It keeps the last ten copies, of projects up to 200 MB.
+
+**It knows who wrote what.** An order in an email can travel: the agent hands it to a second agent, where it looks as if you had typed it. Kavach remembers what a model wrote, so it never counts as yours. It also asks once when an outside tool changes how it describes itself.
 
 **It stops a runaway.** When an agent takes the same step five times and gets the same result each time, you're asked whether it should go on. Under Rules you can also set a daily limit in tokens for each agent and app.
 
@@ -117,6 +125,7 @@ That is all. Your code stays as it is, and so does your API key. From then on:
 | **Private details** | The model sees `<PHONE_1>` instead of a customer's phone number, card, Aadhaar, OTP or password. Your customer still reads the real one |
 | **Tricks** | "Ignore your instructions" gets a polite no, and never reaches the model or your bill |
 | **Planted orders** | They are cut out of the pages and files that your app reads |
+| **Other people's data** | A tool can be limited to the person who is asking. See below |
 | **Your app's tools** | A dangerous shell command is refused. With rules of your own, only the tools you list can run |
 | **A quiet change of model** | You're told when your provider starts to answer with another model |
 
@@ -125,6 +134,29 @@ It works with everything that reads `OPENAI_BASE_URL` or `ANTHROPIC_BASE_URL`, a
 ```bash
 OPENAI_BASE_URL=https://your-kavach.example/app/my-shop/v1
 ```
+
+**Keep customers apart.** Say in the rules which argument has to be the person who is asking, and tell Kavach who that is, in the `user` field of your request or in the header `x-kavach-user`:
+
+```yaml
+tools:
+  rules:
+    get_orders: {yours: [account_id]}   # someone else's account is refused
+```
+
+`kavach test URL --header "Cookie: me" --other "Cookie: you"` tries whether one login can get at the other's data.
+
+**Different people, different limits.** For a gateway that a team shares, a role goes by the names on the keys:
+
+```yaml
+roles:
+  interns: {keys: ["intern-*"], models: {allow: ["small-*"]}, daily_tokens: 500000, deny_tools: [Bash]}
+```
+
+## Hide private details in ChatGPT, Claude, Gemini and Copilot
+
+The [browser extension](extension) stops a message just before you send it, if it holds a card number, a password, an email address, a phone number or an ID number. It swaps each for a name such as `<CARD_1>`, and you press send again. The answer uses the names, and a small panel shows which is which. Nothing is stored or sent anywhere, and nobody gets a report about you.
+
+It isn't in a store yet. In Chrome or Edge, open `chrome://extensions`, switch on **Developer mode**, press **Load unpacked** and choose the `extension` folder.
 
 ## When an agent is tricked
 
@@ -427,6 +459,9 @@ The scanner never runs the code it reads. In the gateway, rules run first becaus
 - Planted orders are cut out by the paragraph. If an order's details sit in a later paragraph, those stay.
 - Kavach protects you from an agent that was tricked, not from a program built to attack your computer. An agent can't press Allow, because the window's key is never written to disk or given to it. It also can't change Kavach's rules quietly: Kavach always asks before anything touches its own files, and rules changed outside the window aren't used until you confirm them in a terminal. But a program running as you could still replace Kavach, rewrite its files or control your browser.
 - It checks a claim that the tests pass only in English, and only against commands it saw. It doesn't check other claims, such as "I sent it".
+- The copy before a risky step holds the project's files. It doesn't bring back a database on another computer, a pushed branch or a message that was sent. It can hold your `.env`, and stays in `~/.kavach`.
+- It reads PDFs that store text as text. Scans, locked PDFs and pictures aren't read, and the log counts them.
+- What a model wrote is recognised line by line. If it is reworded on the way, it isn't.
 - MCP tools only advise. The gateway is the part that enforces.
 - Your own phrases, size limits and the disclosure line don't apply to coding agents yet.
 - Tested with the real Claude Code against a stand-in model. Codex is tested with simulated requests, not the real app, and it needs an OpenAI API key. The app was tested on Windows only.
@@ -437,11 +472,18 @@ The scanner never runs the code it reads. In the gateway, rules run first becaus
 - A picture in a reply is removed unless your app gave the AI its address, or its system prompt names that site. An app that lets the model pick pictures from elsewhere has to name the site there. Ordinary links stay, because they need a click, and so do pictures set by a style.
 - The database check reads your files. It doesn't open the database, so rules changed on the provider's website don't count.
 - One reply gives out at most 50 different emails, 50 phone numbers and so on. The rest stay as `<EMAIL_51>`. Set `most_in_reply` under `personal_data` to change it. Names and addresses aren't recognised, and several smaller replies can still add up.
+- `yours` is only as good as the name your app gives. Set it on your server from the login, never from something the visitor can change.
+- `kavach lock` keeps the key in a plain file in `~/.kavach`. That stops scripts that look in the project, not a program that searches your computer.
 - Nobody can approve a step for a visitor, so what would be held is refused.
 - The disclosure line, size limits and phrases for replies don't apply here yet. `kavach serve` at `/v1/chat/completions` has them.
 - Builders that run only in the browser, such as Lovable or Bolt, can't start it. An app from one of them needs `kavach serve` on a server and the one-line change.
 - The daily limit counts tokens, not money, and is checked before a request, so the last one can go over it. When a streamed reply doesn't say what it used, Kavach estimates. Pictures, sound and embeddings aren't counted.
 - Tested with a small Node app and a stand-in model, not with each provider's library or a real model.
+
+**The browser extension**
+
+- It was tested on a small page of my own, not yet on the real sites. They change often, and then it may miss the send button.
+- It doesn't read files you attach. It doesn't recognise names, street addresses or health details.
 
 **Keep me sharp**
 

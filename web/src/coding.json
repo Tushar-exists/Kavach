@@ -3,7 +3,9 @@
   "secret",
   "aadhaar",
   "pan",
-  "card"
+  "card",
+  "ssn",
+  "iban"
  ],
  "ask_before": [
   "delete",

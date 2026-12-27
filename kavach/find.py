@@ -5,15 +5,17 @@ It reads only the names of tools and keys, and it sends nothing anywhere.
 
 import json
 import os
+import re
 import shutil
 from collections.abc import Iterator
+from itertools import islice
 from pathlib import Path
 
-from .launch import HOME, _around
+from .launch import HOME
 from .locked import loose
-from .policy import Policy
-from .scan import read_project, scan
-from .scan.project import SKIP
+from .scan import browser, read_project
+from .scan.catalogue import PACKAGES
+from .scan.project import CODE, SKIP
 
 GUARDED = {"claude": "Claude Code", "codex": "Codex"}
 OTHERS = {
@@ -26,6 +28,17 @@ OTHERS = {
     "goose": "Goose",
     "copilot": "GitHub Copilot CLI",
     "ollama": "Ollama",
+}
+_USES = {
+    name: re.compile(
+        "|".join(
+            rf"^\s*(?:import|from)\s+{re.escape(p)}\b|(?:from|require\(|import)\s*[\"']{re.escape(p)}[\"']"
+            for p, called in PACKAGES["provider"].items()
+            if called == name
+        ),
+        re.M,
+    )
+    for name in set(PACKAGES["provider"].values())
 }
 _PARTS = {"package.json", "requirements.txt", "pyproject.toml", ".env"}
 
@@ -86,17 +99,18 @@ def main(args) -> int:
         if count >= 30:
             print("  and maybe more. Name a smaller folder.")
             break
-        parts = scan(read_project(folder), Policy(name="find")).components
-        names = sorted({c.name for c in parts if c.kind == "provider"})
+        files = read_project(folder)
+        code = "\n".join(t for p, t in files.items() if Path(p).suffix in CODE)
+        names = sorted(name for name, used in _USES.items() if used.search(code))
         if not names:
             continue
         count += 1
         state = "behind Kavach" if slug(folder.name) in behind else "not guarded yet"
         print(f"  {folder}\n    uses {', '.join(names)}, {state}")
-        if files := loose(folder):
-            print(f"    a real key is in {files[0]}: kavach lock")
-        for line in _around(folder)[:1]:
-            print(f"    {line}")
+        if keys := loose(folder):
+            print(f"    a real key is in {keys[0]}: kavach lock")
+        for path, (_, line, detail) in islice(browser.check(files), 2):
+            print(f"    fix this first: {path}:{line}: {detail}")
     if not count:
         print("  None found. Name the folder that your projects are in: kavach find PATH")
     return 0
