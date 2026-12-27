@@ -3,7 +3,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import launch, locked, testing
+from . import find, launch, locked, testing
 from .audit import verify
 from .classifier import screen
 from .connect import AGENTS, steps
@@ -123,6 +123,7 @@ ABOUT = """\
   kavach run ...     start your own AI app with Kavach in front of its model
   kavach lock        keep your model key out of reach of scripts and agents
   kavach             open the app: what your agents did, and your rules
+  kavach find PATH   see which AI on this computer isn't guarded yet
   kavach scan        check the code in this folder
   kavach test URL    try your running AI app: attacks, honesty, fairness, speed
   kavach report      write one report: code, running app, people, laws
@@ -189,6 +190,9 @@ def main() -> int:
     reporting = command("report", report, "write one report about this project")
     reporting.add_argument("path", nargs="?", default=".")
     reporting.add_argument("--output", default="kavach-report.html")
+
+    finding = command("find", find.main, "see which AI on this computer runs without Kavach")
+    finding.add_argument("path", nargs="?", default=".")
 
     drafting = command("tools", tools, "list what an agent can do and draft rules for it")
     drafting.add_argument("path", nargs="?", default=".")

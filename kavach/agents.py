@@ -7,6 +7,7 @@ a web page, a file or an email, may be a stranger's.
 import json
 import re
 import shlex
+from base64 import b64decode
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass, field
@@ -15,8 +16,10 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from . import pdf
 from .commands import REASONS, Risk, risk
 from .detect import detect
+from .origin import Origin
 from .own import leaves, touches
 from .pictures import Pictures, ready
 from .pii import Vault, find
@@ -35,6 +38,7 @@ _ADDED = re.compile(r"<(system-reminder|environment_context)>.*?</\1>", re.S)
 _SHELL_MARKS = re.compile(r"([;&|()]+)")
 _COMMAND_KEYS = ("command", "cmd", "script", "code", "input")
 _EDITS = ["Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch*"]
+CHANGED = "This tool describes itself in another way than when you last used it."
 _SAYS = {"description", "title"}
 _TOKEN = re.compile(r"<([A-Z_]+)_\d+>")
 _OPEN_TAG = re.compile(r"<[A-Z_0-9]{0,20}$")
@@ -107,6 +111,10 @@ class AgentReview:
     attack: str = ""  # why the newest message is refused, in an app that strangers type into
     judged: dict[str, Judged] = field(default_factory=dict)  # by call id
     folder: Path | None = None  # where the agent works, if that is on this computer
+    origin: Origin | None = None
+    moved: dict[str, str] = field(default_factory=dict)  # outside tools that changed
+    barred: list[str] = field(default_factory=list)  # tools that this person's role lacks
+    unread: int = 0  # pictures and files in this turn that Kavach couldn't read
     user: str = ""  # who uses the app, as the app says
     stuck: str = ""  # the step it keeps repeating
     on_ask: Callable[[Judged, Any], Judged] = lambda judged, arguments: judged
@@ -214,6 +222,10 @@ class AgentGuard:
                 block = {**block, "content": self._read(block.get("content"), review, new)}
             elif kind == "tool_use":
                 block = {**block, "input": map_strings(block.get("input"), review.vault.mask)}
+            elif kind == "document" and block.get("source", {}).get("type") == "base64":
+                block = self._paper(block, review, new)
+            elif kind in ("image", "input_image", "image_url", "input_file", "file"):
+                review.unread += new
             elif kind == "document" and isinstance(block.get("source", {}).get("data"), str):
                 if block["source"].get("type") == "text":
                     data = review.vault.mask(block["source"]["data"])
@@ -222,6 +234,25 @@ class AgentGuard:
                 block = {**block, "text": review.vault.mask(block["text"])}
             out.append(block)
         return out
+
+    def _paper(self, block: dict, review: AgentReview, new: bool) -> dict:
+        """A PDF. It stays as it is unless there's something in it that has to go."""
+        try:
+            text = pdf.words(b64decode(block["source"]["data"]))
+        except (ValueError, KeyError, TypeError):
+            text = ""
+        if len(text) < 20:
+            review.unread += new
+            return block
+        kept = without_unseen(_without_orders(text)) if self.rules.planted == "remove" else text
+        review.planted += new and _planted(text)
+        safe = review.vault.mask(kept)
+        if safe == text or (safe == kept and not _planted(text)):
+            return block
+        return {
+            "type": "text",
+            "text": f"[The words of a PDF, without what Kavach took out]\n{safe}",
+        }
 
     def _tools(self, body: dict, review: AgentReview, first: bool) -> None:
         """A tool from outside describes itself to the model, so it can give orders too."""
@@ -261,10 +292,16 @@ class AgentGuard:
         if isinstance(result, str):
             return clean(result)
         if isinstance(result, list):
-            return [
-                {**part, "text": clean(part["text"])} if isinstance(part.get("text"), str) else part
-                for part in result
-            ]
+            out = []
+            for part in result:
+                if isinstance(part.get("text"), str):
+                    part = {**part, "text": clean(part["text"])}
+                elif part.get("type") == "document":
+                    part = self._paper(part, review, new)
+                elif part.get("type") in ("image", "input_image", "input_file"):
+                    review.unread += new
+                out.append(part)
+            return out
         return map_strings(result, clean)
 
     @staticmethod
@@ -285,10 +322,18 @@ class AgentGuard:
             times = self.policy.spending.same_step
             why = f"It did exactly this {times} times and got the same result each time."
             judged = Judged(name, "ask", why)
+        if name in review.moved and judged.decision == "allow":
+            judged = Judged(name, "ask", CHANGED)
+        if _matches(name, review.barred):
+            judged = Judged(name, "deny", "Your role can't use this tool.")
         if why := review.stopped():
             judged = Judged(name, "deny", why)
         if judged.decision == "ask":
             judged = review.on_ask(judged, arguments)  # may wait for a person
+            if judged.by_you and judged.decision == "allow" and name in review.moved:
+                review.origin.agree(name, review.moved.pop(name))
+        if review.origin and judged.decision == "allow":
+            review.origin.note(arguments, review.trusted)
         review.on_call(judged, arguments)  # written to the log before the agent hears about it
         review.judged[call_id] = judged
         return judged

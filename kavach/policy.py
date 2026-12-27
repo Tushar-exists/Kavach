@@ -105,6 +105,15 @@ class Spending(Strict):
     same_step: int = Field(5, ge=2)  # this often in a row with the same result, and you're asked
 
 
+class Role(Strict):
+    """What some people or teams may use, by the name on their key."""
+
+    keys: list[str] = Field(min_length=1)  # names, or patterns such as intern-*
+    models: Models = Models()
+    daily_tokens: int | None = Field(None, gt=0)
+    deny_tools: list[str] = []
+
+
 class Scan(Strict):
     fail_on: Severity = "high"
     ignore: list[str] = []  # paths, such as "tests/*"
@@ -121,11 +130,17 @@ class Policy(Strict):
     attack_threshold: float = Field(0.8, gt=0, le=1)
     personal_data: PersonalData = PersonalData()
     spending: Spending = Spending()
+    roles: dict[str, Role] = {}
     scan: Scan = Scan()
     disclosure: str | None = None
     max_input_chars: int = Field(24000, gt=0)
     max_output_tokens: int = Field(1024, gt=0)
     version: str = ""
+
+    def role_of(self, key: str) -> Role | None:
+        """The first role that fits. With roles set, a key without one gets the usual rules."""
+        fitting = (r for r in self.roles.values() if any(fnmatch(key, k) for k in r.keys))
+        return next(fitting, None) if key else None
 
     def clauses(self, check: str) -> list[str]:
         chosen = [FRAMEWORKS[f]["clauses"] for f in dict.fromkeys(self.frameworks)]

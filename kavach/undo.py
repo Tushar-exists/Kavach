@@ -16,7 +16,7 @@ from pathlib import Path
 from .scan.project import SKIP
 
 MOST_BYTES, MOST_FILES, COPIES = 200_000_000, 20_000, 10
-_ID = re.compile(r"\d{8}T\d{6}-[0-9a-f]{6}")
+_ID = re.compile(r"\d{8}T\d{12}-[0-9a-f]{6}")
 _MADE_AGAIN = (SKIP | {".next", "target", "coverage", ".cache", ".turbo"}) - {
     ".git",
     "site",
@@ -58,7 +58,7 @@ def keep(home: Path, folder: Path, spare: str = "") -> tuple[str, int]:
         files = _files(folder)
         if not files:
             return "", 0
-        made = datetime.now(UTC).strftime("%Y%m%dT%H%M%S") + f"-{secrets.token_hex(3)}"
+        made = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f") + f"-{secrets.token_hex(3)}"
         place = home / "undo" / made
         for file in files:
             copy = place / "files" / file

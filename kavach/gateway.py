@@ -27,6 +27,7 @@ from .guard import Guard
 from .keys import PREFIX, Keys
 from .locked import real
 from .mcp import Mcp
+from .origin import Origin
 from .policy import RULE_IDS
 from .spending import Meter, Under, add, first_time, stuck_on
 from .tools import Judged
@@ -120,6 +121,7 @@ def routes(
     rules: Guard, audit: AuditLog, keys: Keys, upstreams: Upstreams, app: App | None = None
 ) -> APIRouter:
     router, running = APIRouter(), Under()
+    origin = Origin(audit.path.parent)
     upstreams.home = app.rules.parent if app else None
 
     def log(request_id: str, who: str, agent: str, model: str, **entry) -> None:
@@ -177,9 +179,13 @@ def routes(
         try:
             body = await request.json()
             started = time.perf_counter()
+            tools = body.get("tools")
             body, review = await asyncio.to_thread(check, body)
             review.stuck = stuck_on(body, policy.spending.same_step)
             review.user = asking(request, body) if own else ""
+            if app:
+                review.origin, review.trusted = origin, origin.typed(review.trusted)
+                review.moved = {} if own else origin.moved(tools)
         except (ValueError, TypeError, AttributeError, KeyError):
             return refuse(provider, "Kavach couldn't read this request.", 400)
         request_id, model = f"kavach-{uuid4().hex}", str(body.get("model"))
@@ -189,8 +195,12 @@ def routes(
         if app and record:
             app.heard(name, folder)
         home, meter, spender = audit.path.parent, Meter(body), f"{name}|{folder}"
-        most = policy.spending.daily_tokens
-        allowed = policy.models.permits(model)
+        role, most = policy.role_of(who), policy.spending.daily_tokens
+        if role:
+            review.barred = role.deny_tools
+            most = min(filter(None, (most, role.daily_tokens)), default=None)
+            spender = who if role.daily_tokens else spender
+        allowed = policy.models.permits(model) and (not role or role.models.permits(model))
         passes = record and allowed and not review.attack
         aside = running.enter(home, spender, body, most) if passes else 0
         if aside is None:
@@ -209,6 +219,7 @@ def routes(
                 rules=broken if allowed else ["KV-MODEL-01"],
                 masked=review.masked,
                 planted=review.planted,
+                **({"unread": review.unread} if review.unread else {}),
                 guard_ms=round((time.perf_counter() - started) * 1000, 2),
                 **project,
             )
