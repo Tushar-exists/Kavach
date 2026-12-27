@@ -88,11 +88,16 @@ def edit(folder, path):
 
 def test_an_edit_outside_the_project_is_asked_about(tmp_path, monkeypatch):
     monkeypatch.setattr("tempfile.gettempdir", lambda: str(tmp_path / "scratch"))
-    shop = tmp_path / "shop"
+    shop = Path.home() / "made-up" / "shop"  # Linux runs the tests in /tmp, where edits are free
     assert edit(shop, shop / "a.py").decision == edit(shop, "src/a.py").decision == "allow"
     assert edit(shop, tmp_path / "scratch" / "a").decision == "allow"
     assert edit(shop, Path.home() / ".claude" / "plans" / "a.md").decision == "allow"
-    for path in (tmp_path / "other" / "a.py", "../other/a.py", r"\\server\share\a.py", "~/.bashrc"):
+    for path in (
+        shop.parent / "other" / "a.py",
+        "../other/a.py",
+        r"\\server\share\a.py",
+        "~/.bashrc",
+    ):
         assert edit(shop, path).reason == OUTSIDE
 
 
