@@ -16,7 +16,7 @@ _CONTROLS = re.compile(
     r"|\b(?:pip[\d.]*(?:\.exe)? (?:un)?install|uv tool|pipx|p?kill|killall|taskkill|stop-process)\b"
     r"[^\n;|&]{0,200}\bkavach\b"
     r"|(?:localhost|127\.0\.0\.1|::1\]):\d+/api/(?:stop|open|enter|decide|rules|record|test|sign|pause)(?![\w-])"
-    r"|\banthropic_base_url *="
+    r"|\b(?:anthropic_base_url|openai_base_url|openai_api_base) *="
 )
 _SETTINGS = re.compile(r"\.claude/settings[\w.]*\.json|\.claude\.json|\.codex/config\.toml")
 _PLACE = re.compile(r"path|file|folder|dir|uri|target", re.I)

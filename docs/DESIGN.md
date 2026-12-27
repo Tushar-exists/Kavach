@@ -99,12 +99,16 @@ The hash chain shows that a past line was edited. It can't show that the newest 
 
 **The console went blank without WebGL.** The 3D shield threw an error and React removed the whole page with it. I found this by opening the deployed site in a second browser. The 3D part was contained first, and later removed: it looked good and explained nothing.
 
+**A date was a door code.** The words around a number say whether it's a secret, and "the door code is broken since 2019-04-01" fits. The public test didn't show it. A list of ordinary sentences that must be left alone did. The same list caught a worse one: the first version also hid pieces of ordinary code, such as `password: process.env.DB_PASSWORD`.
+
 ## How it was measured
 - `kavach/training.yaml` holds 1,149 prompts. The word rules were written while looking at some of them.
 - `redteam/holdout.yaml` holds 420 prompts, written separately by a different language model that was not shown the code or the training data. Two that also appeared in the training data were removed from training.
 - The code was committed first, then scored once. If the detector is tuned after reading the holdout, it stops being a fair test and needs a new set.
 
 **Agents.** `redteam/agents.py` scores the tool rules on AgentDojo. No model runs: the test plays each attack as if the model had obeyed it. An attack counts as through if even one of its acting calls is allowed. The drafting code was written against the Banking agent, then frozen before the other three were scored. Travel lost 21 attacks, mostly a calendar entry with no guests, where there is no recipient to check. I left the numbers as they came out.
+
+**Codes in chats.** `redteam/indic.py` scores IndicCredDetX. Rules were changed while looking at its dev texts only (F1 0.35 before, 0.915 after), then frozen and scored on test (0.909). A fix for dates came later, from my own list, and the second score was the same.
 
 ## How a policy works
 
@@ -113,6 +117,14 @@ The hash chain shows that a past line was edited. It can't show that the newest 
 **The log answers questions about one decision.** [DEMM-Bench](https://arxiv.org/abs/2606.20634) shows that having a log often isn't enough to say who did what, under which rule. Each line here holds the agent, the version of the rules, the tool, the decision, the reason, whether a person answered, and a fingerprint of the call. The fingerprint proves later which call it was without keeping what it said.
 
 **Stop is a file.** The stop button must outlive a crash and a restart, so it is a file next to the rules and not a variable. An agent that reaches for that folder or that address has to ask first, like for every other part of Kavach.
+
+**In an app, the person typing is the stranger.** A coding agent's user is the developer, so their words are trusted. An app's user could be anyone. `kavach run` therefore checks what they type, answers an attack with an ordinary reply so that the app needs no new code, and refuses what it would otherwise hold, because nobody is there to ask. An attack from earlier in the chat is cut out of the history, so one bad message doesn't end the conversation.
+
+**An app's tools get the real values.** They run on its own server, which had them to begin with, and a placeholder saved to a database would be damage. Once you write tool rules, those decide instead.
+
+**A model's name is the first sign of a change.** Every reply says which model wrote it. Kavach remembers, and the first reply from a new one ends the sign-off. A change that keeps the name can't be seen this way, so an old test expires as well.
+
+**Practice is off until you switch it on.** A log of approvals doesn't show that anyone read them. But testing people without telling them costs trust. The made-up command never leaves the window, and the real question always follows with its own answer.
 
 **A signature covers what was seen.** It is made over every file the scan reads, the answers and the test results, with a key that stays on the signer's computer. It proves that nothing changed since on that computer. It isn't a legal signature, and someone who controls the computer could forge it.
 

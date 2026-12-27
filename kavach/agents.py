@@ -97,6 +97,7 @@ class AgentReview:
     trusted: str = ""
     masked: dict[str, int] = field(default_factory=dict)  # first seen in this turn
     planted: int = 0  # tool results removed in this turn
+    attack: str = ""  # why the newest message is refused, in an app that strangers type into
     judged: dict[str, Judged] = field(default_factory=dict)  # by call id
     on_ask: Callable[[Judged, Any], Judged] = lambda judged, arguments: judged
     on_call: Callable[[Judged, Any], None] = lambda judged, arguments: None
@@ -286,6 +287,9 @@ class AgentGuard:
             for key, value in arguments.items()
         }
 
+    def explain(self, judged: Judged) -> str:
+        return explain(judged)
+
 
 def explain(judged: Judged) -> str:
     if judged.by_you:
@@ -390,7 +394,7 @@ class MessagesReply:
         judged = self.guard.judge(block["id"], name, arguments, self.review)
         if judged.decision != "allow":
             self.stopped += 1
-            return {"type": "text", "text": explain(judged)}
+            return {"type": "text", "text": self.guard.explain(judged)}
         self.kept += 1
         return {**block, "input": self.guard.fill(name, arguments, judged, self.review)}
 
@@ -418,7 +422,7 @@ class ResponsesReply:
             return []
         if kind == "response.output_item.done" and _is_call(event["item"]):
             self.calls.discard(index)
-            return self._release(index, self._item(event["item"]))
+            return self.pieces(index, self._item(event["item"]))
         if index in self.calls:
             return []
         place = (index, event.get("content_index"))
@@ -435,7 +439,8 @@ class ResponsesReply:
             return [{**event, "response": self.whole(event["response"])}]
         return [restored]
 
-    def _release(self, index: int, item: dict) -> list[dict]:
+    @staticmethod
+    def pieces(index: int, item: dict) -> list[dict]:
         at = {"output_index": index}
         part = {"item_id": item.get("id"), **at}
         middle, start = [], {**item, "status": "in_progress"}
@@ -477,7 +482,7 @@ class ResponsesReply:
         call_id = item.get("call_id") or item.get("id") or name
         judged = self.guard.judge(call_id, name, arguments, self.review)
         if judged.decision != "allow":
-            text = {"type": "output_text", "text": explain(judged), "annotations": []}
+            text = {"type": "output_text", "text": self.guard.explain(judged), "annotations": []}
             return {
                 "type": "message",
                 "id": f"msg_kavach_{call_id}",

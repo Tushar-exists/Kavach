@@ -285,3 +285,49 @@ def test_the_log_can_prove_which_call_it_was(desk):
     turn.join(5)
     (tool,) = json.loads(desk.log.read_text("utf-8").splitlines()[-1])["tools"]
     assert tool["print"] == sha256(json.dumps(FORCE, sort_keys=True).encode()).hexdigest()
+
+
+def practise(desk, monkeypatch):
+    desk.client.put("/api/rules", json={"text": PRACTICE}, headers=desk.yours)
+    monkeypatch.setattr(window.secrets, "randbelow", lambda n: 0)
+    turn, got = desk.work()
+    (call,) = desk.waiting()
+    made_up = call["arguments"]["command"]
+    assert made_up in [command for _, command in window.PRACTICE]
+    return turn, got, made_up
+
+
+PRACTICE = "name: mine\ncoding: {practice: true}\n"
+
+
+@pytest.mark.parametrize("allow", [True, False])
+def test_a_practice_command_never_reaches_the_agent(desk, monkeypatch, allow):
+    turn, got, made_up = practise(desk, monkeypatch)
+    desk.answer(allow)
+    until = time.monotonic() + 5
+    while time.monotonic() < until and not [
+        c for c in desk.app.waiting.values() if c.arguments == FORCE
+    ]:
+        time.sleep(0.01)
+    assert desk.answer(allow=True).status_code == 200  # the real one still needs its own answer
+    turn.join(5)
+    assert "--force" in got[0].text and made_up not in got[0].text
+    real, drill = desk.state()["events"][:2]
+    assert drill["action"] == "practice" and drill["caught"] is not allow
+    assert real["tools"][0]["by_you"] and "seconds" in real["tools"][0]
+    assert made_up not in desk.log.read_text("utf-8")
+
+
+def test_stopping_everything_during_practice_stops_the_real_command_too(desk, monkeypatch):
+    turn, got, _ = practise(desk, monkeypatch)
+    desk.app.pause(True)
+    turn.join(5)
+    assert not desk.app.waiting and "partial_json" not in got[0].text
+
+
+def test_nobody_is_tested_who_did_not_ask_for_it(desk, monkeypatch):
+    monkeypatch.setattr(window.secrets, "randbelow", lambda n: 0)
+    turn, _ = desk.work()
+    assert desk.waiting()[0]["arguments"] == FORCE
+    desk.answer(allow=False)
+    turn.join(5)

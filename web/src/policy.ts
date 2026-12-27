@@ -54,6 +54,7 @@ export function read(text: string): Policy | null {
     hold: raw.coding?.hold_commands ? list(raw.coding.hold_commands) : agent.hold_commands,
     risks: raw.coding?.ask_before ? list(raw.coding.ask_before) : agent.ask_before as Risk[],
     cut: raw.coding?.planted !== "ignore",
+    practice: raw.coding?.practice === true,
   };
 }
 

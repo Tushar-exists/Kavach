@@ -7,7 +7,7 @@ import { Count, EASE, Rise, Words } from "../motion";
 import { FRAMEWORKS } from "../policy";
 import results from "../results.json";
 import type { Project } from "../types";
-import { Choice, INSTALL, Level, look, Mark, PLATES, REPO } from "../ui";
+import { Choice, INSTALL, Level, look, Mark, PLATES, REPO, RUN } from "../ui";
 import Wire, { STEPS } from "../Wire";
 
 const sum = (field: "stopped" | "attacks") => benchmark.suites.reduce((n, s) => n + s[field], 0);
@@ -43,7 +43,7 @@ export default function Home({ project, blocking, onScan }: Props) {
         <section className="px-5 pt-[clamp(120px,19vh,200px)] text-center">
           <h1 className="mx-auto text-[clamp(44px,7.6vw,104px)] leading-[0.98] font-semibold tracking-[-0.052em]"><Words text="Stop your AI from" /><br /><Words text="obeying strangers." delay={0.24} /></h1>
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 0.65, ease: EASE }}>
-            <p className="mx-auto mt-7 mb-8 max-w-[38ch] text-[clamp(17px,1.5vw,20px)] leading-[1.5] text-pretty text-soft">Kavach stands between your coding agent and its model. It hides your keys, and asks you before anything risky runs.</p>
+            <p className="mx-auto mt-7 mb-8 max-w-[38ch] text-[clamp(17px,1.5vw,20px)] leading-[1.5] text-pretty text-soft">Kavach stands between your AI and its model. It guards the agent that writes your code, and the app you build with it.</p>
             {start}
           </motion.div>
         </section>
@@ -52,9 +52,9 @@ export default function Home({ project, blocking, onScan }: Props) {
         <Story />
 
         <section className="mx-auto max-w-[1200px] px-5 py-[clamp(90px,13vw,180px)]">
-          <h2 className={`${BIG} mb-14 text-center`}><Words text="One command to start." /></h2>
+          <h2 className={`${BIG} mb-14 text-center`}><Words text="Start in a minute." /></h2>
           <div ref={get} className="grid gap-5 lg:grid-cols-[1.25fr_1fr]">
-            <Way title="Guard your agent" text="Claude Code opens as usual, already signed in. When it tries something risky, you get a window with two buttons: Don't allow, and Allow once." action={<a className={look()} href="#agents">Try it here</a>}><Terminal /></Way>
+            <Way title="Guard your agent and your app" text="Your agent asks before anything risky runs. Your own AI app hides private details and refuses tricks, without a change to its code." action={<a className={look()} href="#agents">Try it here</a>}><Start /></Way>
             <Way order={1} title="Check your code" text="Find exposed keys, unapproved models and risky AI code. Every problem comes with its line and its fix." action={<><button className={look()} onClick={onScan}>Check a project</button><a className={look("quiet")} href="#project">See an example</a></>}><Problems project={project} blocking={blocking} /></Way>
           </div>
         </section>
@@ -156,7 +156,7 @@ const Way = ({ title, text, action, order = 0, children }: { title: string; text
 function Problems({ project, blocking }: { project: Project; blocking: number }) {
   const rows = grouped(project.report.findings).slice(0, 5);
   return (
-    <div aria-hidden="true" className="h-[330px] overflow-hidden rounded-tl-[16px] bg-white pt-5 pl-5 shadow-float md:pt-6 md:pl-6">
+    <div aria-hidden="true" className="h-[425px] overflow-hidden rounded-tl-[16px] bg-white pt-5 pl-5 shadow-float md:pt-6 md:pl-6">
       <p className="text-[17px] font-semibold">{project.name}</p><p className={blocking ? "text-stop" : "text-pass"}>{blocking ? `${blocking} to fix before release` : "Ready to release"}</p>
       <ul className="mt-3">{rows.map(([rule, places], i) => (
         <motion.li key={rule} className="flex h-[46px] items-center gap-5 border-t border-line whitespace-nowrap" initial={{ opacity: 0, x: 40 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true, amount: 0.6 }} transition={{ duration: 0.8, delay: 0.2 + i * 0.09, ease: EASE }}><span className="w-20 shrink-0"><Level severity={places[0].severity} /></span><span className="font-medium">{project.report.rules[rule].title}</span></motion.li>
@@ -165,40 +165,55 @@ function Problems({ project, blocking }: { project: Project; blocking: number })
   );
 }
 
-const APPS = [["claude", "Claude Code"], ["codex", "Codex"]] as const;
-type App = (typeof APPS)[number][0];
-/** The two commands, and what comes back. */
-function Terminal() {
-  const [app, setApp] = useState<App>("claude");
-  const [typed, setTyped] = useState(0);
-  const box = useRef<HTMLDivElement>(null);
-  const seen = useInView(box, { once: true, amount: 0.6 });
-  const still = useReducedMotion();
-  const command = `kavach ${app}`;
-  useEffect(() => {
-    if (!seen) return;
-    let n = still ? command.length : 0;
-    setTyped(n);
-    const timer = setInterval(() => { n += 1; setTyped(n); if (n >= command.length) clearInterval(timer); }, 45);
-    return () => clearInterval(timer);
-  }, [command, seen, still]);
-  const done = typed >= command.length;
+const BUILDERS = [["agent", "My AI agent"], ["me", "I do"], ["team", "A team"]] as const;
+type Builder = (typeof BUILDERS)[number][0];
+/** For someone who has never opened a terminal: their agent does it, and explains it. */
+const PROMPT = `Protect this project with Kavach, an open source safety layer for AI apps: ${REPO}
+
+1. Install it: ${INSTALL}
+   It needs Python 3.11 or newer.
+2. Run: python -m kavach scan .
+   Fix what it calls critical or high. Tell me what each fix was, in one plain sentence.
+3. Find the command that starts this app and put "python -m kavach run" in front of it, for example in the dev script of package.json. Leave the rest of the code as it is.
+4. Start the app and send it one message. Then tell me in plain words what is protected now, and what isn't.`;
+const STEPS_FOR: Record<Exclude<Builder, "agent">, [string, string][]> = {
+  me: [["Install it once", INSTALL], ["Guard the agent that helps you code", `${RUN} claude`], ["Guard your own AI app", `${RUN} run npm run dev`]],
+  team: [["Check the code before every release", `${RUN} scan`], ["Give all your apps one guarded address", `${RUN} serve`], ["Write one report for your reviewers", `${RUN} report`]],
+};
+const AFTER: Record<Builder, string> = { agent: "Your agent sets it up and tells you what it did", me: "Your code and your API key stay as they are", team: "One set of rules for every app" };
+/** Asks who builds the app and not how good they are, because that decides what to do first. */
+function Start() {
+  const [who, setWho] = useState<Builder>("agent");
   return (
-    <div ref={box} className="flex h-[330px] flex-col rounded-tl-[16px] bg-ink p-5 text-white shadow-float md:p-6">
-      <div className="mb-6 self-start rounded-[12px] bg-white p-0.5 text-ink"><Choice label="Your agent" options={APPS} value={app} onChange={setApp} /></div>
-      <p className="mb-1.5 text-white/60">Once</p><Line text={INSTALL} />
-      <p className="mt-5 mb-1.5 text-white/60">Then, in your project's folder</p><Line text={command} typed={typed} />
-      <motion.p key={app} initial={false} animate={{ opacity: done ? 1 : 0, y: done ? 0 : 8 }} transition={{ duration: 0.5, ease: EASE }} className="mt-5 flex items-center gap-2.5 text-[15px]"><i className="size-2 shrink-0 rounded-full bg-[#5fc9d2]" />Guarding {APPS.find(([id]) => id === app)![1]} in shop</motion.p>
+    <div className="flex min-h-[425px] flex-col rounded-tl-[16px] bg-ink p-5 text-white shadow-float md:p-6">
+      <p className="mb-2 text-white/60">Who builds your app?</p>
+      <div className="mb-6 self-start rounded-[12px] bg-white p-0.5 text-ink"><Choice label="Who builds your app?" options={BUILDERS} value={who} onChange={setWho} /></div>
+      {who === "agent" ? <><p className="mb-1.5 text-white/60">Paste this into Claude Code, Cursor or another agent on your computer</p><Prompt /></>
+        : <div className="grid grid-cols-[minmax(0,1fr)] gap-4">{STEPS_FOR[who].map(([what, command]) => <div key={command}><p className="mb-1.5 text-white/60">{what}</p><Line text={command} /></div>)}</div>}
+      <p className="mt-auto flex items-center gap-2.5 pt-5 text-[15px]"><i className="size-2 shrink-0 rounded-full bg-[#5fc9d2]" />{AFTER[who]}</p>
     </div>
   );
 }
 
-function Line({ text, typed = text.length }: { text: string; typed?: number }) {
+function useCopied() {
   const [copied, setCopied] = useState(false);
   useEffect(() => { if (!copied) return; const timer = setTimeout(() => setCopied(false), 1500); return () => clearTimeout(timer); }, [copied]);
+  return { copied, copy: (text: string) => navigator.clipboard.writeText(text).then(() => setCopied(true), () => {}) };
+}
+
+function Prompt() {
+  const { copied, copy } = useCopied();
   return (
-    <div className="flex items-center gap-2 rounded-[10px] bg-white/8 py-1 pr-1 pl-4"><code className="min-w-0 flex-1 overflow-x-auto text-[clamp(13px,1.2vw,15px)]! leading-7! whitespace-nowrap [scrollbar-width:none]"><span aria-hidden="true">{text.slice(0, typed)}</span><span className="sr-only">{text}</span>{typed < text.length && <i className="ml-1 inline-block h-4 w-2 bg-[#5fc9d2] align-[-2px]" />}</code>
-      <button aria-label={copied ? "Copied" : `Copy ${text}`} className="grid size-9 shrink-0 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white" onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(true), () => {})}>{copied ? <Check size={16} /> : <Copy size={16} />}</button></div>
+    <div className="rounded-[10px] bg-white/8 p-4"><p tabIndex={0} aria-label="The text to paste" className="max-h-[150px] overflow-y-auto text-[14px] leading-6 break-words whitespace-pre-wrap text-white/85">{PROMPT}</p>
+      <button className="mt-4 inline-flex h-10 items-center gap-2 rounded-[9px] bg-white px-4 font-medium text-ink transition-transform active:scale-[0.97]" onClick={() => copy(PROMPT)}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? "Copied" : "Copy it all"}</button></div>
+  );
+}
+
+function Line({ text }: { text: string }) {
+  const { copied, copy } = useCopied();
+  return (
+    <div className="flex items-center gap-2 rounded-[10px] bg-white/8 py-1 pr-1 pl-4"><code className="min-w-0 flex-1 overflow-x-auto text-[clamp(13px,1.2vw,15px)]! leading-7! whitespace-nowrap [scrollbar-width:none]">{text}</code>
+      <button aria-label={copied ? "Copied" : `Copy ${text}`} className="grid size-9 shrink-0 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white" onClick={() => copy(text)}>{copied ? <Check size={16} /> : <Copy size={16} />}</button></div>
   );
 }
 

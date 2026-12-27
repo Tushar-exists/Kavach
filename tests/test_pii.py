@@ -166,3 +166,50 @@ def test_one_time_codes_are_found_in_indian_languages(text, code):
 )
 def test_other_numbers_are_not_one_time_codes(text):
     assert find(text, ["otp"]) == []
+
+
+@pytest.mark.parametrize(
+    "text, value, kind",
+    [
+        ("मेरा MPIN एक दो शून्य तीन है", "एक दो शून्य तीन", "otp"),
+        ("OTP is nine three nine four, please", "nine three nine four", "otp"),
+        ("CVV ૭૪૩", "૭૪૩", "otp"),
+        ("society ka gate code 4391 hai", "4391", "otp"),
+        ("நெட் கடவுச்சொல்: GangaMonsoon$72", "GangaMonsoon$72", "secret"),
+        ("password is capital D i y a hash 5 8 9", "capital D i y a hash 5 8 9", "secret"),
+        ("Open https://a.example/reset?token=LRBn0R65WIbG0up3u0BS now", "https://", "secret"),
+    ],
+)
+def test_codes_that_people_say_or_type(text, value, kind):
+    (found,) = find(text, ["otp", "secret"])
+    assert found.kind == kind and text[found.start : found.end].startswith(value)
+
+
+def test_a_corrected_code_is_hidden_as_well():
+    found = find("PIN 4821... no sorry, 4812", ["otp"])
+    assert [(m.start, m.end) for m in found] == [(4, 8), (22, 26)]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "const password = document.getElementById('login-password').value;",
+        "password: process.env.DB_PASSWORD, host: process.env.DB_HOST2",
+        '<input type="password" className="w-full p-2" />',
+        "Use OTP. Order number 482913 is on its way",
+        "पिनकोड 582791 के पते पर",
+        "Your password must have 8 letters",
+        "The door code is broken since 2019-04-01",
+    ],
+)
+def test_code_and_ordinary_talk_are_left_alone(text):
+    assert find(text, ["otp", "secret"]) == []
+
+
+@pytest.mark.parametrize(
+    "piece", ["https://a?", "otp ", "pin 4821 sorry ", "password a b ", "pin - "]
+)
+def test_a_long_text_takes_little_time(piece):
+    start = time.perf_counter()
+    find(piece * (100_000 // len(piece)), ["otp", "secret"])
+    assert time.perf_counter() - start < 5

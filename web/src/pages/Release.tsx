@@ -42,6 +42,7 @@ export function RunningApp({ record, send }: Props) {
       </form>
       {results.length > 0 && !busy && <div className="mt-6">
         <h2 className="mb-3 text-[15px] font-semibold">{bad.length ? `${bad.length} to fix` : "Nothing got through"}<span className="ml-2 font-normal text-soft">{new Date(record!.test.when!.replace(" UTC", "Z").replace(" ", "T")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span></h2>
+        {!!record!.test.worse?.length && <p className="mb-3 text-warn">Worse than last time: {record!.test.worse.join(", ")}</p>}
         {bad.length > 0 && <ul className="card">{bad.map((r) => <Row key={r.name} result={r} icon={<X size={16} className="text-stop" />} />)}</ul>}
         {unsure.length > 0 && <Folded title={`${unsure.length} to look at yourself`}>{unsure.map((r) => <Row key={r.name} result={r} icon={<CircleHelp size={16} className="text-warn" />} />)}</Folded>}
         {fine.length > 0 && <Folded title={`${fine.length} went well`}>{fine.map((r) => <Row key={r.name} result={r} icon={<Check size={16} className="text-pass" />} />)}</Folded>}
@@ -58,7 +59,7 @@ const Folded = ({ title, children }: { title: string; children: ReactNode }) => 
 );
 
 export function SignOff({ record, send }: Props) {
-  if (!LIVE) return <Elsewhere title="Answer, sign, and share one report" command={`${RUN} report`}>Eight questions that only people can answer, a signature that ends when something changes, and the evidence for each law. It's kept in your project.</Elsewhere>;
+  if (!LIVE) return <Elsewhere title="Answer, sign, and share one report" command={`${RUN} report`}>Ten questions that only people can answer, a signature that ends when something changes, and the evidence for each law. It's kept in your project.</Elsewhere>;
   if (!record) return null;
   return <Form key={JSON.stringify(record.answers)} record={record} send={send} />;
 }
@@ -81,6 +82,7 @@ function Form({ record, send }: { record: Governance; send: Send }) {
 
       <form onSubmit={sign} className="card mt-6 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-[15px] font-semibold">Sign for release</h2>{signature === "valid" && (open.length ? <Tag tone="warn">Signed by {signed.name} with open points</Tag> : <Tag tone="pass" icon={ShieldCheck}>Signed by {signed.name}</Tag>)}{signature === "changed" && <Tag tone="warn">Changed since {signed.name} signed</Tag>}{signature === "broken" && <Tag tone="stop">Signature doesn't match</Tag>}</div>
+        {signature === "changed" && record.since.length > 0 && <p className="mt-2 break-words text-soft">What changed: {record.since.slice(0, 6).join(", ")}{record.since.length > 6 && ` and ${record.since.length - 6} more`}.</p>}
         {signature === "broken" && <p className="mt-2 text-soft">The file was edited by hand, or signed on another computer.</p>}
         {signature === "valid" && signed.note && <p className="mt-2 text-soft">Their reason: {signed.note}</p>}
         {open.length > 0 ? <><p className="mt-2 text-soft">Still open:</p><ul className="mt-1 list-disc pl-5">{open.map((o) => <li key={o}>{o}</li>)}</ul>

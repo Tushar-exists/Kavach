@@ -41,6 +41,8 @@ export interface Policy {
   hold: string[];
   /** Whether orders planted in what an agent reads are cut out. */
   cut: boolean;
+  /** Whether made-up commands are asked about now and then. */
+  practice: boolean;
 }
 
 export interface Finding {

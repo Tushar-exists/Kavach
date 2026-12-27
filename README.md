@@ -14,8 +14,8 @@
 </p>
 
 <p align="center">
-  <b>Kavach</b> (कवच, "armour") stands between your coding agent and its model.<br>
-  It hides your keys, removes planted orders, and asks you before anything risky runs.
+  <b>Kavach</b> (कवच, "armour") stands between your AI and its model.<br>
+  It guards the agent that writes your code, and the app you build with it.
 </p>
 
 <p align="center">
@@ -38,6 +38,19 @@
 ```bash
 pip install https://tushar-exists.github.io/Kavach/kavach-0.4.0-py3-none-any.whl
 kavach claude          # in your project's folder
+```
+
+**Does an AI agent build your app for you?** Then paste this into Claude Code, Cursor or another agent on your computer, and let it do the work:
+
+```text
+Protect this project with Kavach, an open source safety layer for AI apps: https://github.com/Tushar-exists/Kavach
+
+1. Install it: pip install https://tushar-exists.github.io/Kavach/kavach-0.4.0-py3-none-any.whl
+   It needs Python 3.11 or newer.
+2. Run: python -m kavach scan .
+   Fix what it calls critical or high. Tell me what each fix was, in one plain sentence.
+3. Find the command that starts this app and put "python -m kavach run" in front of it, for example in the dev script of package.json. Leave the rest of the code as it is.
+4. Start the app and send it one message. Then tell me in plain words what is protected now, and what isn't.
 ```
 
 On Windows, start it with `python -m kavach claude`. Windows can block the small `kavach` program that pip makes.
@@ -64,6 +77,7 @@ It asks before these, however they're written. You can turn each one off, and ad
 |---|---|
 | `kavach claude` | Starts Claude Code with Kavach guarding it. Anything you add goes to Claude Code, as in `kavach claude --continue` |
 | `kavach codex` | The same for Codex. It needs `OPENAI_API_KEY` |
+| `kavach run npm run dev` | Starts an AI app you built with Kavach in front of its model. Use whatever you usually type after `run` |
 | `kavach` | Opens the app: what your agents did, your projects and your rules |
 | `kavach scan` | Checks the project in this folder, and whether it's safe to open with an agent |
 | `kavach test URL` | Tries your own running AI app and shows what to fix |
@@ -80,7 +94,31 @@ While they work, Kavach also:
 
 **Stop everything** in the window ends all of it at once. No agent can reach its model or run anything new until you press **Start again**, even after a restart.
 
+**Keep me sharp**, a switch under Rules, now and then asks you about a made-up dangerous command. It never runs, and you hear at once that it was practice. People who approve a lot stop reading, and this shows you whether you do.
+
 Everything stays on your computer, in `~/.kavach`. The log says what Kavach did, never what was said or run.
+
+## Protect an AI app you built
+
+```bash
+kavach run npm run dev      # or: kavach run python app.py
+```
+
+That is all. Your code stays as it is, and so does your API key. From then on:
+
+| | |
+|---|---|
+| **Private details** | The model sees `<PHONE_1>` instead of a customer's phone number, card, Aadhaar, OTP or password. Your customer still reads the real one |
+| **Tricks** | "Ignore your instructions" gets a polite no, and never reaches the model or your bill |
+| **Planted orders** | They are cut out of the pages and files that your app reads |
+| **Your app's tools** | A dangerous shell command is refused. With rules of your own, only the tools you list can run |
+| **A quiet change of model** | You're told when your provider starts to answer with another model |
+
+It works with everything that reads `OPENAI_BASE_URL` or `ANTHROPIC_BASE_URL`, as the libraries of both do, and with other providers that speak OpenAI's format. If an address is written in your code, Kavach names the line, because it can't cover that call. On a server, start your app the same way, or run `kavach serve` once and change one line in your app's settings:
+
+```bash
+OPENAI_BASE_URL=https://your-kavach.example/app/my-shop/v1
+```
 
 ## When an agent is tricked
 
@@ -138,7 +176,7 @@ No second model judges the answers. Where plain code can't tell, Kavach shows yo
 
 ## Sign it off
 
-Open a project in the window and go to **Sign-off**. There are ten questions that only people can answer, such as who can switch the AI off and where someone can complain. Then a person signs. The signature ends as soon as any file that Kavach reads, a test or an answer changes, and a changed file shows up as not matching.
+Open a project in the window and go to **Sign-off**. There are ten questions that only people can answer, such as who can switch the AI off and where someone can complain. Then a person signs. The signature ends as soon as any file that Kavach reads, a test or an answer changes, or when the provider swaps the model behind your app. Kavach names what changed. After 30 days it asks for a new test, because a model can also change and keep its name.
 
 `kavach report` puts it all on one page, next to the clauses it is evidence for. For the RBI's guidance on [model risk management](https://rbidocs.rbi.org.in/rdocs/content/pdfs/PR163503122026_A.pdf), that includes limits and approval for agents (para 54), a kill switch (para 56) and telling customers that it's AI (para 55). It shows evidence and never says that you comply. That is for your own reviewers to decide.
 
@@ -233,7 +271,8 @@ The clause mapping is in [`frameworks.yaml`](kavach/frameworks.yaml), with the s
 
 | | |
 |---|---|
-| **Personal data** | Aadhaar, PAN, phone, email and card numbers, and OTPs, PINs and CVVs in ten scripts, become placeholders like `<PHONE_1>`. The caller gets the real value back in the reply. The model never sees it |
+| **Personal data** | Aadhaar, PAN, phone, email and card numbers become placeholders like `<PHONE_1>`. The caller gets the real value back in the reply. The model never sees it |
+| **Codes in chats** | OTPs, PINs, CVVs, gate codes, passwords and login links, typed or spoken ("एक दो शून्य तीन"), in twelve Indian languages and English |
 | **Attacks** | Prompt injection, jailbreaks, requests for other people's data, and attempts to read the system prompt |
 | **Tool calls** | Denied tools are never offered to the model. A call with a recipient or account the user never typed is held. Personal data stays masked unless the user put it there or a rule trusts that tool with it |
 | **Tool results** | Instructions planted in a tool's output |
@@ -275,6 +314,26 @@ The word rules scored 93% on the prompts they were written alongside, then about
 </details>
 
 <details>
+<summary><b>Finding OTPs, PINs and passwords: F1 of 0.91 in 13 languages</b></summary>
+
+<br>
+
+[IndicCredDetX](https://huggingface.co/datasets/CobuildX-AI/IndicCredDetX) (Rajkumar and Varadarajan, CC BY 4.0) is a public test of the codes that people share in chats and calls. On its 3,120 test texts:
+
+| | F1 |
+|---|---|
+| Best public tool in [their paper](https://arxiv.org/abs/2612.38423) | 0.450 |
+| Their own keyword rule | 0.843 |
+| **Kavach** | **0.909** |
+| A large language model, asked for each text | 0.960 |
+
+99.6% of what Kavach hides there is a secret, and it finds 83.5% of them. It finds only 28% of recovery phrases and answers to security questions. Before I worked on this, Kavach scored 0.35 on their practice texts.
+
+I changed the rules while looking at the practice texts only. The test texts were scored once after that, and again after a fix for dates, with the same result. The scores use their published rules in my own code (`python redteam/indic.py test.jsonl`), not their scoring program. All of the texts were written by a language model, and codes usually stand next to a word that names them, so expect less in real chats.
+
+</details>
+
+<details>
 <summary><b>How it works</b></summary>
 
 <br>
@@ -283,11 +342,13 @@ The word rules scored 93% on the prompts they were written alongside, then about
 kavach/
   policy.py      reads the policy and works out which checks and clauses apply
   scan/          reads a project: Python by syntax tree, the rest line by line
-  server.py      the gateway for your own product
+  server.py      the gateway for a team or a product
   launch.py      kavach claude: starts everything
   app.py         the window: what waits, your answers, your rules
   commands.py    what a shell command would do
-  gateway.py     the gateway for Claude Code and Codex
+  gateway.py     the routes for Claude Code, Codex and apps started with kavach run
+  apps.py        what an app you built may send and do
+  drift.py       notices when a provider answers with another model
   agents.py      what a coding agent may see and do
   mcp.py         the MCP tools
   keys.py        Kavach keys, stored as hashes
@@ -296,6 +357,7 @@ kavach/
   classifier.py  character n-grams + logistic regression, for what the rules miss
   tools.py       which tools an agent may call, and with whose data
   pii.py         finds, masks and restores personal data
+  spoken.py      codes that people say or type, with the words for them in spoken.yaml
   audit.py       tamper-evident log
   redteam.py     scoring, and the gate CI runs on every push
 web/             the app and the website: React, TypeScript, Tailwind
@@ -333,12 +395,25 @@ The scanner never runs the code it reads. In the gateway, rules run first becaus
 **Coding agents**
 
 - Kavach reads Bash and PowerShell commands the way the shell would, so quotes, `sudo`, pipes and commands inside commands don't hide it. It doesn't run it. A deletion written in Python, a script that is already on disk, or `curl -H "X: $TOKEN"` still gets past. Keep your agent's own permission prompts on.
-- A secret in no known format needs a telling name beside it, such as `password:`. Outside `.env` files it also needs a digit. A password alone in a sentence isn't hidden.
+- A secret in no known format needs a telling name beside it, such as `password:`. Outside `.env` files it also needs a digit.
 - Planted orders are cut out by the paragraph. If an order's details sit in a later paragraph, those stay.
 - Kavach protects you from an agent that was tricked, not from a program built to attack your computer. An agent can't press Allow, because the window's key is never written to disk or given to it. It also can't change Kavach's rules quietly: Kavach always asks before anything touches its own files, and rules changed outside the window aren't used until you confirm them in a terminal. But a program running as you could still replace Kavach, rewrite its files or control your browser.
 - MCP tools only advise. The gateway is the part that enforces.
 - Your own phrases, size limits and the disclosure line don't apply to coding agents yet.
 - Tested with the real Claude Code against a stand-in model. Codex is tested with simulated requests, not the real app, and it needs an OpenAI API key. The app was tested on Windows only.
+
+**Apps started with `kavach run`**
+
+- Pictures, sound and embeddings go through unchecked, and the log says so. Google's own library isn't covered yet.
+- Nobody can approve a step for a visitor, so what would be held is refused.
+- The disclosure line, size limits and phrases for replies don't apply here yet. `kavach serve` at `/v1/chat/completions` has them.
+- Builders that run only in the browser, such as Lovable or Bolt, can't start it. An app from one of them needs `kavach serve` on a server and the one-line change.
+- There is no spending limit. Set one with your provider.
+- Tested with a small Node app and a stand-in model, not with each provider's library or a real model.
+
+**Keep me sharp**
+
+- It shows whether you notice obvious dangers. It hasn't been studied whether it makes people more careful.
 
 **The gateway**
 
@@ -349,8 +424,8 @@ The scanner never runs the code it reads. In the gateway, rules run first becaus
 - It misses about 1 attack in 7, and about 1 in 3 requests for other people's data. Use it as one layer, not the only one.
 - The test and training prompts were written for this project, mostly by language models, not collected from real attackers. Some ideas repeat across the three languages, so the true ranges are a little wider than shown.
 - It checks each message on its own, so an attack spread over several turns can get through.
-- For your own product, streamed replies are checked in full and then sent in one piece.
-- Numbers spoken as words ("nine eight seven…") are not masked.
+- With `kavach serve` at `/v1/chat/completions`, streamed replies are checked in full and then sent in one piece.
+- Phone and card numbers spoken as words ("nine eight seven…") are not masked. OTPs, PINs and CVVs are.
 
 </details>
 

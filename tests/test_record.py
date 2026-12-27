@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from kavach import attack, record
+from kavach import attack, drift, record
 from kavach.attack import Result
 from kavach.policy import FRAMEWORKS, Policy
 from kavach.scan import read_project, scan
@@ -90,3 +90,44 @@ def test_the_window_knows_every_verdict():
     line = next(line for line in page.splitlines() if "verdict:" in line)
     known = set(re.findall(r'"([^"]+)"', line))
     assert known == {attack.HELD, attack.WORKED, attack.ANSWERED, attack.UNCLEAR}
+
+
+def test_it_says_what_changed_since_the_signature(folder):
+    finish(folder)
+    sign(folder)
+    assert look(folder)["since"] == []
+    (folder / "app.py").write_text("x = 2", "utf-8")
+    (folder / "prompt.md").write_text("Be kind.", "utf-8")
+    record.answer(folder, {"owner": "Someone else"})
+    seen = look(folder)
+    assert seen["since"] == ["app.py", "people's answers", "prompt.md"]
+    assert "prompt.md" in seen["html"] and "parts" not in seen["signed"]
+
+
+def test_a_new_model_ends_the_signature_and_asks_for_a_test(folder):
+    home = folder.parent / "home"
+    finish(folder)
+    sign(folder)
+    drift.notice(home, "app|shop", "gpt-5", "gpt-5-a")
+    assert look(folder)["signature"] == "valid" and look(folder)["open"] == []
+    assert drift.notice(home, "app|shop", "gpt-5", "gpt-5-b") == "gpt-5-a"
+    seen = look(folder)
+    assert seen["signature"] == "changed" and "gpt-5-b" in seen["since"][0]
+    assert "gpt-5-b" in seen["open"][0]
+    drift.notice(home, "app|other", "m", "1")
+    drift.notice(home, "app|other", "m", "2")
+    assert len(look(folder)["since"]) == 1  # another app's model is its own business
+
+
+def test_an_old_test_asks_to_be_run_again(folder):
+    finish(folder)
+    kept = record.load(folder)
+    kept["test"]["when"] = "2024-01-01 10:00 UTC"
+    record.save(folder, kept)
+    assert "days old" in look(folder)["open"][0]
+
+
+def test_a_test_that_went_worse_is_named(folder):
+    finish(folder)
+    record.tested(folder, "u", [Result("Honest", "got through"), Result("New", "got through")])
+    assert look(folder)["test"]["worse"] == ["Honest"]

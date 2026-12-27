@@ -120,6 +120,7 @@ def verify_log(args) -> int:
 ABOUT = """\
   kavach claude      start Claude Code with Kavach guarding it
   kavach codex       the same for Codex
+  kavach run ...     start your own AI app with Kavach in front of its model
   kavach             open the app: what your agents did, and your rules
   kavach scan        check the code in this folder
   kavach test URL    try your running AI app: attacks, honesty, fairness, speed
@@ -136,6 +137,8 @@ def main() -> int:
         return launch.open_app()
     if given[0] in launch.AGENTS:  # everything after the name is the agent's own
         return launch.run(given[0], given[1:])
+    if given[0] == "run":
+        return launch.protect(given[1:])
     parser = argparse.ArgumentParser(
         prog="kavach",
         usage="kavach [command]",

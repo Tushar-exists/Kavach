@@ -14,10 +14,15 @@ from datetime import UTC, datetime
 from html import escape
 from pathlib import Path
 
+from . import drift
+from .apps import slug
+from .drift import now as _now
 from .policy import FRAMEWORKS, Policy
 from .scan import RULES, Report, output, read_project, scan
 
 FILE = "kavach-record.json"
+FINE = ("held", "ok")
+OLD = 30  # days after which a test says little, because a model can change and keep its name
 QUESTIONS = [
     {
         "id": "purpose",
@@ -89,12 +94,11 @@ def answer(folder: Path, answers: dict[str, str]) -> None:
 
 def tested(folder: Path, url: str, results: list) -> None:
     record = load(folder)
-    record["test"] = {"url": url, "when": _now(), "results": [asdict(r) for r in results]}
+    good = {r["name"] for r in record["test"].get("results", []) if r["verdict"] in FINE}
+    worse = [r.name for r in results if r.verdict == "got through" and r.name in good]
+    found = [asdict(r) for r in results]
+    record["test"] = {"url": url, "when": _now(), "results": found, "worse": worse}
     save(folder, record)
-
-
-def _now() -> str:
-    return datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
 
 
 def fingerprint(folder: Path, report: Report, record: dict) -> str:
@@ -110,6 +114,24 @@ def fingerprint(folder: Path, report: Report, record: dict) -> str:
     return hashlib.sha256(json.dumps(seen, sort_keys=True).encode()).hexdigest()
 
 
+def _parts(folder: Path, record: dict) -> dict[str, str]:
+    """A short mark for each thing that was signed, to say later what is different."""
+    parts = {p: text for p, text in read_project(folder).items() if p != FILE}
+    parts |= {"people's answers": record["answers"], "the test results": record["test"]}
+    return {
+        name: hashlib.sha256(json.dumps(part, sort_keys=True).encode()).hexdigest()[:12]
+        for name, part in parts.items()
+    }
+
+
+def differs(folder: Path, record: dict) -> list[str]:
+    before = record["signed"].get("parts")
+    if not isinstance(before, dict):
+        return []
+    now = _parts(folder, record)
+    return sorted(name for name in before.keys() | now.keys() if before.get(name) != now.get(name))
+
+
 def _seal(home: Path, signed: dict) -> str:
     file = home / "sign.key"
     if not file.exists():
@@ -119,15 +141,33 @@ def _seal(home: Path, signed: dict) -> str:
     return hmac.new(file.read_bytes(), text.encode(), hashlib.sha256).hexdigest()
 
 
-def still_open(report: Report, record: dict) -> list[str]:
+def _age(when: str) -> int:
+    try:
+        then = datetime.strptime(when, "%Y-%m-%d %H:%M UTC").replace(tzinfo=UTC)
+    except ValueError:
+        return 0
+    return (datetime.now(UTC) - then).days
+
+
+def moved(folder: Path, home: Path, when: str) -> list[str]:
+    """Models that changed since then, for an app that runs behind Kavach."""
+    return drift.since(home, f"app|{slug(folder.resolve().name)}", when) if when else []
+
+
+def still_open(report: Report, record: dict, models: list[str] | None = None) -> list[str]:
     """What a reader would ask about, in the order to do it."""
     results = record["test"].get("results", [])
     failed = sum(r["verdict"] == "got through" for r in results)
     unanswered = sum(not record["answers"].get(q["id"]) for q in QUESTIONS)
-    count = len(report.blocking)
+    count, days = len(report.blocking), _age(record["test"].get("when", "")) if results else 0
     steps = [
         (count, f"Fix {count} {'problem' if count == 1 else 'problems'} in the code"),
         (not results, "Test the running app"),
+        (models, f"Test the running app again: {'; '.join(models or [])}"),
+        (
+            days > OLD and not models,
+            f"Test the running app again: the last test is {days} days old",
+        ),
         (failed, f"Fix {failed} failed {'test' if failed == 1 else 'tests'} of the running app"),
         (unanswered, f"Answer {unanswered} {'question' if unanswered == 1 else 'questions'}"),
     ]
@@ -139,11 +179,13 @@ def sign(folder: Path, home: Path, report: Report, name: str, note: str) -> str 
     record = load(folder)
     if not name.strip():
         return "Type your name to sign."
-    if still_open(report, record) and not note.strip():
+    models = moved(folder, home, record["test"].get("when", ""))
+    if still_open(report, record, models) and not note.strip():
         return "Some things are still open. Say why it may be released anyway."
     signed = {"name": name.strip()[:200], "when": _now(), "note": note.strip()[:2000]}
     signed["print"] = fingerprint(folder, report, record)
-    record["signed"] = {**signed, "seal": _seal(home, signed)}
+    seal, parts = _seal(home, signed), _parts(folder, record)
+    record["signed"] = {**signed, "seal": seal, "parts": parts}
     save(folder, record)
     return None
 
@@ -155,7 +197,8 @@ def signature(folder: Path, report: Report, record: dict, home: Path) -> str:
         return "none"
     if not hmac.compare_digest(str(signed.get("seal", "")), _seal(home, signed)):
         return "broken"
-    return "valid" if signed["print"] == fingerprint(folder, report, record) else "changed"
+    same = signed["print"] == fingerprint(folder, report, record)
+    return "valid" if same and not moved(folder, home, signed["when"]) else "changed"
 
 
 def evidence(report: Report, record: dict, policy: Policy) -> list[dict]:
@@ -190,13 +233,19 @@ def look(folder: Path, home: Path, policy: Policy) -> dict:
     """Everything the window shows for one project, and the report as a page."""
     report, record = scan(read_project(folder), policy), load(folder)
     state = signature(folder, report, record, home)
+    models = moved(folder, home, record["test"].get("when", ""))
+    since = []
+    if state == "changed":
+        since = [*moved(folder, home, record["signed"]["when"]), *differs(folder, record)]
+    record["signed"].pop("parts", None)  # only needed to work out the line above
     return {
         **record,
+        "since": since,
         "questions": QUESTIONS,
-        "open": still_open(report, record),
+        "open": still_open(report, record, models),
         "signature": state,
         "laws": evidence(report, record, policy),
-        "html": page(report, record, policy, folder.resolve().name, state),
+        "html": page(report, record, policy, folder.resolve().name, state, models, since),
     }
 
 
@@ -208,7 +257,15 @@ _SIGNED = {
 }
 
 
-def page(report: Report, record: dict, policy: Policy, project: str, state: str) -> str:
+def page(
+    report: Report,
+    record: dict,
+    policy: Policy,
+    project: str,
+    state: str,
+    models: list[str],
+    since: list[str],
+) -> str:
     def table(rows) -> str:
         cells = ("".join(f"<td>{escape(str(c))}</td>" for c in row) for row in rows)
         return f"<table>{''.join(f'<tr>{row}</tr>' for row in cells)}</table>"
@@ -216,7 +273,9 @@ def page(report: Report, record: dict, policy: Policy, project: str, state: str)
     signed, test = record["signed"], record["test"]
     line = _SIGNED[state].format(name=signed.get("name", ""), when=signed.get("when", ""))
     note = f"<p>Reason for open points: {escape(signed['note'])}</p>" if signed.get("note") else ""
-    left = still_open(report, record)
+    if since:
+        note += f"<p>What changed: {escape(', '.join(since[:20]))}.</p>"
+    left = still_open(report, record, models)
     parts = [
         f"<h2>Sign-off</h2><p>{escape(line)}</p>{note}",
         f"<p>Still open: {escape('; '.join(left))}.</p>" if left else "<p>Nothing is open.</p>",

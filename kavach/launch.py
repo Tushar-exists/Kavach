@@ -3,6 +3,7 @@
 import difflib
 import json
 import os
+import re
 import secrets
 import shutil
 import signal
@@ -15,6 +16,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from . import VERSION
+from .apps import slug
 from .keys import Keys
 from .policy import approved
 
@@ -192,3 +194,97 @@ def run(agent: str, given: list[str]) -> int:
     finally:
         if session:
             keys.remove(session)
+
+
+# What the libraries of the two providers, and most that build on them, look for.
+_ADDRESSES = {
+    "openai": ("OPENAI_BASE_URL", "OPENAI_API_BASE"),
+    "anthropic": ("ANTHROPIC_BASE_URL",),
+}
+
+
+def _own_addresses(folder: Path) -> dict[str, str]:
+    """Someone whose app already uses another provider keeps it: Kavach goes in front of it."""
+    given = {}
+    for name in (".env", ".env.local"):
+        file = folder / name
+        for line in file.read_text("utf-8", errors="ignore").splitlines() if file.exists() else ():
+            key, _, value = line.removeprefix("export ").partition("=")
+            given[key.strip()] = value.strip().strip("\"'")
+    given |= os.environ
+    found = {}
+    for provider, names in _ADDRESSES.items():
+        address = next((given[n] for n in names if given.get(n)), "").rstrip("/")
+        if address and not address.startswith(ADDRESS):
+            found[provider] = address
+    return found
+
+
+def _usual_command(folder: Path) -> list[str]:
+    try:
+        scripts = json.loads((folder / "package.json").read_text("utf-8")).get("scripts", {})
+    except (OSError, ValueError, AttributeError):
+        return []
+    return next((["npm", "run", name] for name in ("dev", "start") if name in scripts), [])
+
+
+def protect(given: list[str]) -> int:
+    """`kavach run npm run dev`: starts someone's own app with its model behind Kavach."""
+    folder = Path.cwd()
+    command = given[1:] if given[:1] == ["--"] else given
+    command = command or _usual_command(folder)
+    if not command or command[0] in ("-h", "--help"):
+        print("Put it before what you usually type to start your app, such as:\n")
+        print("  kavach run npm run dev\n  kavach run python app.py")
+        return 0 if command else 2
+    program = shutil.which(command[0])
+    if program is None:
+        print(f"There's no program called {command[0]}.")
+        return 1
+    if start() and sys.stdout.isatty():
+        _call("/api/open", "POST")
+    name, file = slug(folder.name), HOME / "apps.json"
+    try:
+        apps = json.loads(file.read_text("utf-8"))
+    except (OSError, ValueError):
+        apps = {}
+    apps[name] = _own_addresses(folder)
+    file.write_text(json.dumps(apps, indent=1), encoding="utf-8")
+    here = f"{ADDRESS}/app/{name}"
+    env = {**os.environ, "ANTHROPIC_BASE_URL": here}
+    env |= {variable: f"{here}/v1" for variable in _ADDRESSES["openai"]}
+    print(f"Kavach stands between {folder.name} and its model. See it work: kavach", flush=True)
+    for line in _around(folder):
+        print(line, flush=True)
+    signal.signal(signal.SIGINT, lambda *_: None)
+    return subprocess.call([program, *command[1:]], env=env)
+
+
+# An address written in the code wins over the one we set, and these providers have their own form.
+_ELSEWHERE = re.compile(
+    r"https://(?:api\.(?:openai|anthropic|groq|mistral|deepseek|x|together)\.(?:com|ai|xyz)"
+    r"|openrouter\.ai|generativelanguage\.googleapis\.com)\b"
+    r"|\bgenai\.Client\(|\bGoogleGenerativeAI\(|\bGoogleGenAI\(|\bGroq\(|\bMistral\("
+    r"|@ai-sdk/(?!openai\b|anthropic\b|react\b|vue\b|svelte\b|provider)[\w-]+"
+)
+
+
+def _around(folder: Path) -> list[str]:
+    """Calls that never reach Kavach. Saying nothing would look like safety."""
+    from .scan import read_project
+
+    places = [
+        f"{path}:{number}"
+        for path, text in read_project(folder).items()
+        if path.endswith((".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte"))
+        for number, line in enumerate(text.splitlines(), 1)
+        if _ELSEWHERE.search(line) and "_BASE_URL" not in line  # a spare, used without ours
+    ]
+    if not places:
+        return []
+    shown = ", ".join(places[:3]) + (f" and {len(places) - 3} more" if len(places) > 3 else "")
+    return [
+        f"Not covered yet: {shown}",
+        "These calls go straight to a provider. Use the OpenAI or Anthropic library without an "
+        "address in the code, and Kavach covers them.",
+    ]

@@ -3,6 +3,8 @@ import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from . import spoken
+
 # Verhoeff checksum tables.
 _D = [
     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
@@ -101,22 +103,11 @@ _IN_CONTEXT = re.compile(
     r"(?P<line>(?=\S*\d)[^\s\"'`$<>(){}\[\],;]{8,})[ \t]*(?:\#.*)?$",
     re.M,
 )
-# An OTP is only four to eight digits, so the word beside it gives it away. PIN alone isn't enough,
-# because a PIN code is a place in India.
-_CODE_WORD = (
-    r"(?:\b(?:otp|o\.t\.p\.?|one[- ]time (?:password|code|pin)|verification code|cvv2?|cvc|m-?pin"
-    r"|(?:upi|atm|card|debit|credit|secret|my|mera)[- ]pin)\b(?!\s*code)"
-    r"|ओटीपी|ओ\.टी\.पी|सीवीवी|यूपीआई पिन|एटीएम पिन|ওটিপি|সিভিভি|ઓટીપી|ਓਟੀਪੀ"
-    r"|ஓடிபி|ஓ\.டி\.பி|ఓటీపీ|ಒಟಿಪಿ|ഒടിപി|ଓଟିପି)"
-)
-_SPLIT = r"\d{3}[ -]\d{3}"
-_NEAR = r"[^\d\n.?!।<>]{0,24}?"
+# "482913 is your OTP". When the word comes first, spoken.py finds the value.
 _OTP = re.compile(
-    rf"(?i:{_CODE_WORD}){_NEAR}(?<![\d.,/-])(?P<after>{_SPLIT}|\d{{3,8}})(?![\d%]|[.,/-]\d)"
-    r"(?!\s*(?:min|sec|hour|day|rupee|rs|मिनट|दिन|digit|अंक|times|attempt))"
-    rf"|(?<![\d.,/-])(?P<before>{_SPLIT}|\d{{4,8}})(?![\d.,/-])"
-    rf"\s*(?:is|=|-|:|hai|है)\s*(?:your|the|my|mera|aapka|आपका|मेरा)?\s*[\w ]{{0,20}}?"
-    rf"(?i:{_CODE_WORD})",
+    r"(?<![\w.,/-])(?P<before>\d{3}[ -]\d{3}|\d{4,8})(?![\w.,/-])\s*(?:is|=|-|:|hai|है)\s*"
+    r"(?:your|the|my|mera|aapka|आपका|मेरा)?\s*[\w ]{0,20}?"
+    r"(?i:\b(?:otp|one[- ]time (?:password|code|pin)|verification code|cvv|m?pin)\b|ओटीपी)"
 )
 # Earlier kinds claim their span first.
 _PATTERNS = [
@@ -181,6 +172,10 @@ def find(text: str, kinds) -> list[Match]:
             start, end = m.span("quoted" if m.lastgroup == "mark" else m.lastgroup or 0)
             if any(used[start:end]):
                 continue
+            used[start:end] = b"\1" * (end - start)
+            taken.append(Match(kind, start, end))
+    for kind, start, end in spoken.find(plain) if {"otp", "secret"} & set(kinds) else ():
+        if kind in kinds and not any(used[start:end]):
             used[start:end] = b"\1" * (end - start)
             taken.append(Match(kind, start, end))
     return sorted((t for t in taken if t.kind in kinds), key=lambda t: t.start)

@@ -45,6 +45,7 @@ class Judged:
     personal_data: tuple[Kind, ...] = ()
     given: tuple[str, ...] = ()  # arguments the user is known to have supplied
     by_you: bool = False  # a person answered
+    seconds: float = 0  # how long they took
 
 
 def name_and_arguments(call: dict) -> tuple[str, str]:

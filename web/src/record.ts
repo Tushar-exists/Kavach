@@ -7,11 +7,12 @@ export interface Law { name: string; status: string; clauses: { clause: string; 
 /** What people and tests said about a project. It is kept in the project's folder. */
 export interface Governance {
   answers: Record<string, string>;
-  test: { url?: string; when?: string; results?: Result[] };
+  test: { url?: string; when?: string; results?: Result[]; worse?: string[] };
   signed: { name?: string; when?: string; note?: string };
   signature: "none" | "valid" | "changed" | "broken";
   questions: Question[];
   open: string[];
+  since: string[];
   laws: Law[];
   html: string;
 }

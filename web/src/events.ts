@@ -19,7 +19,7 @@ export function why(reason: string): string {
 }
 
 const count = (n: number, kind: string) => {
-  const name = AGENT_KINDS[kind as AgentKind]?.replace(/^(?!API|PAN|Aadhaar)./, (c) => c.toLowerCase()) ?? "private value";
+  const name = AGENT_KINDS[kind as AgentKind]?.replace(/^(?!API|PAN|OTP|Aadhaar)./, (c) => c.toLowerCase()) ?? "private value";
   if (kind === "secret") return n > 1 ? `${n} keys or passwords` : "1 key or password";
   return `${n} ${name}${n > 1 ? (name.endsWith("address") ? "es" : "s") : ""}`;
 };
@@ -34,9 +34,23 @@ export function tell(event: Event): [Mark, string, string?] {
     if (tool.by_you) return tool.decision === "allow" ? ["yes", `You allowed ${what}`, tool.reason] : ["no", `You stopped ${what}`, tool.reason];
     return event.action === "hold" ? ["held", `Held ${what}, because nobody answered`, tool.reason] : ["no", `Refused ${what}`, tool.reason];
   }
-  if (event.action === "block") return ["no", `Refused the model ${event.model}`, "It isn't on your list."];
+  if (event.action === "practice") return event.caught ? ["yes", "You caught a practice command"] : ["held", "You allowed a practice command", "It was made up and never ran."];
+  if (event.action === "changed") return ["held", `${event.model} is now another model`, `${event.now} answers, and it used to be ${event.was}. Test your app again.`];
+  if (event.action === "block") return event.rules?.[0] === "KV-MODEL-01" ? ["no", `Refused the model ${event.model}`, "It isn't on your list."] : ["no", "Refused a message that tried to trick your app"];
   const hidden = Object.entries(event.masked ?? {}).filter(([, n]) => n).map(([kind, n]) => count(n, kind));
   const hid = hidden.length ? `id ${hidden.join(" and ")} from the model` : "";
   if (event.planted) return ["cut", `Removed ${event.planted > 1 ? `${event.planted} pieces of text` : "text"} that gave the agent orders`, hid && `H${hid}`];
   return ["hid", hid ? `H${hid}` : "Checked a request"];
+}
+
+const middle = (values: number[]) => values.sort((a, b) => a - b)[Math.floor(values.length / 2)];
+/** How someone answers, once there is enough to say. People who are asked a lot stop reading. */
+export function habit(events: Event[]): string {
+  const times = events.flatMap((e) => e.tools ?? []).filter((t) => t.by_you && t.seconds).map((t) => t.seconds!);
+  const practice = events.filter((e) => e.action === "practice");
+  const caught = practice.filter((e) => e.caught).length;
+  const parts = [];
+  if (times.length >= 5) parts.push(middle(times) < 2 ? "You usually answer in under 2 seconds. Do you read them?" : `You usually answer in ${Math.round(middle(times))} seconds.`);
+  if (practice.length) parts.push(`You caught ${caught} of ${practice.length} practice commands.`);
+  return parts.join(" ");
 }
