@@ -1,6 +1,6 @@
 import type { Files } from "./types";
 
-const WANTED = /\.(py|ipynb|jsx?|tsx?|mjs|ya?ml|toml|json|env|ini|cfg|csv|txt|sh|md)$|(^|\/)(\.env[\w.]*|Dockerfile[\w.]*|Jenkinsfile)$/;
+const WANTED = /\.(py|ipynb|jsx?|tsx?|mjs|ya?ml|toml|json|env|ini|cfg|csv|txt|sh|md|mdc)$|(^|\/)(\.env[\w.]*|Dockerfile[\w.]*|Jenkinsfile|\.(cursor|windsurf|cline)rules)$/;
 const SKIPPED = /(^|\/)(\.git|node_modules|\.?venv|dist|build|__pycache__|vendor|site)\/|\.min\.js$|-lock\.json$|\.lock$/;
 const MAX_FILES = 800;
 const MAX_BYTES = 400_000;

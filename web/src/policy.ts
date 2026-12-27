@@ -10,7 +10,7 @@ export const FRAMEWORKS: Record<
 > = catalogue as never;
 
 export const KINDS: Record<Kind, string> = {
-  aadhaar: "Aadhaar number", pan: "PAN", phone: "Phone number", email: "Email address", card: "Payment card",
+  aadhaar: "Aadhaar number", pan: "PAN", phone: "Phone number", email: "Email address", card: "Payment card", ssn: "US Social Security number", iban: "IBAN", otp: "OTP, PIN or CVV",
 };
 export const AGENT_KINDS: Record<AgentKind, string> = { secret: "Keys and passwords", ...KINDS };
 /** What Kavach can recognise in a command, however it is written. */
@@ -24,7 +24,7 @@ export const CHECKS: Record<string, string> = {
   prompt_leak: "System prompt leak", personal_data: "Personal data", model: "Model registry",
   limits: "Size limits", disclosure: "AI disclosure", custom: "Own rule", secret: "Exposed keys",
   gateway: "Gateway coverage", output_execution: "Output handling", model_supply: "Model files",
-  logging: "Logging", tools: "Agent tools", evaluation: "Evaluation",
+  logging: "Logging", tools: "Agent tools", evaluation: "Evaluation", oversight: "Human oversight",
 };
 
 export const START: string = start;
@@ -54,6 +54,9 @@ export function read(text: string): Policy | null {
     hold: raw.coding?.hold_commands ? list(raw.coding.hold_commands) : agent.hold_commands,
     risks: raw.coding?.ask_before ? list(raw.coding.ask_before) : agent.ask_before as Risk[],
     cut: raw.coding?.planted !== "ignore",
+    practice: raw.coding?.practice === true,
+    outside: raw.coding?.outside !== "allow",
+    daily: raw.spending?.daily_tokens ?? null,
   };
 }
 

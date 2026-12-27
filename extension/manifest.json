@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Kavach",
+  "version": "0.1.0",
+  "description": "Hides card numbers, passwords and other private details before you send them to an AI. Nothing leaves your computer.",
+  "content_scripts": [
+    {
+      "matches": ["https://chatgpt.com/*", "https://claude.ai/*", "https://gemini.google.com/*", "https://copilot.microsoft.com/*"],
+      "js": ["mask.js", "page.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

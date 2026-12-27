@@ -1,5 +1,6 @@
 import { Check, ChevronDown, Download, Plus, Trash2, Upload, X } from "lucide-react";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { short } from "../events";
 import { LIVE } from "../live";
 import { AGENT_KINDS, change, FRAMEWORKS, KINDS, RISKS, SEVERITIES, toggle } from "../policy";
 import type { AgentKind, Kind, Policy as PolicyValues, Project, Risk, ToolAction, ToolRule } from "../types";
@@ -59,6 +60,9 @@ function Forms({ policy, project, set }: { policy: PolicyValues; project: Projec
           <h3 className="mt-3 mb-2 text-soft">Your own commands. A star matches anything.</h3><Patterns values={policy.hold} label="Ask before this command" hint="npm publish" onChange={(values) => set(["coding", "hold_commands"], values)} />
         </Block>
         <Block title="Remove planted orders" note="Cuts the paragraph out of a page or file when it tries to give your agent orders." side={<Switch label="Remove planted orders" checked={policy.cut} onChange={() => set(["coding", "planted"], policy.cut ? "ignore" : "remove")} />} />
+        <Block title="Stay in the project" note="Asks you before an agent changes a file outside the folder it was started in." side={<Switch label="Stay in the project" checked={policy.outside} onChange={() => set(["coding", "outside"], policy.outside ? "allow" : "ask")} />} />
+        <Block title="Keep me sharp" note="Now and then, Kavach asks about a made-up dangerous command. It never runs, and you hear at once that it was practice." side={<Switch label="Keep me sharp" checked={policy.practice} onChange={() => set(["coding", "practice"], !policy.practice)} />} />
+        <Block title="Stop at a daily limit" note="For each agent and each app, so a stuck one can't use up your money overnight."><Choice label="Daily limit" options={limits(policy.daily)} value={String(policy.daily ?? 0)} onChange={(value) => set(["spending", "daily_tokens"], Number(value) || null)} /></Block>
       </div>
       <Row title="AI models" note={policy.allow.includes("*") && !policy.deny.length ? "Any model may be used" : `Only ${policy.allow.join(", ")}`}>
         <Block title="Allowed" note="For your agents and in your code. A star matches anything."><Patterns values={policy.allow} label="Allow a model" hint="gpt-5*" onChange={(values) => set(["models", "allow"], values.length ? values : ["*"])} /></Block>
@@ -70,8 +74,8 @@ function Forms({ policy, project, set }: { policy: PolicyValues; project: Projec
         ))}</ul></Block>
         <Block title="Stop a release at" note="This level or worse."><Choice label="Stop a release at" options={[...SEVERITIES].reverse().map((s) => [s, capital(s)] as const)} value={policy.failOn} onChange={(value) => set(["scan", "fail_on"], value)} /></Block>
       </Row>
-      <Row title="An AI product you build" note="For your own app, when it runs behind kavach serve">
-        <Block title="Its tools" note="A tool that isn't here waits for a person."><ul>{tools.map(([name, rule]) => (
+      <Row title="An AI product you build" note="For your own app, when you start it with kavach run">
+        <Block title="Its tools" note={tools.length ? "A tool that isn't here doesn't run." : "Every tool may run. To limit them, add rules under Edit as YAML."}><ul>{tools.map(([name, rule]) => (
           <li key={name} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2"><span><code className="font-medium">{name}</code>{rule.from_user?.length ? <span className="block text-[13px] text-soft">Only if the user typed "{rule.from_user.join('", "')}"</span> : null}</span>
             <Choice label={`Decision for ${name}`} options={[["allow", "Allow"], ["ask", "Ask"], ["deny", "Deny"]] as const} value={rule.action ?? "allow"} onChange={(action: ToolAction) => set(["tools", "rules", name], { ...rule, action })} /></li>
         ))}</ul></Block>
@@ -86,6 +90,9 @@ function Forms({ policy, project, set }: { policy: PolicyValues; project: Projec
     </div>
   );
 }
+
+/** A few sizes to pick from, and whatever the file says. */
+const limits = (now: number | null) => [...new Set([0, 1e6, 5e6, 20e6, now ?? 0])].sort((a, b) => a - b).map((n) => [String(n), n ? `${short(n)} tokens` : "No limit"] as const);
 
 function Patterns({ values, label, hint, onChange }: { values: string[]; label: string; hint: string; onChange: (values: string[]) => void }) {
   const [draft, setDraft] = useState("");

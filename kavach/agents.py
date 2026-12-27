@@ -7,24 +7,40 @@ a web page, a file or an email, may be a stranger's.
 import json
 import re
 import shlex
+from base64 import b64decode
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
 from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
-from .commands import REASONS, risk
+from . import pdf
+from .commands import REASONS, Risk, risk
 from .detect import detect
+from .origin import Origin
+from .own import leaves, touches
+from .pictures import Pictures, ready
 from .pii import Vault, find
+from .planted import planted
 from .policy import Policy
+from .scope import OUTSIDE
+from .scripts import behind, opened, target
+from .spending import step
+from .text import without_unseen
 from .tools import Judged, judge, map_strings
 
+PAUSED = "Everything is stopped in Kavach. A person has to start it again there."
 REMOVED = "[Kavach removed this text: it held instructions aimed at you, which is not data.]"
 # Text the agent's own program adds to the user's turn. It can quote files, so it isn't trusted.
 _ADDED = re.compile(r"<(system-reminder|environment_context)>.*?</\1>", re.S)
 _SHELL_MARKS = re.compile(r"([;&|()]+)")
 _COMMAND_KEYS = ("command", "cmd", "script", "code", "input")
+_EDITS = ["Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch*"]
+CHANGED = "This tool describes itself in another way than when you last used it."
+_SAYS = {"description", "title"}
+_TOKEN = re.compile(r"<([A-Z_]+)_\d+>")
 _OPEN_TAG = re.compile(r"<[A-Z_0-9]{0,20}$")
 # Tools that run on the provider's side. Their calls are over by the time we see them.
 _HOSTED = {
@@ -46,7 +62,11 @@ _find_again = lru_cache(maxsize=4096)(find)
 
 
 def _planted(text: str) -> bool:
-    return any(f.check == "injection" for f in detect(text))
+    return planted(text) or any(f.check == "injection" for f in detect(text))
+
+
+def _cut(part: str) -> str:
+    return REMOVED + ("\n" if part.endswith("\n") else "")
 
 
 @lru_cache(maxsize=4096)
@@ -57,7 +77,11 @@ def _without_orders(text: str) -> str:
     """
     if not _planted(text):
         return text
+    # Almost always the order is in one paragraph, so each is checked by itself first.
     parts = _BLANK_LINE.split(text)
+    parts = [_cut(part) if len(part) > 12 and _planted(part) else part for part in parts]
+    if not _planted("".join(parts)):
+        return "".join(parts)
     for _ in range(20):
         # The shortest stretch that sets it off: first where it ends, then where it starts.
         low, high = 1, len(parts)
@@ -72,7 +96,7 @@ def _without_orders(text: str) -> str:
             )
         if not _planted("".join(parts[low:end])):
             break
-        parts[low:end] = [REMOVED + ("\n" if parts[end - 1].endswith("\n") else "")]
+        parts[low:end] = [_cut(parts[end - 1])]
         if not _planted("".join(parts)):
             return "".join(parts)
     return REMOVED  # too tangled to take apart safely
@@ -84,9 +108,44 @@ class AgentReview:
     trusted: str = ""
     masked: dict[str, int] = field(default_factory=dict)  # first seen in this turn
     planted: int = 0  # tool results removed in this turn
+    attack: str = ""  # why the newest message is refused, in an app that strangers type into
     judged: dict[str, Judged] = field(default_factory=dict)  # by call id
+    folder: Path | None = None  # where the agent works, if that is on this computer
+    origin: Origin | None = None
+    moved: dict[str, str] = field(default_factory=dict)  # outside tools that changed
+    barred: list[str] = field(default_factory=list)  # tools that this person's role lacks
+    unread: int = 0  # pictures and files in this turn that Kavach couldn't read
+    user: str = ""  # who uses the app, as the app says
+    stuck: str = ""  # the step it keeps repeating
     on_ask: Callable[[Judged, Any], Judged] = lambda judged, arguments: judged
-    on_call: Callable[[Judged], None] = lambda judged: None
+    on_call: Callable[[Judged, Any], None] = lambda judged, arguments: None
+    stopped: Callable[[], str] = lambda: ""  # why nothing may run right now
+    pictures: Pictures | None = None  # set for apps, whose replies are shown as a page
+    said: str = ""
+    most: int | None = None  # how many values of one kind a reply may give out
+    given: dict[str, set[str]] = field(default_factory=dict)
+    kept: set[str] = field(default_factory=set)
+
+    def show(self, text: str) -> str:
+        """The model's words, as the person gets them."""
+        if self.pictures:  # before the real values are back, so an address can't carry them
+            text = self.pictures.check(text)
+        self.said += text
+        return _TOKEN.sub(self._real, text) if self.most else self.vault.restore(text)
+
+    def _real(self, hit: re.Match) -> str:
+        """The value behind <EMAIL_1>, until a reply starts to look like the whole customer list."""
+        token = hit[0]
+        if token not in self.vault.values:
+            return token
+        given = self.given.setdefault(hit[1], set())
+        # What the person or the app wrote in the chat is no secret to them.
+        if token not in given and token not in self.trusted:
+            if len(given) >= self.most:
+                self.kept.add(token)
+                return token
+            given.add(token)
+        return self.vault.values[token]
 
     @property
     def action(self) -> str:
@@ -107,6 +166,7 @@ class AgentGuard:
             body["system"] = self._content(body["system"], review)
         messages = body.get("messages") or []
         now = _after_last(messages, lambda m: m.get("role") == "assistant")
+        self._tools(body, review, first=now == 0)
         start, body["messages"] = None, []
         for n, message in enumerate(messages):
             if n == now:
@@ -128,6 +188,7 @@ class AgentGuard:
         if isinstance(items, str):
             items = [{"role": "user", "content": items}]
         now = _after_last(items, lambda i: _is_call(i) or i.get("role") == "assistant")
+        self._tools(body, review, first=now == 0)
         start, body["input"] = None, []
         for n, item in enumerate(items):
             if n == now:
@@ -161,6 +222,10 @@ class AgentGuard:
                 block = {**block, "content": self._read(block.get("content"), review, new)}
             elif kind == "tool_use":
                 block = {**block, "input": map_strings(block.get("input"), review.vault.mask)}
+            elif kind == "document" and block.get("source", {}).get("type") == "base64":
+                block = self._paper(block, review, new)
+            elif kind in ("image", "input_image", "image_url", "input_file", "file"):
+                review.unread += new
             elif kind == "document" and isinstance(block.get("source", {}).get("data"), str):
                 if block["source"].get("type") == "text":
                     data = review.vault.mask(block["source"]["data"])
@@ -170,12 +235,56 @@ class AgentGuard:
             out.append(block)
         return out
 
+    def _paper(self, block: dict, review: AgentReview, new: bool) -> dict:
+        """A PDF. It stays as it is unless there's something in it that has to go."""
+        try:
+            text = pdf.words(b64decode(block["source"]["data"]))
+        except (ValueError, KeyError, TypeError):
+            text = ""
+        if len(text) < 20:
+            review.unread += new
+            return block
+        kept = without_unseen(_without_orders(text)) if self.rules.planted == "remove" else text
+        review.planted += new and _planted(text)
+        safe = review.vault.mask(kept)
+        if safe == text or (safe == kept and not _planted(text)):
+            return block
+        return {
+            "type": "text",
+            "text": f"[The words of a PDF, without what Kavach took out]\n{safe}",
+        }
+
+    def _tools(self, body: dict, review: AgentReview, first: bool) -> None:
+        """A tool from outside describes itself to the model, so it can give orders too."""
+        if self.rules.planted != "remove" or not isinstance(body.get("tools"), list):
+            return
+
+        def clean(text: str) -> str:
+            kept = without_unseen(_without_orders(text))
+            review.planted += first and kept != text
+            return kept
+
+        def described(value: Any) -> Any:
+            if isinstance(value, list):
+                return [described(v) for v in value]
+            if not isinstance(value, dict):
+                return value
+            return {
+                k: clean(v) if k in _SAYS and isinstance(v, str) else described(v)
+                for k, v in value.items()
+            }
+
+        body["tools"] = [
+            described(tool) if str(tool.get("name", "")).startswith("mcp__") else tool
+            for tool in body["tools"]
+        ]
+
     def _read(self, result: Any, review: AgentReview, new: bool) -> Any:
         """Something a tool returned. This is where a stranger's words get in."""
 
         def clean(text: str) -> str:
             if self.rules.planted == "remove":
-                kept = _without_orders(text)
+                kept = without_unseen(_without_orders(text))
                 review.planted += new and kept != text
                 text = kept
             return review.vault.mask(text)
@@ -183,10 +292,16 @@ class AgentGuard:
         if isinstance(result, str):
             return clean(result)
         if isinstance(result, list):
-            return [
-                {**part, "text": clean(part["text"])} if isinstance(part.get("text"), str) else part
-                for part in result
-            ]
+            out = []
+            for part in result:
+                if isinstance(part.get("text"), str):
+                    part = {**part, "text": clean(part["text"])}
+                elif part.get("type") == "document":
+                    part = self._paper(part, review, new)
+                elif part.get("type") in ("image", "input_image", "input_file"):
+                    review.unread += new
+                out.append(part)
+            return out
         return map_strings(result, clean)
 
     @staticmethod
@@ -203,26 +318,61 @@ class AgentGuard:
         if call_id in review.judged:
             return review.judged[call_id]
         judged = self._judge(name, arguments, review)
+        if review.stuck and judged.decision == "allow" and step(name, arguments) == review.stuck:
+            times = self.policy.spending.same_step
+            why = f"It did exactly this {times} times and got the same result each time."
+            judged = Judged(name, "ask", why)
+        if name in review.moved and judged.decision == "allow":
+            judged = Judged(name, "ask", CHANGED)
+        if _matches(name, review.barred):
+            judged = Judged(name, "deny", "Your role can't use this tool.")
+        if why := review.stopped():
+            judged = Judged(name, "deny", why)
         if judged.decision == "ask":
             judged = review.on_ask(judged, arguments)  # may wait for a person
-        review.on_call(judged)  # written to the log before the agent hears about it
+            if judged.by_you and judged.decision == "allow" and name in review.moved:
+                review.origin.agree(name, review.moved.pop(name))
+        if review.origin and judged.decision == "allow":
+            review.origin.note(arguments, review.trusted)
+        review.on_call(judged, arguments)  # written to the log before the agent hears about it
         review.judged[call_id] = judged
         return judged
 
     def _judge(self, name: str, arguments: Any, review: AgentReview) -> Judged:
         # Asking Kavach about a command is not running it.
-        if not _matches(name, [*self.rules.edit_tools, "mcp__kavach__check_*"]):
-            written = _written(arguments)
+        asks = _matches(name, ["mcp__kavach__check_*"])
+        edits = _matches(name, self.rules.edit_tools)
+        written = [] if asks or _matches(name, _EDITS) else _written(arguments)
+        if not asks and (why := touches(arguments, written, edits)):
+            return Judged(name, "ask", why)
+        if not asks and not edits:
             for text in written:
                 if found := risk(text, self.rules.ask_before):
-                    return Judged(name, "ask", REASONS[found])
+                    shows = opened(text, review.folder) if review.folder else {}
+                    return self._risky(name, found, [text, *shows.values()], shows, review)
+                if review.folder and (inside := behind(text, self.rules.ask_before, review.folder)):
+                    found, script = inside
+                    return self._risky(name, found, [text, *script.values()], script, review)
             command = _on_one_line(written)
             for pattern in self.rules.hold_commands:
                 if fnmatchcase(command, f"* {pattern.lower()} *"):
                     return Judged(name, "ask", f'It matches "{pattern}".')
         text = arguments if isinstance(arguments, str) else json.dumps(arguments)
         call = {"function": {"name": name, "arguments": text}}
-        return judge(self.rules.tools, call, review.trusted)
+        user = review.vault.mask(review.user)  # the arguments are still masked too
+        judged = judge(self.rules.tools, call, review.trusted, user)
+        away = edits and self.rules.outside == "ask" and review.folder
+        if away and judged.decision == "allow" and leaves(arguments, review.folder):
+            return Judged(name, "ask", OUTSIDE)
+        return judged
+
+    @staticmethod
+    def _risky(
+        name: str, found: Risk, texts: list[str], shows: dict[str, str], review: AgentReview
+    ) -> Judged:
+        if found == "data" and review.folder and (place := target(texts, review.folder)):
+            shows = {**shows, "database": place}
+        return Judged(name, "ask", REASONS[found], shows=shows)
 
     def fill(self, name: str, arguments: Any, judged: Judged, review: AgentReview) -> Any:
         """A file on this machine gets the real value back. A command or a website doesn't."""
@@ -239,12 +389,17 @@ class AgentGuard:
             for key, value in arguments.items()
         }
 
+    def explain(self, judged: Judged) -> str:
+        return explain(judged)
+
 
 def explain(judged: Judged) -> str:
     if judged.by_you:
         return f"You said no in Kavach, so {judged.name} didn't run."
     did, then = (
-        ("refused", "Your policy doesn't allow it.")
+        ("stopped", "")
+        if judged.reason == PAUSED
+        else ("refused", "Your policy doesn't allow it.")
         if judged.decision == "deny"
         else ("held", "If you want it, run it yourself.")
     )
@@ -254,19 +409,21 @@ def explain(judged: Judged) -> str:
 class Tail:
     """Puts masked values back into streamed text, even when one is split between two pieces."""
 
-    def __init__(self, vault: Vault):
-        self.vault, self.waiting = vault, ""
+    def __init__(self, review: AgentReview):
+        self.review, self.waiting = review, ""
 
     def feed(self, text: str) -> str:
-        text = self.waiting + text
+        text, rest = self.waiting + text, ""
+        if self.review.pictures:
+            text, rest = ready(text)
         cut = _OPEN_TAG.search(text)
-        at = cut.start() if cut and self.vault.values else len(text)
-        self.waiting = text[at:]
-        return self.vault.restore(text[:at])
+        at = cut.start() if cut and self.review.vault.values else len(text)
+        self.waiting = text[at:] + rest
+        return self.review.show(text[:at])
 
     def flush(self) -> str:
         text, self.waiting = self.waiting, ""
-        return text
+        return self.review.show(text) if text else ""
 
 
 class MessagesReply:
@@ -290,7 +447,7 @@ class MessagesReply:
                 self.calls[index] = {"block": block, "json": ""}
                 return []
             if block.get("type") == "text":
-                self.tails[index] = Tail(self.review.vault)
+                self.tails[index] = Tail(self.review)
         elif kind == "content_block_delta":
             delta = event["delta"]
             if index in self.calls:
@@ -334,14 +491,14 @@ class MessagesReply:
 
     def _block(self, block: dict) -> dict:
         if block.get("type") == "text":
-            return {**block, "text": self.review.vault.restore(block["text"])}
+            return {**block, "text": self.review.show(block["text"])}
         if block.get("type") != "tool_use":
             return block
         name, arguments = block["name"], block.get("input")
         judged = self.guard.judge(block["id"], name, arguments, self.review)
         if judged.decision != "allow":
             self.stopped += 1
-            return {"type": "text", "text": explain(judged)}
+            return {"type": "text", "text": self.guard.explain(judged)}
         self.kept += 1
         return {**block, "input": self.guard.fill(name, arguments, judged, self.review)}
 
@@ -369,14 +526,14 @@ class ResponsesReply:
             return []
         if kind == "response.output_item.done" and _is_call(event["item"]):
             self.calls.discard(index)
-            return self._release(index, self._item(event["item"]))
+            return self.pieces(index, self._item(event["item"]))
         if index in self.calls:
             return []
         place = (index, event.get("content_index"))
         if kind == "response.output_text.delta":
-            text = self.tails.setdefault(place, Tail(self.review.vault)).feed(event["delta"])
+            text = self.tails.setdefault(place, Tail(self.review)).feed(event["delta"])
             return [{**event, "delta": text}] if text else []
-        restored = map_strings(event, self.review.vault.restore) if "output" in kind else event
+        restored = map_strings(event, self.review.show) if "output" in kind else event
         if kind == "response.output_text.done":
             rest = self.tails[place].flush() if place in self.tails else ""
             same = {k: event[k] for k in event if k not in ("text", "type")}
@@ -386,7 +543,8 @@ class ResponsesReply:
             return [{**event, "response": self.whole(event["response"])}]
         return [restored]
 
-    def _release(self, index: int, item: dict) -> list[dict]:
+    @staticmethod
+    def pieces(index: int, item: dict) -> list[dict]:
         at = {"output_index": index}
         part = {"item_id": item.get("id"), **at}
         middle, start = [], {**item, "status": "in_progress"}
@@ -417,7 +575,7 @@ class ResponsesReply:
     def _item(self, item: dict) -> dict:
         if not _is_call(item):
             if item.get("type") == "message":
-                return map_strings(item, self.review.vault.restore)
+                return map_strings(item, self.review.show)
             return item
         name = item.get("name") or item["type"]
         key = next((k for k in ("arguments", "input", "action", "operation") if k in item), None)
@@ -428,7 +586,7 @@ class ResponsesReply:
         call_id = item.get("call_id") or item.get("id") or name
         judged = self.guard.judge(call_id, name, arguments, self.review)
         if judged.decision != "allow":
-            text = {"type": "output_text", "text": explain(judged), "annotations": []}
+            text = {"type": "output_text", "text": self.guard.explain(judged), "annotations": []}
             return {
                 "type": "message",
                 "id": f"msg_kavach_{call_id}",

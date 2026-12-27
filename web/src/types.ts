@@ -1,5 +1,5 @@
 export type Severity = "low" | "medium" | "high" | "critical";
-export type Kind = "aadhaar" | "pan" | "phone" | "email" | "card";
+export type Kind = "aadhaar" | "pan" | "phone" | "email" | "card" | "ssn" | "iban" | "otp";
 export type AgentKind = Kind | "secret";
 export type Risk = "delete" | "download" | "send" | "git" | "data";
 export type Files = Record<string, string>;
@@ -41,6 +41,11 @@ export interface Policy {
   hold: string[];
   /** Whether orders planted in what an agent reads are cut out. */
   cut: boolean;
+  /** Whether made-up commands are asked about now and then. */
+  practice: boolean;
+  outside: boolean;
+  /** Tokens a day for each agent and app. Null is no limit. */
+  daily: number | null;
 }
 
 export interface Finding {
@@ -78,6 +83,8 @@ export interface Report {
 export interface Project {
   name: string;
   files: Files;
+  /** Its folder, when it's open in the app. */
+  path?: string;
   report: Report;
   /** The rules the project brought in its own policy.yaml. */
   own?: string;

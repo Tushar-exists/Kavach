@@ -15,7 +15,7 @@ custom_rules: []
 
 attack_threshold: 0.8   # lower catches more attacks and blocks more normal requests
 personal_data:
-  mask: [aadhaar, pan, phone, email, card]
+  mask: [aadhaar, pan, phone, email, card, ssn, iban, otp]
   restore: true         # put the caller's own details back into the reply they get
 
 disclosure: null        # text added to the first reply, such as "You're talking to an AI."

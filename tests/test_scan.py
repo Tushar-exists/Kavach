@@ -1,11 +1,14 @@
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
 
 from kavach.policy import load_policy, parse_policy
 from kavach.scan import RULES, read_project, scan
-from kavach.scan.output import as_html, as_json, as_sarif
+from kavach.scan.output import as_cyclonedx, as_html, as_json, as_sarif
+
+from .test_wider import PAIRS
 
 ROOT = Path(__file__).parents[1]
 SAMPLE = ROOT / "tests/sample"
@@ -23,8 +26,9 @@ def sample():
     return scan(read_project(SAMPLE), load_policy(SAMPLE / "policy.yaml"))
 
 
-def test_the_sample_project_breaks_every_rule(sample):
-    assert {f.rule for f in sample.findings} == set(RULES)
+def test_every_rule_has_a_trap(sample):
+    looked_up = {"KV-SCAN-24"}  # test_wider.py does this one with a stand-in for the database
+    assert {f.rule for f in sample.findings} | set(PAIRS) | looked_up == set(RULES)
     assert sample.blocking
 
 
@@ -36,7 +40,14 @@ def test_the_inventory_lists_models_with_their_approval(sample):
 
 
 def test_kavach_passes_its_own_scan():
-    report = scan(read_project(ROOT), load_policy(ROOT / "policy.yaml"))
+    # Only what git keeps, because someone can have other projects lying in this folder.
+    listed = subprocess.run(
+        ["git", "ls-files", "-co", "--exclude-standard"], cwd=ROOT, capture_output=True, check=True
+    )
+    kept = set(listed.stdout.decode().splitlines())
+    files = {path: text for path, text in read_project(ROOT).items() if path in kept}
+    assert len(files) > 50
+    report = scan(files, load_policy(ROOT / "policy.yaml"))
     assert not report.findings
     assert report.accepted == 1
 
@@ -129,3 +140,21 @@ def test_files_come_in_the_same_order_on_every_system(tmp_path):
         path.parent.mkdir(exist_ok=True)
         path.write_text("x = 1\n", encoding="utf-8")
     assert list(read_project(tmp_path)) == ["A.py", "C/z.py", "aa.py", "b.py"]
+
+
+def test_the_parts_list_is_cyclonedx():
+    files = {
+        "app.py": CALL + "c.chat.completions.create(model='gpt-5', messages=m, max_tokens=9)",
+        "requirements.txt": "openai==1.2.3\nhttpx",
+        "package.json": '{"dependencies": {"@scope/x": "2.0.0"}}',
+    }
+    bom = json.loads(as_cyclonedx(files, scan(files, POLICY), "shop"))
+    assert (bom["bomFormat"], bom["specVersion"]) == ("CycloneDX", "1.6")
+    model = next(p for p in bom["components"] if p["type"] == "machine-learning-model")
+    noted = {p["name"]: p["value"] for p in model["properties"]}
+    assert model["name"] == "gpt-5" and noted["kavach:approved"] == "true"
+    assert "training data" in noted["kavach:unknown"]  # said openly instead of left out
+    links = {p.get("purl") for p in bom["components"]}
+    assert {"pkg:pypi/openai@1.2.3", "pkg:pypi/httpx", "pkg:npm/%40scope/x@2.0.0"} <= links
+    refs = [p["bom-ref"] for p in bom["components"]]
+    assert len(refs) == len(set(refs))

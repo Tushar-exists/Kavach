@@ -1,26 +1,31 @@
-import { Bell, Check, EyeOff, Hand, Scissors, X, type LucideIcon } from "lucide-react";
+import { Bell, Check, EyeOff, Hand, OctagonX, Play, Scissors, X, type LucideIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { AGENTS, last, tell, wants, why, type Mark } from "../events";
+import { AGENTS, habit, last, short, tell, wants, why, type Mark } from "../events";
 import { LIVE, type Agents as Live, type Event, type Waiting } from "../live";
 import { SPRING } from "../motion";
-import { Button, Command, INSTALL, RUN, PageHead } from "../ui";
+import { Button, capital, Command, INSTALL, RUN, PageHead } from "../ui";
 
-export default function Agents({ waiting, agents, events, answer }: Live) {
+export default function Agents({ waiting, agents, events, used, paused, answer, pause, undo }: Live) {
   const now = agents[0];
-  const start = <><Command>{`${RUN} claude`}</Command><p className="mt-3 text-soft">Run it in your project's folder. Claude Code opens as usual, and what it does shows up here. For Codex it's <code>{RUN} codex</code>.</p></>;
+  const [read, setRead] = useState("");
+  const missed = events.find((e) => e.action === "practice");
+  const lesson = missed && !missed.caught && missed.previous !== read && Date.now() - Date.parse(missed.time) < 600_000 ? missed : null;
+  const start = <><Command>{`${RUN} claude`}</Command><p className="mt-3 text-soft">Run it in your project's folder. Claude Code opens as usual, and what it does shows up here. For Codex it's <code>{RUN} codex</code>.</p><p className="mt-5 mb-2 font-medium">Built your own AI app?</p><Command>{`${RUN} run npm run dev`}</Command><p className="mt-3 text-soft">Put <code>{RUN} run</code> before what you usually type. Your code stays as it is.</p></>;
   return (
     <>
-      <PageHead title="Agents" note={!LIVE ? "This is an example. Press a button to see what happens." : now ? <span className="flex items-center gap-2"><i className="size-2 rounded-full bg-pass" />Guarding {AGENTS[now.agent] ?? now.agent}{now.folder && ` in ${last(now.folder)}`}</span> : undefined}>{LIVE && <Notify waiting={waiting} />}</PageHead>
-      {LIVE && !now && !events.length
+      <PageHead title="Agents" note={!LIVE ? "This is an example. Press a button to see what happens." : now ? <span className="flex items-center gap-2"><i className="size-2 rounded-full bg-pass" />Guarding {now.agent === "app" ? `your app ${now.folder}` : `${AGENTS[now.agent] ?? now.agent}${now.folder && ` in ${last(now.folder)}`}`}</span> : undefined}>{LIVE && <Notify waiting={waiting} />}{!paused && (!LIVE || now) && <Button icon={OctagonX} onClick={() => pause(true)}>Stop everything</Button>}</PageHead>
+      {LIVE && !now && !events.length && !waiting.length
         ? <section className="card max-w-[620px] p-7"><h2 className="mb-4 text-[19px] leading-7 font-semibold">Start your agent with Kavach</h2>{start}</section>
         : <>
           <div aria-live="assertive"><AnimatePresence mode="popLayout" initial={false}>
-            {waiting.map((call) => <Ask key={call.id} call={call} onAnswer={(allow) => answer(call.id, allow)} />)}
-            {!waiting.length && <motion.p key="calm" layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} className="flex items-center gap-3 rounded-[14px] bg-wash px-6 py-5"><Check size={18} className="shrink-0 text-pass" /><span><b className="font-medium">Nothing needs you.</b> <span className="text-soft">Risky steps wait here until you answer.</span></span></motion.p>}
+            {lesson && <motion.section key={lesson.previous} layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={SPRING} className="mb-3 flex flex-wrap items-center justify-between gap-4 rounded-[14px] bg-amber/15 px-6 py-5"><span><b className="block font-semibold">That one was practice, and you allowed it</b><span className="text-soft">Kavach made it up, so nothing ran. Look at the command itself before you allow the next one.</span></span><Button onClick={() => setRead(lesson.previous)}>Got it</Button></motion.section>}
+            {waiting.map((call) => <Ask key={call.id} call={call} onAnswer={(allow, longer) => answer(call.id, allow, longer)} />)}
+            {paused && <motion.section key="paused" layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={SPRING} className="flex flex-wrap items-center justify-between gap-4 rounded-[14px] bg-stop/8 px-6 py-5"><span className="flex items-center gap-3"><OctagonX size={20} className="shrink-0 text-stop" /><span><b className="block font-semibold">Everything is stopped</b><span className="text-soft">Agents can't reach their model or run anything new.</span></span></span><Button look="main" icon={Play} onClick={() => pause(false)}>Start again</Button></motion.section>}
+            {!paused && !waiting.length && <motion.p key="calm" layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} className="flex items-center gap-3 rounded-[14px] bg-wash px-6 py-5"><Check size={18} className="shrink-0 text-pass" /><span><b className="font-medium">Nothing needs you.</b> <span className="text-soft">Risky steps wait here until you answer.</span></span></motion.p>}
           </AnimatePresence></div>
-          <h2 className="mt-10 mb-3 text-[17px] leading-6 font-semibold">What Kavach did</h2>
-          {events.length ? <ul className="card overflow-hidden">{events.map((event) => <Line key={event.previous} event={event} />)}</ul> : <p className="text-soft">Nothing yet. Ordinary work passes through without a word.</p>}
+          <div className="mt-10 mb-3 flex flex-wrap items-baseline justify-between gap-x-6"><h2 className="text-[17px] leading-6 font-semibold">What Kavach did</h2><span className="text-[13px] text-soft">{[habit(events), used ? `${capital(short(used))} tokens today.` : ""].filter(Boolean).join(" ")}</span></div>
+          {events.length ? <ul className="card overflow-hidden">{events.map((event) => <Line key={event.previous} event={event} undo={undo} />)}</ul> : <p className="text-soft">Nothing yet. Ordinary work passes through without a word.</p>}
           {LIVE ? !now && <section className="mt-10 max-w-[620px]"><h2 className="mb-3 text-[17px] leading-6 font-semibold">Start an agent</h2>{start}</section>
             : <section id="install" className="mt-12 rounded-[18px] bg-wash p-7"><h2 className="text-[19px] leading-7 font-semibold">Use it with your own agent</h2><p className="mb-4 text-soft">You need Python 3.11 or newer. You stay signed in to Claude Code as you are.</p><div className="grid gap-2 [&>div]:bg-white"><Command>{INSTALL}</Command><Command>{`${RUN} claude`}</Command></div></section>}
         </>}
@@ -29,11 +34,13 @@ export default function Agents({ waiting, agents, events, answer }: Live) {
 }
 
 /** The whole call is shown, however long it is, because you can't approve what you can't see. */
-function Ask({ call, onAnswer }: { call: Waiting; onAnswer: (allow: boolean) => void }) {
-  const [sent, setSent] = useState(false);
+function Ask({ call, onAnswer }: { call: Waiting; onAnswer: (allow: boolean, longer?: boolean) => void }) {
+  // A second click meant for the question before must not answer this one.
+  const [sent, setSent] = useState(true);
+  useEffect(() => { const timer = setTimeout(() => setSent(false), 700); return () => clearTimeout(timer); }, []);
   const entries = Object.entries(call.arguments);
   const command = "command" in call.arguments || entries.length === 1;
-  const press = (allow: boolean) => { setSent(true); onAnswer(allow); };
+  const press = (allow: boolean, longer = false) => { setSent(true); onAnswer(allow, longer); };
   return (
     <motion.section layout initial={{ opacity: 0, y: 18, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.15 } }} transition={SPRING} className="mb-3 overflow-hidden rounded-[18px] bg-white shadow-[0_0_0_1.5px_var(--color-amber),0_16px_40px_-18px_rgb(12_26_29/0.3)]">
       <div className="p-6">
@@ -43,21 +50,23 @@ function Ask({ call, onAnswer }: { call: Waiting; onAnswer: (allow: boolean) => 
           : <Rest entries={entries} />}</div>
         <p className="mt-4 flex gap-2.5 text-soft"><Hand size={17} className="mt-0.5 shrink-0 text-warn" />{why(call.reason)}</p>
       </div>
-      <div className="flex flex-wrap gap-2 border-t border-line bg-wash px-6 py-4"><Button look="main" className="px-6!" disabled={sent} onClick={() => press(false)}>Don't allow</Button><Button className="px-6!" disabled={sent} onClick={() => press(true)}>Allow once</Button></div>
+      <div className="flex flex-wrap gap-2 border-t border-line bg-wash px-6 py-4"><Button look="main" className="px-6!" disabled={sent} onClick={() => press(false)}>Don't allow</Button><Button className="px-6!" disabled={sent} onClick={() => press(true)}>Allow once</Button>{call.covers && <Button className="max-w-full px-6!" disabled={sent} onClick={() => press(true, true)}>Allow {call.covers} for an hour</Button>}</div>
     </motion.section>
   );
 }
 
 const Rest = ({ entries }: { entries: [string, string][] }) => entries.length > 0 && <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1 font-mono text-[13px] leading-6 not-first:mt-3 not-first:border-t not-first:border-white/15 not-first:pt-3">{entries.map(([key, value]) => <div key={key} className="contents"><dt className="text-white/60">{key}</dt><dd className="break-words whitespace-pre-wrap">{value}</dd></div>)}</dl>;
 
-const MARKS: Record<Mark, [LucideIcon, string]> = { yes: [Check, "text-pass"], no: [X, "text-stop"], hid: [EyeOff, "text-safe"], cut: [Scissors, "text-safe"], held: [Hand, "text-warn"] };
-function Line({ event }: { event: Event }) {
+const MARKS: Record<Mark, [LucideIcon, string]> = { yes: [Check, "text-pass"], no: [X, "text-stop"], hid: [EyeOff, "text-safe"], cut: [Scissors, "text-safe"], held: [Hand, "text-warn"], stop: [OctagonX, "text-stop"] };
+function Line({ event, undo }: { event: Event; undo: Live["undo"] }) {
+  const [step, setStep] = useState("");
+  const back = () => { setStep("busy"); undo(event.copy!).then(() => setStep("done"), (problem) => setStep((problem as Error).message)); };
   const [mark, what, more] = tell(event);
   const [Icon, color] = MARKS[mark];
   const at = new Date(event.time);
   const today = at.toDateString() === new Date().toDateString();
   return (
-    <motion.li initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} transition={SPRING} className="grid grid-cols-[18px_minmax(0,1fr)_auto] gap-x-3.5 border-line px-5 py-3.5 not-first:border-t"><Icon size={17} className={`mt-0.5 ${color}`} /><span>{what}{more && <span className="block text-[13px] leading-5 text-soft">{more}</span>}</span><span className="text-right text-[13px] leading-5 text-soft">{event.project}<time className="block" dateTime={event.time}>{today ? at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : at.toLocaleDateString([], { day: "numeric", month: "short" })}</time></span></motion.li>
+    <motion.li initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} transition={SPRING} className="grid grid-cols-[18px_minmax(0,1fr)_auto] gap-x-3.5 border-line px-5 py-3.5 not-first:border-t"><Icon size={17} className={`mt-0.5 ${color}`} /><span>{what}{more && <span className="block text-[13px] leading-5 text-soft">{more}</span>}{event.copy && LIVE && (step && step !== "busy" ? <span className="block text-[13px] leading-5">{step === "done" ? "Done." : step}</span> : <button type="button" disabled={step === "busy"} onClick={back} className="mt-1 text-[13px] font-medium text-safe underline underline-offset-4">{event.action === "undone" ? "Take that back" : "Put my files back"}</button>)}</span><span className="text-right text-[13px] leading-5 text-soft">{event.project}<time className="block" dateTime={event.time}>{today ? at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : at.toLocaleDateString([], { day: "numeric", month: "short" })}</time></span></motion.li>
   );
 }
 

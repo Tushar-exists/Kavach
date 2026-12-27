@@ -63,23 +63,23 @@ export default function App() {
   }, [text, saved, status, call]);
 
   // The open project is judged again under changed rules, unless it brought its own.
-  const { name, files, own } = project ?? {};
+  const { name, files, own, path } = project ?? {};
   useEffect(() => {
     if (status !== "ready" || !saved || !name || !files || own || !text) return;
     let stale = false;
-    call<Report>("scan", files, text, name).then((report) => { if (!stale) setProject({ name, files, report }); }, () => {});
+    call<Report>("scan", files, text, name).then((report) => { if (!stale) setProject({ name, files, report, path }); }, () => {});
     return () => { stale = true; };
-  }, [text, saved, status, call, name, files, own]);
+  }, [text, saved, status, call, name, files, own, path]);
 
-  const openProject = useCallback(async (newName: string, newFiles: Files) => {
+  const openProject = useCallback(async (newName: string, newFiles: Files, path?: string) => {
     const brought = newFiles["policy.yaml"];
     const own = brought && !(await call<{ error?: string }>("validate", brought)).error ? brought : undefined;
     const report = await call<Report>("scan", newFiles, own ?? text, newName);
     setFinding("");
-    setProject({ name: newName, files: newFiles, report, own });
+    setProject({ name: newName, files: newFiles, report, own, path });
     location.hash = "project";
   }, [call, text]);
-  const openFolder = async (path: string) => { const found = await ask<{ name: string; files: Files }>("folder", { path }); await openProject(found.name, found.files); };
+  const openFolder = async (path: string) => { const found = await ask<{ name: string; path: string; files: Files }>("folder", { path }); await openProject(found.name, found.files, found.path); };
 
   const policy = read(text);
   const blocking = project ? project.report.findings.filter((f) => blocks(project.report, f.severity)).length : 0;

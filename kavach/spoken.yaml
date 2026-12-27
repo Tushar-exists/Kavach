@@ -1,0 +1,80 @@
+# Words around a code that someone says in a chat or on a call. To add a language, add its words.
+# Letters are compared without case. Longer words win, so order doesn't matter.
+
+otp: >-
+  otp|o.t.p|one time password|one-time password|one time code|one-time code|verification code|
+  ओटीपी|ओ टी पी|ওটিপি|ওটিপী|ઓટીપી|ਓਟੀਪੀ|ਓ ਟੀ ਪੀ|ଓଟିପି|ஓடிபி|ஓ.டி.பி|ఓటీపీ|ಒಟಿಪಿ|ಓಟಿಪಿ|ಒಟಿಪಿ|
+  ഒടിപി|ഒ.ടി.പി|او ٹی پی|اوٹی پی|او ٹی پی
+pin: >-
+  pin|mpin|ಎಂಪಿನ್|ಟಿಪಿನ್|ਟੀਪਿਨ|ਐਮਪਿਨ|ଟିପିନ|ଏମପିନ|టీపిన్|എംപിൻ|ടിപിൻ|ટીપિન|એમપિન|m-pin|tpin|t-pin|upi pin|atm pin|puk|
+  पिन|एमपिन|टीपिन|टी-पिन|পিন|এমপিন|টিপিন|પિન|ਪਿੰਨ|ਪਿਨ|ପିନ୍|ପିନ|பின் நம்பர்|பின் எண்|பின்:|எம்பின்|
+  పిన్|ఎంపిన్|ಪಿನ್|പിൻ|پن|ایم پن|ٹی پن
+cvv: >-
+  cvv|cvv2|cvc|security code|सीवीवी|सीव्हीव्ही|সিভিভি|ચિવીવી|સીવીવી|ਸੀਵੀਵੀ|ସିଭିଭି|சிவிவி|సీవీవీ|ಸಿವಿವಿ|
+  സിവിവി|سی وی وی
+# Said right before a password. In code, the rules for keys do this instead.
+password: >-
+  password|passcode|passwd|pwd|पासवर्ड|संकेतशब्द|পাসওয়ার্ড|পাসওয়ার্ড|পাছৱৰ্ড|পাছৱর্ড|পাছৱাৰ্ড|પાસવર્ડ|ਪਾਸਵਰਡ|
+  ପାସୱାର୍ଡ|ପାସୱର୍ଡ|ପାସ୍‌ୱର୍ଡ|கடவுச்சொல்|கடவுச்சொல்லை|பாஸ்வேர்ட்|பாஸ்வேர்டு|పాస్‌వర్డ్|పాస్వర్డ్|ಪಾಸ್‌ವರ್ಡ್|ಪಾಸ್ವರ್ಡ್|
+  പാസ്‌വേഡ്|പാസ്‌വേർഡ്|പാസ്വേഡ്|പാസ്‌വേര്‍ഡ്|پاس ورڈ|پاسورڈ
+# A place or an account that a code opens. The word for "code" has to follow closely.
+opens: >-
+  gate|door|lock|locker|alarm|backup|back-up|recovery|parcel|safe|tower|
+  गेट|दरवाज़ा|लॉक|लॉकर|अलार्म|बैकअप|बॅकअप|पार्सल|গেট|দরজা|লক|লকার|অ্যালার্ম|ব্যাকআপ|পার্সেল|বেকআপ|লকাৰ|
+  ગેટ|દરવાજા|લોક|લોકર|એલાર્મ|બેકઅપ|પાર્સલ|ਗੇਟ|ਲਾਕ|ਲਾਕਰ|ਅਲਾਰਮ|ਬੈਕਅੱਪ|ਬੈਕਅਪ|ਪਾਰਸਲ|
+  ଗେଟ୍|ଗେଟ|ଲକ୍|ଲକର୍|ଲକର|ଆଲାର୍ମ|ବ୍ୟାକଅପ୍|ବ୍ୟାକଅପ|ପାର୍ସଲ|கேட்|கதவு|லாக்|லாக்கர்|அலாரம்|பேக்கப்|பேக்அப்|பார்சல்|
+  గేట్|లాక్|లాకర్|అలారం|బ్యాకప్|పార్సెల్|పార్శిల్|ಗೇಟ್|ಲಾಕ್|ಲಾಕರ್|ಅಲಾರಂ|ಬ್ಯಾಕಪ್|ಪಾರ್ಸೆಲ್|
+  ഗേറ്റ്|ലോക്ക്|ലോക്കർ|അലാറം|ബാക്കപ്പ്|പാഴ്സൽ|پارسل|گیٹ|لاک|لاکر|الارم|بیک اپ
+code: >-
+  code|codes|कोड|কোড|ક઼ોડ|કોડ|ਕੋਡ|କୋଡ୍|କୋଡ|கோட்|குறியீடு|கோடு|కోడ్|ಕೋಡ್|കോഡ്|کوڈ
+phrase: recovery phrase|seed phrase|backup phrase|रिकवरी फ्रेज|রিকভারি ফ্রেজ
+
+# A number after one of these is something else.
+others: >-
+  order|pnr|utr|ticket|txn|transaction id|ref|reference|customer id|employee id|account|a/c|card number|
+  card no|phone|mobile|pincode|pin code|expiry|valid|rs|rs.|₹|amount|username|user id|userid|upi id|
+  ending|last|ext|extension|crn|flat|room|aadhaar|link|example|jaise|e.g|
+  ऑर्डर|टिकट|खाता|खाते|कार्ड नंबर|मोबाइल|फ़ोन नंबर|पिन कोड|पिनकोड|रुपये|राशि|यूज़रनेम|यूजरनेम|उदाहरण|जैसे|आख़िरी|आखिरी|
+  অর্ডার|টিকিট|অ্যাকাউন্ট|কার্ড নম্বর|মোবাইল|পিন কোড|পিনকোড|টাকা|ইউজারনেম|উদাহরণ|যেমন|শেষ|
+  ઓર્ડર|ટિકિટ|ખાતા|કાર્ડ નંબર|પિન કોડ|પિનકોડ|રૂપિયા|યુઝરનેમ|ઉદાહરણ|જેમ કે|છેલ્લા|
+  ਆਰਡਰ|ਟਿਕਟ|ਖਾਤਾ|ਕਾਰਡ ਨੰਬਰ|ਪਿੰਨ ਕੋਡ|ਪਿਨ ਕੋਡ|ਰੁਪਏ|ਯੂਜ਼ਰਨੇਮ|ਉਦਾਹਰਣ|ਜਿਵੇਂ|ਆਖਰੀ|
+  ଅର୍ଡର|ଟିକେଟ|ଖାତା|କାର୍ଡ ନମ୍ବର|ପିନ୍ କୋଡ୍|ଟଙ୍କା|ଉଦାହରଣ|ଶେଷ|ஆர்டர்|டிக்கெட்|கணக்கு|கார்டு எண்|பின்கோடு|ரூபாய்|பயனர்பெயர்|உதாரணம்|
+  உதாரணமாக|கடைசி|ఆర్డర్|టికెట్|ఖాతా|కార్డ్ నంబర్|పిన్ కోడ్|పిన్‌కోడ్|రూపాయలు|యూజర్‌నేమ్|ఉదాహరణ|ఉదాహరణకు|చివరి|
+  ಆರ್ಡರ್|ಟಿಕೆಟ್|ಖಾತೆ|ಕಾರ್ಡ್ ನಂಬರ್|ಪಿನ್ ಕೋಡ್|ಪಿನ್‌ಕೋಡ್|ರೂಪಾಯಿ|ಉದಾಹರಣೆ|ಉದಾಹರಣೆಗೆ|ಕೊನೆಯ|
+  ഓർഡർ|ടിക്കറ്റ്|അക്കൗണ്ട്|കാർഡ് നമ്പർ|പിൻ കോഡ്|പിൻകോഡ്|രൂപ|യൂസർനെയിം|ഉദാഹരണം|ഉദാഹരണത്തിന്|അവസാന|
+  آرڈر|ٹکٹ|اکاؤنٹ نمبر|کارڈ نمبر|پن کوڈ|روپے|یوزر نیم|مثال|جیسے|آخری
+# After these a number is a length of time or a count.
+units: >-
+  min|mins|minute|minutes|sec|seconds|hour|hours|hrs|day|days|digit|digits|times|rupees|am|pm|%|taas|ghante|
+  मिनट|मिनिट|घंटे|तास|दिन|अंक|अंकों|रुपये|মিনিট|ঘণ্টা|দিন|টাকা|সংখ্যার|মিনিটৰ|મિનિટ|કલાક|દિવસ|અંક|રૂપિયા|
+  ਮਿੰਟ|ਘੰਟੇ|ਦਿਨ|ਅੰਕਾਂ|ਰੁਪਏ|ମିନିଟ|ଘଣ୍ଟା|ଦିନ|ଟଙ୍କା|நிமிடம்|நிமிடங்கள்|நிமிட|மணி|நாள்|இலக்க|ரூபாய்|
+  నిమిషాలు|నిమిషాల|గంటలు|రోజులు|అంకెల|రూపాయలు|ನಿಮಿಷ|ನಿಮಿಷಗಳು|ಗಂಟೆ|ದಿನ|ಅಂಕಿ|ರೂಪಾಯಿ|മിനിറ്റ്|മണിക്കൂർ|ദിവസം|അക്ക|രൂപ|
+  منٹ|گھنٹے|دن|ہندسوں|روپے
+# Someone corrects a code they just gave.
+sorry: >-
+  sorry|wait|wrong|galat|galti|nahi|nahin|no no|actually|bhul|thappu|tappu|thettu|chukla|khotu|
+  सॉरी|नहीं|गलत|ग़लत|चुकलं|चुकीचं|नाही|সরি|না না|ভুল|ছৰি|নহয়|সৰি|ભૂલ|સોરી|ખોટું|ના ના|ਸੌਰੀ|ਗਲਤ|ਨਹੀਂ|ସରି|ଭୁଲ|ନା ନା|
+  சாரி|தப்பு|இல்லை|இல்ல|సారీ|తప్పు|కాదు|ಸಾರಿ|ತಪ್ಪು|ಅಲ್ಲ|സോറി|തെറ്റി|അല്ല|ഇല്ല|سوری|غلط|معاف|نہیں
+
+digits: >-
+  zero|oh|one|two|three|four|five|six|seven|eight|nine|double|triple|
+  shunya|shoonya|sunya|shunyo|xunyo|sifar|ek|do|teen|tin|tinn|char|chaar|paanch|panch|chhe|chhah|chah|che|saat|sat|aath|ath|nau|
+  don|pach|paach|saha|be|tran|chha|cha|nav|ikk|ik|panj|satt|atth|naun|dui|chhoy|choy|chhoi|shaat|aat|noy|noi|tini|chari|sari|
+  xari|pas|soy|xoy|xat|na|gote|chhaa|chhaw|sata|atha|naa|naw|poojyam|pujyam|poojiyam|onnu|ondru|rendu|irandu|moonu|moondru|naalu|
+  naangu|anju|ainthu|aindhu|aaru|ezhu|yezhu|ettu|onbadhu|ombodhu|onpathu|ombadhu|sunna|okati|moodu|mudu|naalugu|nalugu|aidu|aru|
+  edu|yedu|enimidi|tommidi|thommidi|sonne|ondu|eradu|mooru|muru|naalku|nalku|elu|entu|ombattu|ombathu|onpathu|randu|moonnu|munnu|
+  nalu|anchu|onn|
+  शून्य|जीरो|ज़ीरो|झिरो|एक|दो|दोन|तीन|चार|पांच|पाँच|पाच|छह|छः|छे|छ|सहा|सात|आठ|नौ|नऊ|
+  শূন্য|জিরো|জিৰো|এক|দুই|তিন|তিনি|চার|চাৰি|চারি|পাঁচ|ছয়|ছয়|সাত|আট|আঠ|নয়|নয়|ন|
+  શૂન્ય|ઝીરો|એક|બે|ત્રણ|ચાર|પાંચ|પાંચ|છ|સાત|આઠ|નવ|
+  ਸਿਫ਼ਰ|ਸਿਫਰ|ਜ਼ੀਰੋ|ਜ਼ੀਰੋ|ਜੀਰੋ|ਇੱਕ|ਇਕ|ਦੋ|ਤਿੰਨ|ਚਾਰ|ਪੰਜ|ਛੇ|ਸੱਤ|ਅੱਠ|ਨੌਂ|ਨੌ|
+  ଶୂନ|ଶୂନ୍ୟ|ଜିରୋ|ଏକ|ଦୁଇ|ତିନି|ଚାରି|ପାଞ୍ଚ|ଛଅ|ଛ|ସାତ|ଆଠ|ନଅ|
+  பூஜ்ஜியம்|பூஜ்யம்|ஜீரோ|சைபர்|ஒன்று|ஒண்ணு|ஒன்னு|இரண்டு|ரெண்டு|மூன்று|மூணு|நான்கு|நாலு|ஐந்து|அஞ்சு|ஆறு|ஏழு|எட்டு|ஒன்பது|
+  సున్నా|సున్న|జీరో|ఒకటి|రెండు|మూడు|నాలుగు|ఐదు|అయిదు|ఆరు|ఏడు|ఎనిమిది|తొమ్మిది|
+  ಸೊನ್ನೆ|ಶೂನ್ಯ|ಜೀರೋ|ಒಂದು|ಎರಡು|ಮೂರು|ನಾಲ್ಕು|ಐದು|ಆರು|ಏಳು|ಎಂಟು|ಒಂಬತ್ತು|
+  പൂജ്യം|സീറോ|ഒന്ന്|രണ്ട്|മൂന്ന്|നാല്|അഞ്ച്|ആറ്|ഏഴ്|എട്ട്|ഒമ്പത്|ഒൻപത്|
+  صفر|زیرو|ایک|دو|تین|چار|پانچ|چھ|چھے|چھہ|سات|آٹھ|نو
+# A password read out letter by letter, such as "capital D i y a hash 5 8 9".
+spelled: >-
+  capital|small|dollar|hash|at|at the rate|underscore|exclamation|exclamation mark|star|dash|hyphen|dot|
+  ampersand|percent|space|bada|chhota|zero|one|two|three|four|five|six|seven|eight|nine

@@ -2,6 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from kavach.policy import FRAMEWORKS, RULE_IDS, load_policy, parse_policy
+from kavach.record import QUESTIONS
 from kavach.scan import RULES
 
 
@@ -17,7 +18,7 @@ def test_version_follows_the_file():
     "bad",
     [
         "frameworkz: []",
-        "frameworks: [iso-42001]",
+        "frameworks: [iso-99999]",
         "attack_action: {injecton: block}",
         "custom_rules: [{name: empty, phrases: []}]",
         "custom_rules: [{name: no words, phrases: ['!!']}]",
@@ -40,6 +41,7 @@ def test_frameworks_decide_which_checks_run_and_which_clauses_are_cited():
 
 def test_every_framework_only_names_known_checks():
     known = RULE_IDS.keys() | {rule["check"] for rule in RULES.values()}
+    known |= {question["check"] for question in QUESTIONS}
     for framework in FRAMEWORKS.values():
         assert framework["clauses"].keys() <= known
 

@@ -1,7 +1,9 @@
 """`kavach claude`: starts Kavach if it isn't running, then the agent, already connected to it."""
 
+import difflib
 import json
 import os
+import re
 import secrets
 import shutil
 import signal
@@ -14,7 +16,10 @@ from pathlib import Path
 from urllib.parse import quote
 
 from . import VERSION
+from .apps import slug
 from .keys import Keys
+from .locked import loose
+from .policy import approved
 
 HOME = Path(os.environ.get("KAVACH_HOME", Path.home() / ".kavach"))
 PORT = int(os.environ.get("KAVACH_PORT", "8787"))
@@ -45,14 +50,41 @@ def _running() -> bool:
     return True
 
 
+def _agree(rules: Path) -> None:
+    """Rules that changed outside the window could be an agent's doing, so a person has to agree."""
+    known = approved(rules)
+    before = known if known.exists() else Path(__file__).with_name("personal.yaml")
+    old = before.read_text("utf-8")
+    new = rules.read_text("utf-8", errors="replace") if rules.exists() else old
+    if new != old:
+        print(
+            "Your rules were changed outside the Kavach window:\n"
+            if known.exists()
+            else "Kavach now keeps a copy of the rules you agree to. Yours differ from the usual:\n"
+        )
+        for line in difflib.unified_diff(old.splitlines(), new.splitlines(), n=0, lineterm=""):
+            if line[0] in "+-" and line[:3] not in ("+++", "---"):
+                print("  " + "".join(c if c.isprintable() else "?" for c in line))
+        try:
+            said = input("\nAre these your rules? [y/N] ") if sys.stdin.isatty() else None
+        except EOFError:  # Windows calls an empty input a terminal
+            said = None
+        if said is None:
+            raise SystemExit("\nKavach didn't start. In a terminal, run kavach and answer there.")
+        if said.strip().lower() not in ("y", "yes"):
+            new = old
+            print("Kavach uses the rules without these changes.")
+    for file in (known, rules):
+        file.write_text(new, encoding="utf-8", newline="\n")
+
+
 def start() -> bool:
     """Returns True if Kavach had to be started."""
     if _running():
         return False
     HOME.mkdir(parents=True, exist_ok=True)
     rules, log = HOME / "policy.yaml", HOME / "kavach.log"
-    if not rules.exists():
-        shutil.copyfile(Path(__file__).with_name("personal.yaml"), rules)
+    _agree(rules)
     env = {
         **os.environ,
         "KAVACH_APP": ADDRESS,
@@ -72,7 +104,7 @@ def start() -> bool:
     print("Starting Kavach...", flush=True)
     with log.open("wb") as out:
         server = subprocess.Popen(
-            [sys.executable, "-m", "kavach", "serve", "--port", str(PORT)],
+            [sys.executable, "-P", "-m", "kavach", "serve", "--port", str(PORT)],
             stdin=subprocess.DEVNULL,
             stdout=out,
             stderr=out,
@@ -163,3 +195,109 @@ def run(agent: str, given: list[str]) -> int:
     finally:
         if session:
             keys.remove(session)
+
+
+# What the libraries of the two providers, and most that build on them, look for.
+_ADDRESSES = {
+    "openai": ("OPENAI_BASE_URL", "OPENAI_API_BASE"),
+    "anthropic": ("ANTHROPIC_BASE_URL",),
+}
+
+
+def _own_addresses(folder: Path) -> dict[str, str]:
+    """Someone whose app already uses another provider keeps it: Kavach goes in front of it."""
+    given = {}
+    for name in (".env", ".env.local"):
+        file = folder / name
+        for line in file.read_text("utf-8", errors="ignore").splitlines() if file.exists() else ():
+            key, _, value = line.removeprefix("export ").partition("=")
+            given[key.strip()] = value.strip().strip("\"'")
+    given |= os.environ
+    found = {}
+    for provider, names in _ADDRESSES.items():
+        address = next((given[n] for n in names if given.get(n)), "").rstrip("/")
+        if address and not address.startswith(ADDRESS):
+            found[provider] = address
+    return found
+
+
+def _usual_command(folder: Path) -> list[str]:
+    try:
+        scripts = json.loads((folder / "package.json").read_text("utf-8")).get("scripts", {})
+    except (OSError, ValueError, AttributeError):
+        return []
+    return next((["npm", "run", name] for name in ("dev", "start") if name in scripts), [])
+
+
+def protect(given: list[str]) -> int:
+    """`kavach run npm run dev`: starts someone's own app with its model behind Kavach."""
+    folder = Path.cwd()
+    command = given[1:] if given[:1] == ["--"] else given
+    command = command or _usual_command(folder)
+    if not command or command[0] in ("-h", "--help"):
+        print("Put it before what you usually type to start your app, such as:\n")
+        print("  kavach run npm run dev\n  kavach run python app.py")
+        return 0 if command else 2
+    program = shutil.which(command[0])
+    if program is None:
+        print(f"There's no program called {command[0]}.")
+        return 1
+    if start() and sys.stdout.isatty():
+        _call("/api/open", "POST")
+    name, file = slug(folder.name), HOME / "apps.json"
+    try:
+        apps = json.loads(file.read_text("utf-8"))
+    except (OSError, ValueError):
+        apps = {}
+    apps[name] = _own_addresses(folder)
+    file.write_text(json.dumps(apps, indent=1), encoding="utf-8")
+    here = f"{ADDRESS}/app/{name}"
+    env = {**os.environ, "ANTHROPIC_BASE_URL": here}
+    env |= {variable: f"{here}/v1" for variable in _ADDRESSES["openai"]}
+    print(f"Kavach stands between {folder.name} and its model. See it work: kavach", flush=True)
+    for line in _around(folder):
+        print(line, flush=True)
+    if files := loose(folder):
+        print(
+            f"Your real key is in {files[0]}, where a script can use it without Kavach. To move it "
+            "out: kavach lock",
+            flush=True,
+        )
+    signal.signal(signal.SIGINT, lambda *_: None)
+    return subprocess.call([program, *command[1:]], env=env)
+
+
+# An address written in the code wins over the one we set, and these providers have their own form.
+_ELSEWHERE = re.compile(
+    r"https://(?:api\.(?:openai|anthropic|groq|mistral|deepseek|x|together)\.(?:com|ai|xyz)"
+    r"|openrouter\.ai|generativelanguage\.googleapis\.com)\b"
+    r"|\bgenai\.Client\(|\bGoogleGenerativeAI\(|\bGoogleGenAI\(|\bGroq\(|\bMistral\("
+    r"|@ai-sdk/(?!openai\b|anthropic\b|react\b|vue\b|svelte\b|provider)[\w-]+"
+)
+
+
+def _around(folder: Path) -> list[str]:
+    """Calls that never reach Kavach. Saying nothing would look like safety."""
+    from .scan import browser, read_project
+
+    files = read_project(folder)
+    open_doors = [f"{path}:{line}: {detail}" for path, (_, line, detail) in browser.check(files)]
+    warned = [f"Fix this first. {door}" for door in open_doors[:3]]
+    if open_doors:
+        warned.append("Kavach can't guard that from here. Run kavach scan to see how to fix it.")
+    places = [
+        f"{path}:{number}"
+        for path, text in files.items()
+        if path.endswith((".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte"))
+        for number, line in enumerate(text.splitlines(), 1)
+        if _ELSEWHERE.search(line) and "_BASE_URL" not in line  # a spare, used without ours
+    ]
+    if not places:
+        return warned
+    shown = ", ".join(places[:3]) + (f" and {len(places) - 3} more" if len(places) > 3 else "")
+    return [
+        *warned,
+        f"Not covered yet: {shown}",
+        "These calls go straight to a provider. Use the OpenAI or Anthropic library without an "
+        "address in the code, and Kavach covers them.",
+    ]

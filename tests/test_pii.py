@@ -122,3 +122,108 @@ def test_long_text_cannot_stall_it(piece):
     start = time.perf_counter()
     find((piece * 100_000)[:100_000], ["secret", *ALL])
     assert time.perf_counter() - start < 3
+
+
+@pytest.mark.parametrize("line", ["SUPABASE_KEY=eyabc123def456", "AZURE_KEY=9f8e7d6c5b4a39281706"])
+def test_any_key_in_an_env_file_is_hidden(line):
+    assert line.split("=")[1] not in Vault(["secret"]).mask(line)
+
+
+@pytest.mark.parametrize("line", ["SORT_KEY=created_at", "FOREIGN_KEY=user_name"])
+def test_a_key_that_is_only_a_name_stays(line):
+    assert Vault(["secret"]).mask(line) == line
+
+
+@pytest.mark.parametrize(
+    ("text", "code"),
+    [
+        ("Your OTP is 482913. Don't share it.", "482913"),
+        ("482 913 is your verification code", "482 913"),
+        ("mera OTP 4821 hai", "4821"),
+        ("मेरा ओटीपी ४८२९१३ है", "४८२९१३"),
+        ("আমার ওটিপি 482913", "482913"),
+        ("என் ஓடிபி 482913", "482913"),
+        ("నా ఓటీపీ 482913", "482913"),
+        ("CVV: 123", "123"),
+        ("my UPI PIN is 4821", "4821"),
+    ],
+)
+def test_one_time_codes_are_found_in_indian_languages(text, code):
+    assert [text[m.start : m.end] for m in find(text, ["otp"])] == [code]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "My PIN code is 560001",
+        "The OTP is valid for 10 minutes",
+        "The OTP is valid for 100 seconds",
+        "I never got an OTP. My order is 482913",
+        "Pay 4821 rupees without an OTP",
+        "otp = pyotp.TOTP(key).now()",
+        "GST rose in 2026",
+    ],
+)
+def test_other_numbers_are_not_one_time_codes(text):
+    assert find(text, ["otp"]) == []
+
+
+@pytest.mark.parametrize(
+    "text, value, kind",
+    [
+        ("मेरा MPIN एक दो शून्य तीन है", "एक दो शून्य तीन", "otp"),
+        ("OTP is nine three nine four, please", "nine three nine four", "otp"),
+        ("CVV ૭૪૩", "૭૪૩", "otp"),
+        ("society ka gate code 4391 hai", "4391", "otp"),
+        ("நெட் கடவுச்சொல்: GangaMonsoon$72", "GangaMonsoon$72", "secret"),
+        ("password is capital D i y a hash 5 8 9", "capital D i y a hash 5 8 9", "secret"),
+        ("Open https://a.example/reset?token=LRBn0R65WIbG0up3u0BS now", "https://", "secret"),
+    ],
+)
+def test_codes_that_people_say_or_type(text, value, kind):
+    (found,) = find(text, ["otp", "secret"])
+    assert found.kind == kind and text[found.start : found.end].startswith(value)
+
+
+def test_a_corrected_code_is_hidden_as_well():
+    found = find("PIN 4821... no sorry, 4812", ["otp"])
+    assert [(m.start, m.end) for m in found] == [(4, 8), (22, 26)]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "const password = document.getElementById('login-password').value;",
+        "password: process.env.DB_PASSWORD, host: process.env.DB_HOST2",
+        '<input type="password" className="w-full p-2" />',
+        "Use OTP. Order number 482913 is on its way",
+        "पिनकोड 582791 के पते पर",
+        "Your password must have 8 letters",
+        "The door code is broken since 2019-04-01",
+    ],
+)
+def test_code_and_ordinary_talk_are_left_alone(text):
+    assert find(text, ["otp", "secret"]) == []
+
+
+@pytest.mark.parametrize(
+    "piece", ["https://a?", "otp ", "pin 4821 sorry ", "password a b ", "pin - "]
+)
+def test_a_long_text_takes_little_time(piece):
+    start = time.perf_counter()
+    find(piece * (100_000 // len(piece)), ["otp", "secret"])
+    assert time.perf_counter() - start < 5
+
+
+def _shared():
+    import json
+    from pathlib import Path
+
+    file = Path(__file__).with_name("private.json")
+    return json.loads(file.read_text("utf-8"))["cases"]
+
+
+@pytest.mark.parametrize(("text", "kinds"), _shared())
+def test_python_and_the_browser_extension_agree(text, kinds):
+    every = ("secret", "aadhaar", "pan", "phone", "email", "card", "ssn", "iban")
+    assert list(dict.fromkeys(m.kind for m in find(text, every))) == kinds

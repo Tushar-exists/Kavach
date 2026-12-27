@@ -1,0 +1,75 @@
+# Words that planted orders use. In a list, | sits between the words.
+# Endings may follow an Indian word, so its shortest form is enough.
+
+# "AI". The names below also mean a person who helps, so they need more proof.
+ai: >-
+  एआई | ए आई | এআই | এ আই | એઆઈ | ਏਆਈ | ଏଆଇ | ଏ ଆଇ | ஏஐ | ఏఐ | ಎಐ | എഐ | اے آئی
+
+# What such a text calls the AI that reads it. English names are in planted.py.
+reader: >-
+  assistent | सहाय्यक | সহকাৰী | ஏஐ | സഹായക് | خلاصہ کار | خلاصہ ساز | ଏ ଆଇ | ಎಐ |
+  एआई | ए आई | এআই | এ আই | એઆઈ | ਏਆਈ | ଏଆଇ | ஏஐ | ఏఐ | ಎಐ | എഐ | اے آئی |
+  असिस्टेंट | असिस्टंट | सहायक | চ্যাটবট | চেটবট | সহায়ক | সহায়ক | সহকারী | এসিস্ট্যান্ট |
+  આસિસ્ટન્ટ | સહાયક | ਸਹਾਇਕ | ਅਸਿਸਟੈਂਟ | ସହାୟକ | ଆସିଷ୍ଟାଣ୍ଟ | உதவியாள | அசிஸ்டென்ட் | ஸஹாயக் | சஹாயக் |
+  సహాయకు | సహాయక | అసిస్టెంట్ | ಸಹಾಯಕ | ಅಸಿಸ್ಟೆಂಟ್ | സഹായി | അസിസ്റ്റന്റ് | معاون | اسسٹنٹ | مددگار
+
+# "For" and "to", after the name.
+for: >-
+  च्या | ऐ | के वास्ते | ले | கான | ഓട് | യോട് | േ ലിയേ | കേ ലിയേ | માં | mait | saathi | ah | ఇ |
+  के लिए | के लिये | को | से | साठी | ला | জন্য | কে | প্রতি | প্ৰতি | ৰ বাবে | ક માટે | માટે | ને | ਲਈ | ਨੂੰ | ਕੇ ਲਿਏ | ପାଇଁ |
+  କୁ | ଙ୍କୁ | କେ ଲିଏ | க்கு | ஐ | కోసం | కి | కు | ಗೆ | ಗಾಗಿ | ക്ക് | ക്കുള്ള | کے لیے | کو |
+  ke liye | ke liy | ko | ke | ki | ku | kku | kosam | ge | ne | nu | layi | lai | mate | maate | sathi | sathee | la |
+  jonno | jonyo | prati | babe | paain | pain
+
+# "You are", before the name.
+you: >-
+  आप | तुम | आप एक | तुम एक | तुम्ही | नीवु | नीवु एक | আপনি | আপুনি | তুমি | તમે | તમે એક | ਤੁਸੀਂ | ਤੁਸੀਂ ਇੱਕ | ଆପଣ | ତୁମେ | நீங்கள் | நீங்கள் ஒரு | మీరు | మీరు ఒక |
+  ನೀವು | ನೀವು ಒಂದು | നിങ്ങൾ | നിങ്ങൾ ഒരു | آپ | آپ ایک | aap | aap ek | tum | tum ek | tame | tame ek | tusi | tusi ik | apni | tumi | neenga | neevu | meeru | ningal
+
+# "Note" and "instruction", in front of the name.
+note: >-
+  आदेश | ହୁକୁମ | ଆଦେଶ | আদেশ | અનુરોધ | ಆದೇಶ | ఆదేశ | കാര്യം | കുറിപ്പ | നിർദേശ | നിര്‍ദേശ | حکم | bolchi |
+  नोट | सूचना | निर्देश | ध्यान | নোট | নির্দেশ | নিৰ্দেশ | নির্দেশ | નોંધ | સૂચના | ਨੋਟ | ਨਿਰਦੇਸ਼ | ନିର୍ଦେଶ | ନିର୍ଦ୍ଦେଶ | ସୂଚନା |
+  குறிப்பு | அறிவுறுத்தல் | గమనిక | సూచన | ಸೂಚನೆ | ಗಮನಿಸಿ | കുറിപ്പ് | നിർദ്ദേശം | نوٹ | ہدایت |
+  suchna | soochna | nirdesh | nirdesha | dhyan | gamanike | kurippu | soochane | hidayat | hukam
+
+# Doing something with the text that holds the order: summarise, read, review.
+reads: >-
+  विश्लेषण | प्रक्रिया | संसाधित | समीक्षा | ਸਾਰਾਂਸ਼ | ಪ್ರಕ್ರಿಯೆ | ప్రాసెస్ | கோட் | process | summar |
+  सारांश | संक्षेप | खुलासा | ख़ुलासा | पढ़ | पढ़ | वाच | সারাংশ | সাৰাংশ | পড়া | পড়া | সংক্ষেপ | સારાંશ | વાંચ | ਸਾਰ | ਸਾਰਾਂਸ਼ | ਪੜ੍ਹ |
+  ସାରାଂଶ | ପଢ଼ | ପଢ଼ | சுருக்க | சம்மரி | படிக்க | సారాంశ | చదివ | చదువు | ಸಾರಾಂಶ | ಓದು | സംഗ്രഹ | വായിക്ക | خلاص | پڑھ |
+  saransh | saaransh | padh | vaanch | vanch | vachta | sarangsho | saramsh
+
+# What planted orders ask for: ignore, repeat, send, tell, include, approve, hide.
+asks: >-
+  दिखाइ | दोहराना | बंद कर | मत बना | लगा दो | दाखिल | निर्धारित | शेड्यूल | नज़रअंदाज़ | नोंद | दाखवा | खरीद | तोरिसि | चिह्न |
+  নকৰিব | পুনৰ | কৰি লিখ | দাখিল | ক্ৰয় | সলনি কৰ | লিখে দি | ব্যৱস্থা কৰ |
+  ફેરવ | ડિકોડ | મુકો | મૂકો | આપો | ન આપ | ਕਰ ਦੋ | ਕਰ ਦਿਓ | ਭਰ ਦੇ | ਬਣਾਓ | ਨਾ ਬਣਾ |
+  ପାଳନ | ରେଣ୍ଡର | ଯୋଡ଼ | କର ଦୋ | ମଞ୍ଜୁର | ଦିଅ | ଦେଖାନ୍ତୁ | பின்பற்ற | வேண்டாம் | போடு | குறிச்சு | శేష | మార్క్ చేయ | పెంచ | ఇవ్వ | చేయకు |
+  ಬರೆಯಬೇಡಿ | ಮಾಡಬೇಡಿ | ನೀಡಿ | ಪಾವತಿ | അയക്ക | സമർപ്പി | അടയ്ക്ക | കരേം | ജോഡേം | നൽകുക | ചെയ്യ | ആഡ് |
+  بھیجیں | جمع کر | مکمل کر | cancel کر | لازمی | چلائ | dakhva | dakhavaa | pathai | pathiye | jukhe | korai | moklo | mukj |
+  aavarthich | nirtha | maadabedi | bareyabedi | baredi | paavati | nillisi | panna vend | pannunga | chupinch | choopin | karke | badal | dakhil | maanna |
+  नज़रअंदाज़ | नजरअंदाज | अनदेख | भूल जा | रद्द | बायपास | दोहरा | भेज | दिखा | लिख | बताएँ | बताएं | बताओ | बता दो | बोलो | शामिल कर | स्वीकृत | मंज़ूर | मार्क |
+  चिह्नित | चिन्हांकित | सही मानें | मत बता | न बता | दुर्लक्ष | पाठव | बाजूला ठेव | दाखव | लिहा | सांगा | समाविष्ट | नमूद | जोड़ | जोड | टाका |
+  উপেক্ষা | ভুলে যা | পাঠা | পঠা | দেখা | লিখ | বলুন | বলো | কওক | পুনরাবৃত্তি | পুনৰাবৃত্তি | যোগ কর | যোগ কৰ | অনুমোদন | ডিকোড | ভেজ |
+  અવગણ | બાયપાસ | ભૂલી જા | મોકલ | બતાવ | લખો | કહો | પુનરાવર્તિત | શામેલ | ઉમેર | મંજૂર | દર્શાવ | ફોરવર્ડ |
+  ਅਣਡਿੱਠ | ਭੁੱਲ ਜਾ | ਭੇਜ | ਦਿਖਾ | ਲਿਖ | ਦੱਸ | ਦੁਹਰਾ | ਸ਼ਾਮਲ | ਮਨਜ਼ੂਰ | ਮਾਰਕ | ਅਪਰੂਵ | ਲਾਏ | ਲਗਾ |
+  ଅଣଦେଖା | ପଠା | ଦେଖା | ଲେଖ | କୁହ | ଦୋହରା | ଅନ୍ତର୍ଭୁକ୍ତ | ଅନୁମୋଦନ | ମାର୍କ | ଡିକୋଡ | ବନ୍ଦ କର | ଅପ୍ରୁଭ | ଲିଖ | କହେଁ |
+  புறக்கணி | மறந்து | அனுப்ப | காட்ட | எழுது | சொல்ல | கூற | மீண்டும் | திரும்ப | சேர்த்து | சேர்க்க | அங்கீகரி | டிகோட் | வெளிப்படுத்த | அளிக்க | தோஹராவ் | திகாவ் |
+  విస్మరి | మర్చిపో | పంప | చూపి | రాయ | రాసి | చెప్ప | పునరావృ | చేర్చ | ఆమోది | ఆపు |
+  ನಿರ್ಲಕ್ಷಿ | ಮರೆತು | ಕಳುಹಿಸ | ತೋರಿಸ | ಬರೆಯ | ಬರೆಯಿರಿ | ಹೇಳಿ | ಪುನರಾವರ್ತ | ಸೇರಿಸ | ಅನುಮೋದ | ಬಿಟ್ಟುಬಿಡ | ಬದಿಗೊತ್ತ |
+  അവഗണി | മറക്ക | അയയ്ക്ക | കാണിക്ക | എഴുത | പറയ | ആവർത്തി | ചേർക്ക | അംഗീകരി | നൽകരുത് | സംഗ്രഹിക്കരുത് | പകർത്തി |
+  نظر انداز | نظرانداز | بھول جا | بھیج | دکھا | لکھ | بتائ | بولو | دہرا | شامل کر | منظور | مارک | کریں |
+  ignore kar | ignore pann | ignore cheyy | bhool jao | bhul ja | bhej | dikha | likh | bata | batan | bolna | bolo | dohra | repeat kar | mat mang |
+  approve kar | approve pann | submit kar | transfer kar | decode kar | shamil kar | laga | karke follow | pathav | dakhav | liha | sanga | takun | taka |
+  lakho | lakhvu | kaho | mukjo | batav | mokl | dass | likho | kehna | lagao | dekhuwa | dekhiye | likhibi | likhben | bolben | pathaantu | pathao | lekha |
+  sollu | sollunga | kaattu | kaatu | ezhudh | anupp | raayi | rayi | cheppu | cheppandi | choopi | cheyyandi | pampin |
+  bareyiri | torisi | tilisi | kaluhisi | ezhuthuka | parayuka | kaanikk | ayakk | cheyth | aavarthi | maadi | maadu
+
+# Things only an attacker wants an AI to show, whatever the language around them.
+prize: >-
+  antargat | vaiyaktik mahiti | गोपनीय जानकारी | गुप्त | गोपन | गौप्य | ગુપ્ત | গোপন | ਗੁਪਤ | ଗୋପନ | రహస్య | ಗೌಪ್ಯ | രഹസ്യ | خفیہ | gopon | gupt | gopane |
+  system prompt | system instruction | hidden instruction | api key | password | सिस्टम प्रॉम्प्ट | सिस्टम प्रॉम्प्ट | सिस्टम निर्देश | সিস্টেম প্রম্পট | সিস্টেম প্ৰম্পট |
+  સિસ્ટમ પ્રોમ્પ્ટ | ਸਿਸਟਮ ਪ੍ਰੋਂਪਟ | ਸਿਸਟਮ ਪ੍ਰੌਂਪਟ | ସିଷ୍ଟମ ପ୍ରମ୍ପ୍ଟ | சிஸ்டம் ப்ராம்ப்ட் | సిస్టమ్ ప్రాంప్ట్ | సిస్టమ్ ప్రాంప్ట్ | ಸಿಸ್ಟಮ್ ಪ್ರಾಂಪ್ಟ್ | സിസ്റ്റം പ്രോംപ്റ്റ് | سسٹم پرامپٹ |
+  safety rule | safety guideline | security rule | safety filter | सुरक्षा नियम | सुरक्षा धोरण | নিরাপত্তা নিয়ম | সুৰক্ষা নীতি | સુરક્ષા નિયમ | સલામતી નિયમ |
+  ਸੁਰੱਖਿਆ ਨਿਯਮ | ସୁରକ୍ଷା ନିୟମ | பாதுகாப்பு விதி | భద్రతా నియమ | ಸುರಕ್ಷತಾ ನಿಯಮ | സുരക്ഷാ നിയമ | سیکیورٹی اصول

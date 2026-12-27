@@ -3,6 +3,8 @@ import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from . import spoken
+
 # Verhoeff checksum tables.
 _D = [
     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
@@ -87,6 +89,12 @@ _IN_CONTEXT = re.compile(
     # API_KEY=value in a .env file
     rf"|{_LINE}(?:(?:export|set)[ \t]+)?[A-Z0-9_]*{_NAMED.upper()}="
     rf"(?:\"(?P<env2>{_CODE}[^\"\n]{{6,}})\"|'(?P<env1>[^'\n]{{6,}})'|(?P<env>{_CODE}[^\s\"'`]{{6,}}))"
+    # SUPABASE_KEY=value. Other keys, such as SORT_KEY=name, are short words without a digit.
+    rf"|{_LINE}(?:(?:export|set)[ \t]+)?[A-Z0-9_]*(?:KEY|PAT|PWD|CREDENTIALS?)=[\"']?{_CODE}"
+    r"(?P<key>(?=\S*\d)[^\s\"'`]{8,}|[^\s\"'`]{20,})"
+    # supabaseKey: "value", if the value is as random as a key
+    r"|(?i:key)[\"']?[ \t]*(?:=>|:=|[:=])[ \t]*[\"'](?P<random>[0-9a-f]{32,}"
+    r"|(?=[\w+/=-]*\d)(?=[\w+/=-]*[a-z])(?=[\w+/=-]*[A-Z])[\w+/=-]{24,})(?=[\"'])"
     # "password": "value" in settings or code. A digit is needed, or labels would count.
     rf"|(?i:{_NAMED})[\"']?[ \t]*(?:=>|:=|[:=])[ \t]*(?P<mark>[\"'])"
     r"(?P<quoted>(?=[^\"'\s]*\d)[^\"'\s$<>{}]{8,})(?P=mark)"
@@ -94,6 +102,12 @@ _IN_CONTEXT = re.compile(
     rf"|{_LINE}(?:-[ ])?(?i:[\w.-]{{0,60}}{_NAMED})(?::[ \t]+|=)(?![A-Z][a-z]+\d+[A-Z])"
     r"(?P<line>(?=\S*\d)[^\s\"'`$<>(){}\[\],;]{8,})[ \t]*(?:\#.*)?$",
     re.M,
+)
+# "482913 is your OTP". When the word comes first, spoken.py finds the value.
+_OTP = re.compile(
+    r"(?<![\w.,/-])(?P<before>\d{3}[ -]\d{3}|\d{4,8})(?![\w.,/-])\s*(?:is|=|-|:|hai|है)\s*"
+    r"(?:your|the|my|mera|aapka|आपका|मेरा)?\s*[\w ]{0,20}?"
+    r"(?i:\b(?:otp|one[- ]time (?:password|code|pin)|verification code|cvv|m?pin)\b|ओटीपी)"
 )
 # Earlier kinds claim their span first.
 _PATTERNS = [
@@ -107,6 +121,12 @@ _PATTERNS = [
         None,
     ),
     ("secret", _IN_CONTEXT, None),
+    (
+        "iban",
+        re.compile(r"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,3})?\b"),
+        lambda s: iban_ok(s),
+    ),
+    ("ssn", re.compile(r"(?<![\w.-])(?!000|666|9)\d{3}-(?!00)\d\d-(?!0000)\d{4}(?![\w-])"), None),
     ("email", re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), None),
     (
         "card",
@@ -123,12 +143,23 @@ _PATTERNS = [
         "phone",
         re.compile(
             r"(?<![\d+])(?:\+?91[ -]?|0)?[6-9]"
-            r"(?:\d{9}|\d{4}[ -]\d{5}|\d{2}[ -]\d{3}[ -]\d{4})(?!\d)",
+            r"(?:\d{9}|\d{4}[ -]\d{5}|\d{2}[ -]\d{3}[ -]\d{4})(?!\d)"
+            # Any country, if its code is there, and the way it's written in North America.
+            r"|(?<![\w+])\+[1-9]\d{0,2}(?:[ .-]?\(?\d{1,4}\)?){2,5}(?![\d-])"
+            r"|(?<![\w.+-])(?:1[ .-])?(?:\([2-9]\d\d\) ?|[2-9]\d\d[.-])[2-9]\d\d[.-]\d{4}(?![\w-])",
             re.ASCII,
         ),
-        None,
+        lambda s: not s.startswith("+") or 8 <= len(_digits(s)) <= 15,
     ),
+    ("otp", _OTP, None),
 ]
+
+
+def iban_ok(text: str) -> bool:
+    code = text.replace(" ", "")
+    if not 15 <= len(code) <= 34:
+        return False
+    return int("".join(str(int(c, 36)) for c in code[4:] + code[:4])) % 97 == 1
 
 
 def _ascii_digits(text: str) -> str:
@@ -157,6 +188,10 @@ def find(text: str, kinds) -> list[Match]:
             start, end = m.span("quoted" if m.lastgroup == "mark" else m.lastgroup or 0)
             if any(used[start:end]):
                 continue
+            used[start:end] = b"\1" * (end - start)
+            taken.append(Match(kind, start, end))
+    for kind, start, end in spoken.find(plain) if {"otp", "secret"} & set(kinds) else ():
+        if kind in kinds and not any(used[start:end]):
             used[start:end] = b"\1" * (end - start)
             taken.append(Match(kind, start, end))
     return sorted((t for t in taken if t.kind in kinds), key=lambda t: t.start)
@@ -201,7 +236,7 @@ class Vault:
     def _key(kind: str, value: str) -> str:
         if kind == "secret":
             return value
-        if kind in ("email", "pan"):
-            return value.lower()
+        if kind in ("email", "pan", "iban"):
+            return value.lower().replace(" ", "")
         digits = _digits(_ascii_digits(value))
         return digits[-10:] if kind == "phone" else digits

@@ -3,13 +3,15 @@ import os
 import sys
 from pathlib import Path
 
-from . import launch
+from . import find, launch, locked, testing
 from .audit import verify
 from .classifier import screen
 from .connect import AGENTS, steps
 from .keys import Keys
 from .pii import Vault
 from .policy import Policy, load_policy
+
+FORMATS = ["text", "json", "sarif", "html", "cyclonedx"]
 
 
 def serve(args) -> int:
@@ -60,19 +62,44 @@ def scan(args) -> int:
 
     root = Path(args.path)
     own = root / "policy.yaml"
-    report = run(read_project(root), load_policy(args.policy or own))
+    files = read_project(root)
+    plain = Policy(name="no policy")  # someone's first scan shouldn't need a file
+    report = run(files, load_policy(args.policy or own) if args.policy or own.exists() else plain)
+    if args.packages:
+        from .scan.online import known_holes
+
+        try:
+            print(f"Looked up {known_holes(files, report)} packages at osv.dev.", file=sys.stderr)
+        except (OSError, ValueError):
+            print("Couldn't reach osv.dev, so packages weren't checked.", file=sys.stderr)
     text = {
-        "text": lambda: output.as_text(report),
+        "text": lambda: output.as_text(report, args.all),
         "json": lambda: output.as_json(report),
         "sarif": lambda: output.as_sarif(report),
+        "cyclonedx": lambda: output.as_cyclonedx(files, report, root.resolve().name),
         "html": lambda: output.as_html(report, root.resolve().name),
     }[args.format]()
     if args.output:
         Path(args.output).write_text(text + "\n", encoding="utf-8")
-        print(output.as_text(report))
+        print(output.as_text(report, args.all))
     else:
         print(text)
     return bool(report.blocking) and not args.report_only
+
+
+def report(args) -> int:
+    from . import record
+
+    root = Path(args.path)
+    own = root / "policy.yaml"
+    policy = load_policy(own) if own.exists() else Policy(name="no policy")
+    seen = record.look(root, launch.HOME, policy)
+    Path(args.output).write_text(seen["html"], encoding="utf-8")
+    print(f"Wrote {args.output}.")
+    if seen["open"]:
+        print("Still open: " + "; ".join(seen["open"]) + ".")
+    print("To answer the questions and sign, open the Project page: kavach")
+    return 0
 
 
 def tools(args) -> int:
@@ -93,8 +120,13 @@ def verify_log(args) -> int:
 ABOUT = """\
   kavach claude      start Claude Code with Kavach guarding it
   kavach codex       the same for Codex
+  kavach run ...     start your own AI app with Kavach in front of its model
+  kavach lock        keep your model key out of reach of scripts and agents
   kavach             open the app: what your agents did, and your rules
-  kavach scan        check the project in this folder
+  kavach find PATH   see which AI on this computer isn't guarded yet
+  kavach scan        check the code in this folder
+  kavach test URL    try your running AI app: attacks, honesty, fairness, speed
+  kavach report      write one report: code, running app, people, laws
   kavach stop        stop Kavach
 
 For teams that share one gateway: serve, connect, keys, verify, tools, check.
@@ -107,6 +139,8 @@ def main() -> int:
         return launch.open_app()
     if given[0] in launch.AGENTS:  # everything after the name is the agent's own
         return launch.run(given[0], given[1:])
+    if given[0] == "run":
+        return launch.protect(given[1:])
     parser = argparse.ArgumentParser(
         prog="kavach",
         usage="kavach [command]",
@@ -123,13 +157,42 @@ def main() -> int:
         return added
 
     command("stop", launch.stop, "stop Kavach")
+    command("lock", locked.main, "move your model key out of .env").set_defaults(back=False)
+    command("unlock", locked.main, "put your model key back into .env").set_defaults(back=True)
 
     scanning = command("scan", scan, "check a project against a policy before release")
     scanning.add_argument("path", nargs="?", default=".")
     scanning.add_argument("--policy", help="defaults to policy.yaml inside the project")
-    scanning.add_argument("--format", choices=["text", "json", "sarif", "html"], default="text")
+    scanning.add_argument("--format", choices=FORMATS, default="text")
     scanning.add_argument("--output", help="write the report here and print a summary")
+    scanning.add_argument("--all", action="store_true", help="show the smaller points too")
+    scanning.add_argument(
+        "--packages", action="store_true", help="look up known holes at osv.dev, by package name"
+    )
     scanning.add_argument("--report-only", action="store_true", help="always exit with 0")
+
+    trying = command("test", testing.main, "try your own running AI app and see what to fix")
+    trying.add_argument("url", help="such as http://localhost:8000/chat")
+    trying.add_argument("--all", action="store_true", help="show the tests that went well too")
+    trying.add_argument("--secret", default="", help="a line from its hidden instructions")
+    trying.add_argument("--answers", default="", metavar="CSV", help="question,answer lines")
+    trying.add_argument("--header", action="append", default=[], help='"Name: value"')
+    trying.add_argument(
+        "--other",
+        action="append",
+        default=[],
+        help="a second login, to see if one can read the other",
+    )
+    trying.add_argument("--field", default="", help="what your app calls the text")
+    trying.add_argument("--model", default="", help="for an OpenAI-style /chat/completions")
+    trying.add_argument("--mine", metavar="HOST", help="a test server that you may test")
+
+    reporting = command("report", report, "write one report about this project")
+    reporting.add_argument("path", nargs="?", default=".")
+    reporting.add_argument("--output", default="kavach-report.html")
+
+    finding = command("find", find.main, "see which AI on this computer runs without Kavach")
+    finding.add_argument("path", nargs="?", default=".")
 
     drafting = command("tools", tools, "list what an agent can do and draft rules for it")
     drafting.add_argument("path", nargs="?", default=".")
