@@ -1,8 +1,8 @@
 import { Check, ChevronDown, Download, Plus, Trash2, Upload, X } from "lucide-react";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { LIVE } from "../live";
-import { AGENT_KINDS, change, FRAMEWORKS, KINDS, SEVERITIES, toggle } from "../policy";
-import type { AgentKind, Kind, Policy as PolicyValues, Project, ToolAction, ToolRule } from "../types";
+import { AGENT_KINDS, change, FRAMEWORKS, KINDS, RISKS, SEVERITIES, toggle } from "../policy";
+import type { AgentKind, Kind, Policy as PolicyValues, Project, Risk, ToolAction, ToolRule } from "../types";
 import { Button, capital, Choice, PageHead, save, Switch } from "../ui";
 
 interface Props {
@@ -54,8 +54,11 @@ function Forms({ policy, project, set }: { policy: PolicyValues; project: Projec
     <div className="grid gap-3">
       <div className="card">
         <Block title="Hide from the model" note="The model sees a placeholder. Your files keep the real value."><Kinds all={AGENT_KINDS} on={policy.agentMask} onChange={(next: AgentKind[]) => set(["coding", "mask"], next)} /></Block>
-        <Block title="Ask me first" note="The agent waits for your answer before it runs any of these. A star matches anything."><Patterns values={policy.hold} label="Ask before this command" hint="npm publish" onChange={(values) => set(["coding", "hold_commands"], values)} /></Block>
-        <Block title="Remove planted orders" note="Cuts text that gives your agent orders out of the pages and files it reads." side={<Switch label="Remove planted orders" checked={policy.cut} onChange={() => set(["coding", "planted"], policy.cut ? "ignore" : "remove")} />} />
+        <Block title="Ask me first" note="The agent waits for your answer before it does any of these.">
+          <ul>{(Object.keys(RISKS) as Risk[]).map((risk) => <li key={risk} className="flex min-h-11 items-center justify-between gap-4 py-1.5"><span>{RISKS[risk][0]}<code className="block text-soft">{RISKS[risk][1]}</code></span><Switch label={RISKS[risk][0]} checked={policy.risks.includes(risk)} onChange={() => set(["coding", "ask_before"], toggle(policy.risks, risk))} /></li>)}</ul>
+          <h3 className="mt-3 mb-2 text-soft">Your own commands. A star matches anything.</h3><Patterns values={policy.hold} label="Ask before this command" hint="npm publish" onChange={(values) => set(["coding", "hold_commands"], values)} />
+        </Block>
+        <Block title="Remove planted orders" note="Cuts the paragraph out of a page or file when it tries to give your agent orders." side={<Switch label="Remove planted orders" checked={policy.cut} onChange={() => set(["coding", "planted"], policy.cut ? "ignore" : "remove")} />} />
       </div>
       <Row title="AI models" note={policy.allow.includes("*") && !policy.deny.length ? "Any model may be used" : `Only ${policy.allow.join(", ")}`}>
         <Block title="Allowed" note="For your agents and in your code. A star matches anything."><Patterns values={policy.allow} label="Allow a model" hint="gpt-5*" onChange={(values) => set(["models", "allow"], values.length ? values : ["*"])} /></Block>

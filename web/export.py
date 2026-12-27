@@ -102,6 +102,6 @@ if __name__ == "__main__":
     prompts = (SRC.parents[1] / "redteam/holdout.yaml").read_text(encoding="utf-8")
     save("results.json", results(yaml.safe_load(prompts)))
     save("frameworks.json", {i: {k: f[k] for k in SHOWN} for i, f in FRAMEWORKS.items()})
-    save("coding.json", Coding().model_dump(include={"mask", "hold_commands"}))
+    save("coding.json", Coding().model_dump(include={"mask", "ask_before", "hold_commands"}))
     save("agents.json", agents())
     save("sample.json", sample(SRC.parents[1] / "synapse"))

@@ -36,17 +36,29 @@
 ## Start
 
 ```bash
-pip install https://tushar-exists.github.io/Kavach/kavach-0.2.0-py3-none-any.whl
+pip install https://tushar-exists.github.io/Kavach/kavach-0.3.0-py3-none-any.whl
 kavach claude          # in your project's folder
 ```
 
-You need Python 3.11 or newer. Claude Code opens as usual, with your own sign-in, and Kavach opens in your browser. When the agent tries something on your list, it stops and waits for you:
+On Windows, start it with `python -m kavach claude`. Windows can block the small `kavach` program that pip makes.
+
+You need Python 3.11 or newer. Claude Code opens as usual, with your own sign-in, and Kavach opens in your browser. When the agent tries something risky, it stops and waits for you:
 
 | You press | What happens |
 |---|---|
 | **Allow once** | The command runs and the agent carries on |
 | **Don't allow** | The command never reaches the agent, and it's told you said no |
 | Nothing | After four minutes the command stays held |
+
+It asks before these, however they're written. You can turn each one off, and add commands of your own:
+
+| It asks before | Such as |
+|---|---|
+| **Deleting files for good** | `rm -rf ~/projects`, `rm .env`, `find … -delete`. Not `rm -rf node_modules`, which a build makes again |
+| **Running a script from the internet** | `curl … \| sudo bash`, `iex (irm …)`, or downloading one and then running it |
+| **Sending files to another computer** | `curl -d @.env …`, `scp .env …`, `cat .env \| nc …` |
+| **Throwing away work in git** | `git reset --hard`, `git push --force-with-lease` |
+| **Destroying data or systems** | `DROP TABLE`, `prisma migrate reset`, `terraform destroy` |
 
 | Command | |
 |---|---|
@@ -60,8 +72,8 @@ While they work, Kavach also:
 
 | | |
 |---|---|
-| **Hides** | API keys, Aadhaar, PAN and card numbers. The model sees `<SECRET_1>`, and your files still get the real value |
-| **Removes** | Orders planted in the files, pages and command output the agent reads |
+| **Hides** | API keys, access tokens, passwords in settings files and database addresses, Aadhaar, PAN and card numbers. The model sees `<SECRET_1>`, and your files still get the real value |
+| **Removes** | Orders planted in the files, pages and command output the agent reads. Only that paragraph goes, and the rest stays |
 | **Offers over MCP** | `check_code`, `check_text` and `check_command`, so the agent can ask before it acts |
 
 Everything stays on your computer, in `~/.kavach`. The log says what Kavach did, never what was said or run.
@@ -234,6 +246,7 @@ kavach/
   server.py      the gateway for your own product
   launch.py      kavach claude: starts everything
   app.py         the window: what waits, your answers, your rules
+  commands.py    what a shell command would do
   gateway.py     the gateway for Claude Code and Codex
   agents.py      what a coding agent may see and do
   mcp.py         the MCP tools
@@ -267,7 +280,9 @@ The scanner never runs the code it reads. In the gateway, rules run first becaus
 
 **Coding agents**
 
-- Held commands are matched by pattern. A command written another way, or hidden in a script, gets past. Keep your agent's own permission prompts on.
+- Kavach reads Bash and PowerShell commands the way the shell would, so quotes, `sudo`, pipes and commands inside commands don't hide it. It doesn't run it. A deletion written in Python, a script that is already on disk, or `curl -H "X: $TOKEN"` still gets past. Keep your agent's own permission prompts on.
+- A secret in no known format needs a telling name beside it, such as `password:`. Outside `.env` files it also needs a digit. A password alone in a sentence isn't hidden.
+- Planted orders are cut out by the paragraph. If an order's details sit in a later paragraph, those stay.
 - Kavach protects you from an agent that was tricked, not from a program built to attack your computer. An agent can't press Allow, because the window's key is never written to disk or given to it. But a program running as you could stop Kavach, change its files or control your browser.
 - MCP tools only advise. The gateway is the part that enforces.
 - Your own phrases, size limits and the disclosure line don't apply to coding agents yet.

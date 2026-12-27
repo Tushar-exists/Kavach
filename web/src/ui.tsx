@@ -7,6 +7,8 @@ import type { Severity } from "./types";
 
 export const REPO = "https://github.com/Tushar-exists/Kavach";
 export const SITE = "https://tushar-exists.github.io/Kavach";
+/** Windows can block the small program pip makes, so there Python starts it. */
+export const RUN = globalThis.navigator?.userAgent.includes("Windows") ? "python -m kavach" : "kavach";
 export const INSTALL = `pip install ${SITE}/kavach-${__VERSION__}-py3-none-any.whl`;
 
 const BUTTON = "inline-flex h-[36px] items-center justify-center gap-2 rounded-[9px] font-medium whitespace-nowrap transition-[background-color,box-shadow,scale,color,filter] duration-150 enabled:active:scale-[0.97]";

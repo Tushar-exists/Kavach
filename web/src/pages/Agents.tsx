@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { AGENTS, last, tell, wants, why, type Mark } from "../events";
 import { LIVE, type Agents as Live, type Event, type Waiting } from "../live";
 import { SPRING } from "../motion";
-import { Button, Command, INSTALL, PageHead } from "../ui";
+import { Button, Command, INSTALL, RUN, PageHead } from "../ui";
 
 export default function Agents({ waiting, agents, events, answer }: Live) {
   const now = agents[0];
-  const start = <><Command>kavach claude</Command><p className="mt-3 text-soft">Run it in your project's folder. Claude Code opens as usual, and what it does shows up here. For Codex it's <code>kavach codex</code>.</p></>;
+  const start = <><Command>{`${RUN} claude`}</Command><p className="mt-3 text-soft">Run it in your project's folder. Claude Code opens as usual, and what it does shows up here. For Codex it's <code>{RUN} codex</code>.</p></>;
   return (
     <>
       <PageHead title="Agents" note={!LIVE ? "This is an example. Press a button to see what happens." : now ? <span className="flex items-center gap-2"><i className="size-2 rounded-full bg-pass" />Guarding {AGENTS[now.agent] ?? now.agent}{now.folder && ` in ${last(now.folder)}`}</span> : undefined}>{LIVE && <Notify waiting={waiting} />}</PageHead>
@@ -22,7 +22,7 @@ export default function Agents({ waiting, agents, events, answer }: Live) {
           <h2 className="mt-10 mb-3 text-[17px] leading-6 font-semibold">What Kavach did</h2>
           {events.length ? <ul className="card overflow-hidden">{events.map((event) => <Line key={event.previous} event={event} />)}</ul> : <p className="text-soft">Nothing yet. Ordinary work passes through without a word.</p>}
           {LIVE ? !now && <section className="mt-10 max-w-[620px]"><h2 className="mb-3 text-[17px] leading-6 font-semibold">Start an agent</h2>{start}</section>
-            : <section id="install" className="mt-12 rounded-[18px] bg-wash p-7"><h2 className="text-[19px] leading-7 font-semibold">Use it with your own agent</h2><p className="mb-4 text-soft">You need Python 3.11 or newer. You stay signed in to Claude Code as you are.</p><div className="grid gap-2 [&>div]:bg-white"><Command>{INSTALL}</Command><Command>kavach claude</Command></div></section>}
+            : <section id="install" className="mt-12 rounded-[18px] bg-wash p-7"><h2 className="text-[19px] leading-7 font-semibold">Use it with your own agent</h2><p className="mb-4 text-soft">You need Python 3.11 or newer. You stay signed in to Claude Code as you are.</p><div className="grid gap-2 [&>div]:bg-white"><Command>{INSTALL}</Command><Command>{`${RUN} claude`}</Command></div></section>}
         </>}
     </>
   );

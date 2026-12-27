@@ -1,5 +1,6 @@
 import re
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 # Verhoeff checksum tables.
@@ -51,16 +52,53 @@ def _digits(s: str) -> str:
 # The formats providers use for their keys. Also read by the scanner.
 SECRETS = {
     "Anthropic key": r"sk-ant-[\w-]{20,}",
-    "OpenAI key": r"sk-(?!ant-)(?:proj-|svcacct-)?[A-Za-z0-9_-]{20,}",
+    # A digit is needed, or CSS classes such as sk-loading-indicator would count.
+    "OpenAI key": r"sk-(?:(?:proj|svcacct|admin)-(?=[\w-]*\d)[\w-]{20,}"
+    r"|or-v1-[0-9a-f]{40,}|(?=[A-Za-z]*\d)[A-Za-z0-9]{20,})",
     "Google key": r"AIza[\w-]{35}",
     "Hugging Face token": r"hf_[A-Za-z0-9]{30,}",
     "Groq key": r"gsk_[A-Za-z0-9]{40,}",
-    "AWS access key": r"AKIA[A-Z0-9]{16}",
-    "GitHub token": r"(?:ghp_[A-Za-z0-9]{36}|github_pat_\w{60,})",
+    "AWS access key": r"A(?:KI|SI)A[A-Z0-9]{16}",
+    "GitHub token": r"(?:gh[opsur]_[A-Za-z0-9]{36}|github_pat_\w{60,})",
+    "GitLab token": r"gl(?:pat|dt|rt|ptt)-(?=[\w-]*\d)[\w-]{20,}",
+    "Stripe key": r"(?:[sr]k_(?:live|test)_[A-Za-z0-9]{16,}|whsec_[A-Za-z0-9+/]{24,})",
+    "Slack token": r"(?:xox[abeoprs]-(?=[\w-]*\d)[\w-]{10,}|xapp-\d-[\w-]{20,})",
+    "npm token": r"npm_[A-Za-z0-9]{36}",
+    "SendGrid key": r"SG\.[\w-]{22}\.[\w-]{43}",
+    "Service token": r"(?:dop_v1_|shp(?:at|ss|ca)_|dapi|lin_api_|ntn_|sbp_|pypi-|dckr_pat_|hvs\."
+    r"|pplx-|xai-|r8_|tvly-|lsv2_|pcsk_|GOCSPX-|ya29\.|AGE-SECRET-KEY-)(?=[\w-]*\d)[\w-]{20,}",
 }
+# These have no format of their own, so what stands around the value gives it away.
+_NAMED = (
+    r"(?:pass(?:word|wd|phrase|code)?|secret|token"
+    r"|(?:secret|access|api|private|signing|encryption|auth)[_-]?key)"
+)
+# The start of a line. Some agents number the lines of a file they read.
+_LINE = r"^[ \t]*(?:\d+[→\t][ \t]*)?"
+_CODE = r"(?![$<%]|\S*(?:\$[{(]|environ|getenv|process\.env))"  # it only says where the value is
+_IN_CONTEXT = re.compile(
+    # postgres://app:PASSWORD@host. The example that every tutorial uses on localhost can stay.
+    r"\b[a-z][a-z0-9+.-]{1,30}://(?P<user>[^\s:/@'\"<>]*):(?!(?P=user)@(?:localhost|127\.0\.0\.1)\b)"
+    r"(?P<url>[^\s/@'\"<>${}]{3,})@"
+    r"|(?i:aws_?secret_?(?:access_?)?key[\"']?\s*[=:]\s*[\"']?)(?P<aws>[A-Za-z0-9/+]{40})(?![\w/+])"
+    r"|(?P<hook>https://hooks\.slack\.com/services/[\w/]{20,})"
+    r"|(?P<jwt>\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,})"
+    r"|(?i:\b(?:bearer|basic)[ ]+)(?P<header>(?=[\w.~+/-]*\d)[\w.~+/-]{20,}=*)"
+    # API_KEY=value in a .env file
+    rf"|{_LINE}(?:(?:export|set)[ \t]+)?[A-Z0-9_]*{_NAMED.upper()}="
+    rf"(?:\"(?P<env2>{_CODE}[^\"\n]{{6,}})\"|'(?P<env1>[^'\n]{{6,}})'|(?P<env>{_CODE}[^\s\"'`]{{6,}}))"
+    # "password": "value" in settings or code. A digit is needed, or labels would count.
+    rf"|(?i:{_NAMED})[\"']?[ \t]*(?:=>|:=|[:=])[ \t]*(?P<mark>[\"'])"
+    r"(?P<quoted>(?=[^\"'\s]*\d)[^\"'\s$<>{}]{8,})(?P=mark)"
+    # password: value on a line of its own. Types such as Uint8Array are left alone.
+    rf"|{_LINE}(?:-[ ])?(?i:[\w.-]{{0,60}}{_NAMED})(?::[ \t]+|=)(?![A-Z][a-z]+\d+[A-Z])"
+    r"(?P<line>(?=\S*\d)[^\s\"'`$<>(){}\[\],;]{8,})[ \t]*(?:\#.*)?$",
+    re.M,
+)
 # Earlier kinds claim their span first.
-_PATTERNS = {
-    "secret": (
+_PATTERNS = [
+    (
+        "secret",
         re.compile(
             rf"(?<![\w-])(?:{'|'.join(SECRETS.values())})"
             r"|-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----",
@@ -68,17 +106,21 @@ _PATTERNS = {
         ),
         None,
     ),
-    "email": (re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), None),
-    "card": (
+    ("secret", _IN_CONTEXT, None),
+    ("email", re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), None),
+    (
+        "card",
         re.compile(r"(?<![\d+])\d(?:[ -]?\d){12,18}(?!\d)", re.ASCII),
         lambda s: luhn_ok(_digits(s)) and len(set(_digits(s))) > 1,
     ),
-    "aadhaar": (
+    (
+        "aadhaar",
         re.compile(r"(?<!\d)[2-9]\d{3}[ -]?\d{4}[ -]?\d{4}(?!\d)", re.ASCII),
         lambda s: verhoeff_ok(_digits(s)),
     ),
-    "pan": (re.compile(r"\b[A-Z]{3}[ABCFGHJLPT][A-Z]\d{4}[A-Z]\b", re.I | re.ASCII), None),
-    "phone": (
+    ("pan", re.compile(r"\b[A-Z]{3}[ABCFGHJLPT][A-Z]\d{4}[A-Z]\b", re.I | re.ASCII), None),
+    (
+        "phone",
         re.compile(
             r"(?<![\d+])(?:\+?91[ -]?|0)?[6-9]"
             r"(?:\d{9}|\d{4}[ -]\d{5}|\d{2}[ -]\d{3}[ -]\d{4})(?!\d)",
@@ -86,7 +128,7 @@ _PATTERNS = {
         ),
         None,
     ),
-}
+]
 
 
 def _ascii_digits(text: str) -> str:
@@ -104,15 +146,19 @@ class Match:
 
 def find(text: str, kinds) -> list[Match]:
     plain, taken = _ascii_digits(text), []
-    for kind, (pattern, valid) in _PATTERNS.items():
+    used = bytearray(len(plain))
+    for kind, pattern, valid in _PATTERNS:
         if kind == "secret" and kind not in kinds:
             continue
         for m in pattern.finditer(plain):
             if valid and not valid(m.group()):
                 continue
-            if any(m.start() < t.end and t.start < m.end() for t in taken):
+            # The group that matched last holds the value, unless it is the quote after it.
+            start, end = m.span("quoted" if m.lastgroup == "mark" else m.lastgroup or 0)
+            if any(used[start:end]):
                 continue
-            taken.append(Match(kind, m.start(), m.end()))
+            used[start:end] = b"\1" * (end - start)
+            taken.append(Match(kind, start, end))
     return sorted((t for t in taken if t.kind in kinds), key=lambda t: t.start)
 
 
@@ -121,11 +167,12 @@ class Vault:
     kinds: list[str]
     prefix: str = ""
     values: dict[str, str] = field(default_factory=dict)
+    search: Callable = find
     _tokens: dict[tuple[str, str], str] = field(default_factory=dict)
 
     def mask(self, text: str) -> str:
         out, last = [], 0
-        for m in find(text, self.kinds):
+        for m in self.search(text, tuple(self.kinds)):
             original = text[m.start : m.end]
             key = (m.kind, self._key(m.kind, original))
             if key not in self._tokens:
