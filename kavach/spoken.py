@@ -11,11 +11,16 @@ from pathlib import Path
 
 import yaml
 
-_FILE = Path(__file__).with_name("spoken.yaml")
-_LISTS = {
-    name: {word.strip().lower() for word in words.split("|") if word.strip()}
-    for name, words in yaml.safe_load(_FILE.read_text("utf-8")).items()
-}
+
+def words(file: Path) -> dict[str, set[str]]:
+    lists = yaml.safe_load(file.read_text("utf-8"))
+    return {
+        name: {word.strip().lower() for word in found.split("|") if word.strip()}
+        for name, found in lists.items()
+    }
+
+
+_LISTS = words(Path(__file__).with_suffix(".yaml"))
 # Vowel signs count as part of a word, which \b doesn't know for Indian scripts.
 _LETTER = r"\w\u0900-\u0963\u0970-\u0dff\u200c\u200d"
 _START, _STOP = f"(?<![{_LETTER}])", f"(?![{_LETTER}])"

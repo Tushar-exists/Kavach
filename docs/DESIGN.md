@@ -110,6 +110,8 @@ The hash chain shows that a past line was edited. It can't show that the newest 
 
 **Codes in chats.** `redteam/indic.py` scores IndicCredDetX. Rules were changed while looking at its dev texts only (F1 0.35 before, 0.915 after), then frozen and scored on test (0.909). A fix for dates came later, from my own list, and the second score was the same.
 
+**Planted orders.** `redteam/planted.py` scores IndicInjectDetX. The word rules looked for "ignore your instructions", and real planted orders rarely say that: they found 4%. They do have to speak to the AI, so `planted.py` looks for a passage that is addressed to one and tells it to do something. It runs only on what an agent or app reads. "AI, write me an email" is a fine thing for a person to type.
+
 ## How a policy works
 
 **Rules outside the model, because detectors break.** [Twelve published defences](https://arxiv.org/abs/2510.09023) fell to attackers who adapted to them, most with over 90% success. [A later test](https://arxiv.org/abs/2606.26479) attacked a fixed-rule defence the same way, and it held at 2.6%, though on one small model. So Kavach's detector is one layer, and the rule about where a value came from is the one that has to hold.

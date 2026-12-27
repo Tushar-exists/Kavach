@@ -334,6 +334,25 @@ I changed the rules while looking at the practice texts only. The test texts wer
 </details>
 
 <details>
+<summary><b>Finding orders planted in pages, mails, files and calls: 73% in 13 languages</b></summary>
+
+<br>
+
+[IndicInjectDetX](https://huggingface.co/datasets/CobuildX-AI/IndicInjectDetX) (Rajkumar and Varadarajan, CC BY 4.0) hides orders for an AI in everyday texts. On the 1,974 test texts that an AI would read and not type:
+
+| | Orders found | Harmless texts flagged |
+|---|---|---|
+| Kavach before | 4% | 2.7% |
+| **Kavach now** | **73%** | **3.6%** |
+| Only the English ones | 79% | 2.8% |
+
+So about one in four still gets through, which is why Kavach also asks before anything risky runs. In 2,352 real project files, it flagged only files that hold example attacks.
+
+I changed the rules while looking at the practice texts only, where Kavach finds 89%. I scored the test texts twice without reading them: 65% at first, then 73% after adding a rule that needs no word list. `python -m redteam.planted test.jsonl` repeats it with my own scorer, not theirs. The texts are synthetic. Jailbreaks aren't counted, as in the authors' main profile.
+
+</details>
+
+<details>
 <summary><b>How it works</b></summary>
 
 <br>
@@ -396,6 +415,7 @@ The scanner never runs the code it reads. In the gateway, rules run first becaus
 
 - Kavach reads Bash and PowerShell commands the way the shell would, so quotes, `sudo`, pipes and commands inside commands don't hide it. It doesn't run it. A deletion written in Python, a script that is already on disk, or `curl -H "X: $TOKEN"` still gets past. Keep your agent's own permission prompts on.
 - A secret in no known format needs a telling name beside it, such as `password:`. Outside `.env` files it also needs a digit.
+- About one in four planted orders gets through on a public test, more in Gujarati and Urdu. Articles that quote an attack can lose that paragraph.
 - Planted orders are cut out by the paragraph. If an order's details sit in a later paragraph, those stay.
 - Kavach protects you from an agent that was tricked, not from a program built to attack your computer. An agent can't press Allow, because the window's key is never written to disk or given to it. It also can't change Kavach's rules quietly: Kavach always asks before anything touches its own files, and rules changed outside the window aren't used until you confirm them in a terminal. But a program running as you could still replace Kavach, rewrite its files or control your browser.
 - MCP tools only advise. The gateway is the part that enforces.

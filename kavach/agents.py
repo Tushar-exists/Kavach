@@ -18,6 +18,7 @@ from .commands import REASONS, risk
 from .detect import detect
 from .own import touches
 from .pii import Vault, find
+from .planted import planted
 from .policy import Policy
 from .text import without_unseen
 from .tools import Judged, judge, map_strings
@@ -51,7 +52,7 @@ _find_again = lru_cache(maxsize=4096)(find)
 
 
 def _planted(text: str) -> bool:
-    return any(f.check == "injection" for f in detect(text))
+    return planted(text) or any(f.check == "injection" for f in detect(text))
 
 
 def _cut(part: str) -> str:

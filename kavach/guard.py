@@ -3,8 +3,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from .classifier import screen
-from .detect import detect
+from .detect import Finding, detect
 from .pii import Vault
+from .planted import planted
 from .policy import Policy, Rule
 from .tools import Judged, fill, judge, name_and_arguments
 
@@ -185,6 +186,8 @@ class Guard:
         else:
             # A tool result can carry planted instructions, but it isn't asking for anything.
             findings = [f for f in detect(text) if f.check == "injection"]
+            if not findings and planted(text):
+                findings = [Finding("injection", ("speaks to the AI that reads it",))]
         for finding in findings:
             self._fire(finding.check, review)
         self._add_rules(self.policy.custom_hits(text, "request"), review)
