@@ -68,6 +68,7 @@ def test_update_only_gets_a_newer_kavach(monkeypatch, capsys, there, asks_pip, s
 
 def test_a_request_that_comes_back_to_kavach_stops_there(tmp_path):
     desk = Desk(tmp_path)
+    desk.call = {"command": "ls"}  # nothing that waits for a person
     body = {"model": "claude-x", "messages": [{"role": "user", "content": "hello"}]}
     assert desk.client.post("/v1/messages", json=body).status_code == 200
     again = {"x-kavach-by": desk.sent.headers["x-kavach-by"]}
