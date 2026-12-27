@@ -19,9 +19,10 @@ export interface Event {
   was?: string;
   now?: string;
   caught?: boolean;
+  limit?: number;
   previous: string;
 }
-interface State { version: string; paused: boolean; waiting: Waiting[]; agents: Agent[]; events: Event[] }
+interface State { version: string; paused: boolean; waiting: Waiting[]; agents: Agent[]; events: Event[]; used: number }
 /** `locked` is a window Kavach didn't open. `off` is when Kavach isn't running. */
 export type Link = "opening" | "on" | "locked" | "off";
 
@@ -48,7 +49,7 @@ export interface Agents extends Omit<State, "version"> { link: Link; answer: (id
 /** Everything the agents on this computer are doing. Kavach answers as soon as something changes. */
 export function useAgents(): Agents {
   const [link, setLink] = useState<Link>("opening");
-  const [state, setState] = useState<State>({ version: "", paused: false, waiting: [], agents: [], events: [] });
+  const [state, setState] = useState<State>({ version: "", paused: false, waiting: [], agents: [], events: [], used: 0 });
   useEffect(() => {
     let [stopped, timer, known] = [false, 0, ""];
     const next = async () => {
@@ -109,5 +110,5 @@ export function useExample(): Agents {
     setEvents((old) => [{ time: ago(0), agent: "you", model: "", action: on ? "pause" : "resume", previous: `p${Date.now()}` }, ...old]);
   }, []);
   const waiting = !paused && !hidden && CALLS[at] ? [{ ...CALLS[at], id: String(at), since: since.current }] : [];
-  return { waiting, events, agents: [{ agent: "claude-code", folder: FOLDER, seen: Date.now() / 1000 }], link: "on", paused, answer, pause };
+  return { waiting, events, agents: [{ agent: "claude-code", folder: FOLDER, seen: Date.now() / 1000 }], link: "on", used: 412_000, paused, answer, pause };
 }

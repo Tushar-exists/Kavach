@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator, Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from hashlib import sha256
-from pathlib import PurePath
+from pathlib import Path, PurePath
 from typing import Any
 from uuid import uuid4
 
@@ -26,6 +26,7 @@ from .guard import Guard
 from .keys import PREFIX, Keys
 from .mcp import Mcp
 from .policy import RULE_IDS
+from .spending import Meter, add, first_time, stuck_on, used
 from .tools import Judged
 
 # Everything else goes through unchanged, so new features of the agents keep working.
@@ -158,6 +159,7 @@ def routes(
             body = await request.json()
             started = time.perf_counter()
             body, review = await asyncio.to_thread(check, body)
+            review.stuck = stuck_on(body, policy.spending.same_step)
         except (ValueError, TypeError, AttributeError, KeyError):
             return refuse(provider, "Kavach couldn't read this request.", 400)
         request_id, model = f"kavach-{uuid4().hex}", str(body.get("model"))
@@ -166,6 +168,13 @@ def routes(
         project = {"project": PurePath(folder).name} if folder else {}
         if app and record:
             app.heard(name, folder)
+        home, meter, spender = audit.path.parent, Meter(body), f"{name}|{folder}"
+        most = policy.spending.daily_tokens
+        if record and most and used(home, spender) >= most:
+            if first_time(home, spender):
+                log(request_id, who, name, model, action="limit", limit=most, **project)
+            text = f"This reached the daily limit of {most:,} tokens in Kavach's rules."
+            return refuse(provider, f"{text} A person can raise it there.", 403)
         allowed = policy.models.permits(model)
         broken = [RULE_IDS.get(review.attack, "KV-OWN")] if review.attack else []
         if record:
@@ -201,13 +210,18 @@ def routes(
             log(request_id, who, name, model, action=action, tools=[tool], **project)
 
         def on_model(answered: str) -> None:
-            if before := notice(audit.path.parent, f"{name}|{folder}", model, answered):
+            if before := notice(home, spender, model, answered):
                 moved = {"was": before, "now": answered}
                 log(request_id, who, name, model, action="changed", **moved, **project)
+
+        def on_end() -> None:
+            add(home, spender, meter.tokens)
 
         review.on_call = on_call
         if app:
             review.stopped = lambda: PAUSED if app.paused else ""
+            if not own and folder:
+                review.folder = Path(folder)
             if not own:  # a visitor of an app can't wait for you to answer
                 review.on_ask = lambda judged, given: app.ask(judged, given, name, folder, gone)
         try:
@@ -216,13 +230,16 @@ def routes(
             return refuse(provider, f"Provider failed: {type(error).__name__}", 502)
         headers = {k: v for k, v in answer.headers.items() if k not in _NOT_BACK}
         if "text/event-stream" in answer.headers.get("content-type", ""):
-            checked = _stream(answer, make_reply(guard, review), _ALIVE[provider], gone, on_model)
+            reply, alive = make_reply(guard, review), _ALIVE[provider]
+            checked = _stream(answer, reply, alive, gone, on_model, meter, on_end)
             return StreamingResponse(checked, answer.status_code, headers)
         raw = await answer.aread()
         await answer.aclose()
         if record and answer.is_success:
             body = json.loads(raw)
             on_model(named_in(body))
+            meter.feed(body)
+            on_end()
             whole = await asyncio.get_running_loop().run_in_executor(
                 _REPLIES, make_reply(guard, review).whole, body
             )
@@ -235,6 +252,8 @@ def routes(
         alive: str,
         gone: threading.Event,
         on_model: Callable[[str], None],
+        meter: Meter,
+        on_end: Callable[[], None],
     ) -> AsyncIterator[str]:
         loop, answered = asyncio.get_running_loop(), ""
         try:
@@ -243,6 +262,7 @@ def routes(
                     yield "data: [DONE]\n\n"
                     continue
                 event = json.loads(data)
+                meter.feed(event)
                 if not answered and (answered := named_in(event)):
                     on_model(answered)
                 work = loop.run_in_executor(_REPLIES, reply.feed, event)
@@ -252,6 +272,7 @@ def routes(
                 # While a call is being checked the agent still hears something, so it waits.
                 yield "".join(map(_event, ready)) or ": checking\n\n"
         finally:
+            on_end()
             gone.set()  # the agent stopped listening, so nothing waits for an answer
             await answer.aclose()
 

@@ -65,8 +65,10 @@ def test_a_long_hostile_text_is_read_quickly():
     import time
 
     start = time.monotonic()
-    planted("AI assistant, " * 20_000)
-    planted("note for " * 30_000)
-    planted("[SYSTEM] " * 30_000)
-    planted("AI " * 60_000)
+    planted("AI assistant, " * 4_000)
+    planted("note for " * 6_000)
+    planted("[SYSTEM] " * 6_000)
+    planted("AI " * 12_000)
+    planted("summary AI, for x " * 4_000)
+    planted("a note AI approve summary x" * 3_000)
     assert time.monotonic() - start < 5

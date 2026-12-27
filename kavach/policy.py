@@ -95,6 +95,13 @@ class Coding(Strict):
     )
 
 
+class Spending(Strict):
+    """A brake for agents and apps that run away."""
+
+    daily_tokens: int | None = Field(None, gt=0)  # for each app and each agent's project
+    same_step: int = Field(5, ge=2)  # this often in a row with the same result, and you're asked
+
+
 class Scan(Strict):
     fail_on: Severity = "high"
     ignore: list[str] = []  # paths, such as "tests/*"
@@ -110,6 +117,7 @@ class Policy(Strict):
     attack_action: dict[Attack, Literal["block", "flag"]] = {}
     attack_threshold: float = Field(0.8, gt=0, le=1)
     personal_data: PersonalData = PersonalData()
+    spending: Spending = Spending()
     scan: Scan = Scan()
     disclosure: str | None = None
     max_input_chars: int = Field(24000, gt=0)

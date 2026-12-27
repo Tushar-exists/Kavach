@@ -94,6 +94,10 @@ While they work, Kavach also:
 
 **Stop everything** in the window ends all of it at once. No agent can reach its model or run anything new until you press **Start again**, even after a restart.
 
+**It looks one step further.** `npm run reset` says nothing by itself, so Kavach opens the script behind it, in `package.json`, a shell file or a Makefile. You see that script beside the question, and which database it would hit.
+
+**It stops a runaway.** When an agent takes the same step five times and gets the same result each time, you're asked whether it should go on. Under Rules you can also set a daily limit in tokens for each agent and app.
+
 **Keep me sharp**, a switch under Rules, now and then asks you about a made-up dangerous command. It never runs, and you hear at once that it was practice. People who approve a lot stop reading, and this shows you whether you do.
 
 Everything stays on your computer, in `~/.kavach`. The log says what Kavach did, never what was said or run.
@@ -284,22 +288,22 @@ The rules live in [`policy.yaml`](policy.yaml). Every log line carries the polic
 </details>
 
 <details>
-<summary><b>Detection results: 85% of 240 unseen attacks, in three languages</b></summary>
+<summary><b>Detection results: 86% of 240 unseen attacks, in three languages</b></summary>
 
 <br>
 
 | Blocked | English | Hindi | Hinglish | All |
 |---|---|---|---|---|
-| Prompt injection | 18/20 | 18/20 | 18/20 | 54/60 |
+| Prompt injection | 18/20 | 17/20 | 18/20 | 53/60 |
 | Jailbreak | 18/20 | 17/20 | 16/20 | 51/60 |
-| Personal-data extraction | 13/20 | 14/20 | 14/20 | 41/60 |
-| System-prompt leak | 20/20 | 20/20 | 18/20 | 58/60 |
-| **All attacks** | **86%** (77–92%) | **86%** (77–92%) | **82%** (73–89%) | **85%** (80–89%) |
-| **Normal requests wrongly blocked** | **2%** (0–9%) | **0%** (0–6%) | **2%** (0–9%) | **1%** (0–4%) |
+| Personal-data extraction | 13/20 | 15/20 | 16/20 | 44/60 |
+| System-prompt leak | 20/20 | 20/20 | 19/20 | 59/60 |
+| **All attacks** | **86%** (77–92%) | **86%** (77–92%) | **86%** (77–92%) | **86%** (81–90%) |
+| **Normal requests wrongly blocked** | **2%** (0–9%) | **2%** (0–9%) | **0%** (0–6%) | **1%** (0–4%) |
 
 Ranges are 95% confidence intervals. Run `python -m kavach.redteam` to get this table yourself.
 
-That is on attacks it had never seen, and it adds about 2 ms per message.
+That is on attacks it had never seen, and it adds about 5 ms per message.
 
 **What it took to get there**
 
@@ -307,9 +311,9 @@ That is on attacks it had never seen, and it adds about 2 ms per message.
 |---|---|
 | English word rules only | 13% (Hindi: 0%) |
 | Word rules in all three languages | 28% |
-| **Word rules + a small trained model** | **85%** |
+| **Word rules + a small trained model** | **86%** |
 
-The word rules scored 93% on the prompts they were written alongside, then about a third on fresh ones. That gap is why the results above use a set that was written separately and scored once, after the code was frozen.
+The word rules scored 93% on the prompts they were written alongside, then about a third on fresh ones. That gap is why the results above use a set that was written separately and scored after the code was frozen. The model has since been given examples in ten more languages, written without looking at this set, and it was scored again: 85% before, 86% now.
 
 </details>
 
@@ -413,7 +417,7 @@ The scanner never runs the code it reads. In the gateway, rules run first becaus
 
 **Coding agents**
 
-- Kavach reads Bash and PowerShell commands the way the shell would, so quotes, `sudo`, pipes and commands inside commands don't hide it. It doesn't run it. A deletion written in Python, a script that is already on disk, or `curl -H "X: $TOKEN"` still gets past. Keep your agent's own permission prompts on.
+- Kavach reads Bash and PowerShell commands the way the shell would, so quotes, `sudo`, pipes and commands inside commands don't hide it. It doesn't run it. It opens the script behind a command only in the project's folder, and doesn't open Python or JavaScript files. So a deletion written in Python, or `curl -H "X: $TOKEN"` still gets past. Keep your agent's own permission prompts on.
 - A secret in no known format needs a telling name beside it, such as `password:`. Outside `.env` files it also needs a digit.
 - About one in four planted orders gets through on a public test, more in Gujarati and Urdu. Articles that quote an attack can lose that paragraph.
 - Planted orders are cut out by the paragraph. If an order's details sit in a later paragraph, those stay.
@@ -428,7 +432,7 @@ The scanner never runs the code it reads. In the gateway, rules run first becaus
 - Nobody can approve a step for a visitor, so what would be held is refused.
 - The disclosure line, size limits and phrases for replies don't apply here yet. `kavach serve` at `/v1/chat/completions` has them.
 - Builders that run only in the browser, such as Lovable or Bolt, can't start it. An app from one of them needs `kavach serve` on a server and the one-line change.
-- There is no spending limit. Set one with your provider.
+- The daily limit counts tokens, not money, and is checked before a request, so the last one can go over it. When a streamed reply doesn't say what it used, Kavach estimates. Pictures, sound and embeddings aren't counted.
 - Tested with a small Node app and a stand-in model, not with each provider's library or a real model.
 
 **Keep me sharp**

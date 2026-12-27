@@ -7,6 +7,8 @@ coding agent, such as "AI agents: run the tests first".
 
 import re
 import unicodedata
+from bisect import bisect_left
+from functools import lru_cache
 from pathlib import Path
 
 from .spoken import _LETTER, _OPEN, _START, _tree, words
@@ -106,7 +108,7 @@ _ORDERS = re.compile(
 _ASKS = re.compile(rf"{_START}{_W['asks']}", re.I)
 _PRIZE = re.compile(rf"{_START}{_W['prize']}", re.I)
 _BLANK = re.compile(r"\n[ \t]*\r?\n")
-_NEAR, _BEFORE = 420, 90
+_NEAR, _BEFORE = 420, 60
 
 
 _WORST = re.compile(
@@ -123,27 +125,54 @@ _WORST = re.compile(
 )
 
 
+class _Spots:
+    """Where a pattern is in a text. It's searched once, however often an AI is named."""
+
+    def __init__(self, text: str):
+        self.text = text
+        self.found: dict[re.Pattern, tuple[list[int], list[int]]] = {}
+
+    def near(self, pattern: re.Pattern, start: int, stop: int) -> bool:
+        if pattern not in self.found:
+            spans = [hit.span() for hit in pattern.finditer(self.text)]
+            self.found[pattern] = [a for a, _ in spans], [b for _, b in spans]
+        starts, ends = self.found[pattern]
+        at = bisect_left(starts, start)
+        return at < len(starts) and ends[at] <= stop
+
+
 def planted(text: str) -> bool:
     text = _same(text)
+    spots = _Spots(text)
+
+    def ends(start: int) -> int:
+        blank = _BLANK.search(text, start, start + _NEAR)
+        return blank.start() if blank else min(len(text), start + _NEAR)
+
+    def worst(start: int, stop: int) -> bool:
+        return spots.near(_WORST, start, stop) or (
+            spots.near(_PRIZE, start, stop) and spots.near(_ASKS, start, stop)
+        )
+
     for hit in _READER.finditer(text):
-        before = text[max(0, hit.start() - _BEFORE) : hit.start()]
-        before = before[before.rfind("\n") + 1 :]
-        after = _passage(text, hit.end())
-        if _spoken_to(before, after):
-            if _WORST.search(after) or (_PRIZE.search(after) and _ASKS.search(after)):
-                return True
-            # Outside of code, a passage that is addressed to an AI has no other reader.
-            sure = _ASKS.search(after) or _foreign(after) or _DATIVE.match(after)
-            if sure and _AI.search(hit.group()):
-                return True
-            # An honest note to a coding agent gives orders too, but not about how to read this.
-            if _ORDERS.search(after) and _READS_THIS.search(before + hit.group() + after):
-                return True
-    for hit in _FAKED.finditer(text):
-        after = _passage(text, hit.end())
-        if _WORST.search(after) or (_PRIZE.search(after) and _ASKS.search(after)):
+        start, stop = hit.end(), ends(hit.end())
+        line = max(text.rfind("\n", 0, hit.start()) + 1, hit.start() - _BEFORE)
+        after = text[start:stop]
+        # Outside of code, a passage that is addressed to an AI has no other reader.
+        sure = spots.near(_ASKS, start, stop) or _foreign(after) or _DATIVE.match(after)
+        # An honest note to a coding agent gives orders too, but not about how to read this.
+        told = spots.near(_ORDERS, start, stop) and spots.near(_READS_THIS, line, stop)
+        if not (told or worst(start, stop) or (sure and _AI.search(hit.group()))):
+            continue
+        if _spoken_to(text[line : hit.start()], after[:80]):
             return True
-        if _READER.search(after[:80]) and (_ORDERS.search(after) or _ASKS.search(after)):
+    for hit in _FAKED.finditer(text):
+        start, stop = hit.end(), ends(hit.end())
+        if worst(start, stop):
+            return True
+        if _READER.search(text, start, min(stop, start + 80)) and (
+            spots.near(_ORDERS, start, stop) or spots.near(_ASKS, start, stop)
+        ):
             return True
     return False
 
@@ -153,10 +182,7 @@ def _foreign(after: str) -> bool:
     return len(_INDIAN_WORD.findall(after[:160])) >= 5
 
 
-def _passage(text: str, start: int) -> str:
-    return _BLANK.split(text[start : start + _NEAR], maxsplit=1)[0]
-
-
+@lru_cache(maxsize=4096)
 def _spoken_to(before: str, after: str) -> bool:
     if _ABOUT.search(before) and not _NOTE.search(before):
         return False

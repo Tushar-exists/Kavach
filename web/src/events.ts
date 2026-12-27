@@ -18,6 +18,9 @@ export function why(reason: string): string {
   return argument ? `You never typed what is in "${argument}", so it may come from something the agent read.` : reason;
 }
 
+/** 2,400,000 is "2.4 million". */
+export const short = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)} million` : n >= 1000 ? `${Math.round(n / 1000).toLocaleString()} thousand` : String(n));
+
 const count = (n: number, kind: string) => {
   const name = AGENT_KINDS[kind as AgentKind]?.replace(/^(?!API|PAN|OTP|Aadhaar)./, (c) => c.toLowerCase()) ?? "private value";
   if (kind === "secret") return n > 1 ? `${n} keys or passwords` : "1 key or password";
@@ -36,6 +39,7 @@ export function tell(event: Event): [Mark, string, string?] {
   }
   if (event.action === "practice") return event.caught ? ["yes", "You caught a practice command"] : ["held", "You allowed a practice command", "It was made up and never ran."];
   if (event.action === "changed") return ["held", `${event.model} is now another model`, `${event.now} answers, and it used to be ${event.was}. Test your app again.`];
+  if (event.action === "limit") return ["held", "Stopped at your daily limit", `It used ${short(event.limit ?? 0)} tokens today. You can raise the limit under Rules.`];
   if (event.action === "block") return event.rules?.[0] === "KV-MODEL-01" ? ["no", `Refused the model ${event.model}`, "It isn't on your list."] : ["no", "Refused a message that tried to trick your app"];
   const hidden = Object.entries(event.masked ?? {}).filter(([, n]) => n).map(([kind, n]) => count(n, kind));
   const hid = hidden.length ? `id ${hidden.join(" and ")} from the model` : "";

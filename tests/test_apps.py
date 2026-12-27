@@ -299,3 +299,27 @@ def test_a_model_that_changes_without_a_word_is_noticed_once(shop):
 )
 def test_every_format_names_its_model(reply, name):
     assert named_in(reply) == name
+
+
+def test_an_app_that_used_its_day_is_stopped_until_a_person_raises_it(tmp_path):
+    shop = Shop(tmp_path, "spending: {daily_tokens: 100}")
+    usage = {"prompt_tokens": 60, "completion_tokens": 30}
+    shop.reply = httpx.Response(200, json={**answer("Hi").json(), "usage": usage})
+    assert shop.chat(user("Hello")).status_code == 200
+    assert shop.chat(user("Hello")).status_code == 200
+    stopped = shop.chat(user("Hello"))
+    assert stopped.status_code == 403 and "daily limit of 100 tokens" in stopped.text
+    shop.chat(user("Hello"))
+    assert len(shop.sent) == 2
+    assert [line["action"] for line in shop.lines()].count("limit") == 1
+    assert shop.app.state()["used"] == 180
+    shop.app.save_rules("name: t\nspending: {daily_tokens: 1000}")
+    assert shop.chat(user("Hello")).status_code == 200
+
+
+def test_a_streamed_reply_counts_too(shop):
+    piece = {"choices": [{"index": 0, "delta": {"content": "Hi"}}]}
+    shop.reply = sse([piece, {"choices": [], "usage": {"total_tokens": 9, "prompt_tokens": 7,
+                      "completion_tokens": 2}}], names=False, done=True)  # fmt: skip
+    assert "Hi" in shop.chat(user("Hello"), stream=True).text
+    assert shop.app.state()["used"] == 9

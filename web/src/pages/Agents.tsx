@@ -1,12 +1,12 @@
 import { Bell, Check, EyeOff, Hand, OctagonX, Play, Scissors, X, type LucideIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { AGENTS, habit, last, tell, wants, why, type Mark } from "../events";
+import { AGENTS, habit, last, short, tell, wants, why, type Mark } from "../events";
 import { LIVE, type Agents as Live, type Event, type Waiting } from "../live";
 import { SPRING } from "../motion";
-import { Button, Command, INSTALL, RUN, PageHead } from "../ui";
+import { Button, capital, Command, INSTALL, RUN, PageHead } from "../ui";
 
-export default function Agents({ waiting, agents, events, paused, answer, pause }: Live) {
+export default function Agents({ waiting, agents, events, used, paused, answer, pause }: Live) {
   const now = agents[0];
   const [read, setRead] = useState("");
   const missed = events.find((e) => e.action === "practice");
@@ -24,7 +24,7 @@ export default function Agents({ waiting, agents, events, paused, answer, pause 
             {paused && <motion.section key="paused" layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={SPRING} className="flex flex-wrap items-center justify-between gap-4 rounded-[14px] bg-stop/8 px-6 py-5"><span className="flex items-center gap-3"><OctagonX size={20} className="shrink-0 text-stop" /><span><b className="block font-semibold">Everything is stopped</b><span className="text-soft">Agents can't reach their model or run anything new.</span></span></span><Button look="main" icon={Play} onClick={() => pause(false)}>Start again</Button></motion.section>}
             {!paused && !waiting.length && <motion.p key="calm" layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} className="flex items-center gap-3 rounded-[14px] bg-wash px-6 py-5"><Check size={18} className="shrink-0 text-pass" /><span><b className="font-medium">Nothing needs you.</b> <span className="text-soft">Risky steps wait here until you answer.</span></span></motion.p>}
           </AnimatePresence></div>
-          <div className="mt-10 mb-3 flex flex-wrap items-baseline justify-between gap-x-6"><h2 className="text-[17px] leading-6 font-semibold">What Kavach did</h2><span className="text-[13px] text-soft">{habit(events)}</span></div>
+          <div className="mt-10 mb-3 flex flex-wrap items-baseline justify-between gap-x-6"><h2 className="text-[17px] leading-6 font-semibold">What Kavach did</h2><span className="text-[13px] text-soft">{[habit(events), used ? `${capital(short(used))} tokens today.` : ""].filter(Boolean).join(" ")}</span></div>
           {events.length ? <ul className="card overflow-hidden">{events.map((event) => <Line key={event.previous} event={event} />)}</ul> : <p className="text-soft">Nothing yet. Ordinary work passes through without a word.</p>}
           {LIVE ? !now && <section className="mt-10 max-w-[620px]"><h2 className="mb-3 text-[17px] leading-6 font-semibold">Start an agent</h2>{start}</section>
             : <section id="install" className="mt-12 rounded-[18px] bg-wash p-7"><h2 className="text-[19px] leading-7 font-semibold">Use it with your own agent</h2><p className="mb-4 text-soft">You need Python 3.11 or newer. You stay signed in to Claude Code as you are.</p><div className="grid gap-2 [&>div]:bg-white"><Command>{INSTALL}</Command><Command>{`${RUN} claude`}</Command></div></section>}

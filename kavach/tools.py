@@ -3,7 +3,7 @@
 import json
 import re
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
 from typing import Any, Literal
 
@@ -46,6 +46,8 @@ class Judged:
     given: tuple[str, ...] = ()  # arguments the user is known to have supplied
     by_you: bool = False  # a person answered
     seconds: float = 0  # how long they took
+    # What else a person should see before they answer. It is never logged.
+    shows: dict[str, str] = field(default_factory=dict, compare=False)
 
 
 def name_and_arguments(call: dict) -> tuple[str, str]:

@@ -45,6 +45,8 @@ An agent only has to change its base URL. Nothing in the agent can forget to cal
 ## Coding agents
 Claude Code and Codex already let you change where requests go, so Kavach sits there: `/v1/messages` for Claude Code and `/v1/responses` for Codex. The gateway enforces and MCP only advises. A model can choose not to call an MCP tool, but it can't choose to skip the gateway.
 
+**Look where the command leads.** Of 72 recorded cases of [real harm by coding agents](https://arxiv.org/abs/2611.26553), 62 had no attacker: an agent ran something ordinary against the wrong thing. So `scripts.py` reads the script behind a command, and the address of its database. A project's script may clear the project's own folders, because asking at every build would teach people to click Allow.
+
 **What the developer types is trusted. What the agent reads isn't.** A developer may well type "ignore the previous instructions" while testing. So only files, web pages and command output are searched for planted orders, and a planted order is cut out instead of ending the session.
 
 **Secrets come back only inside your own computer.** The model sees `<SECRET_1>`. The real value is put back when a listed editing tool writes a file. In a command or a web request it stays hidden, because that is how a key would leak, unless you typed that value for it yourself or a rule allows that tool to see it.

@@ -12,14 +12,17 @@ from contextlib import suppress
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
 from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
-from .commands import REASONS, risk
+from .commands import REASONS, Risk, risk
 from .detect import detect
 from .own import touches
 from .pii import Vault, find
 from .planted import planted
 from .policy import Policy
+from .scripts import behind, opened, target
+from .spending import step
 from .text import without_unseen
 from .tools import Judged, judge, map_strings
 
@@ -100,6 +103,8 @@ class AgentReview:
     planted: int = 0  # tool results removed in this turn
     attack: str = ""  # why the newest message is refused, in an app that strangers type into
     judged: dict[str, Judged] = field(default_factory=dict)  # by call id
+    folder: Path | None = None  # where the agent works, if that is on this computer
+    stuck: str = ""  # the step it keeps repeating
     on_ask: Callable[[Judged, Any], Judged] = lambda judged, arguments: judged
     on_call: Callable[[Judged, Any], None] = lambda judged, arguments: None
     stopped: Callable[[], str] = lambda: ""  # why nothing may run right now
@@ -246,6 +251,10 @@ class AgentGuard:
         if call_id in review.judged:
             return review.judged[call_id]
         judged = self._judge(name, arguments, review)
+        if review.stuck and judged.decision == "allow" and step(name, arguments) == review.stuck:
+            times = self.policy.spending.same_step
+            why = f"It did exactly this {times} times and got the same result each time."
+            judged = Judged(name, "ask", why)
         if why := review.stopped():
             judged = Judged(name, "deny", why)
         if judged.decision == "ask":
@@ -264,7 +273,11 @@ class AgentGuard:
         if not asks and not edits:
             for text in written:
                 if found := risk(text, self.rules.ask_before):
-                    return Judged(name, "ask", REASONS[found])
+                    shows = opened(text, review.folder) if review.folder else {}
+                    return self._risky(name, found, [text, *shows.values()], shows, review)
+                if review.folder and (inside := behind(text, self.rules.ask_before, review.folder)):
+                    found, script = inside
+                    return self._risky(name, found, [text, *script.values()], script, review)
             command = _on_one_line(written)
             for pattern in self.rules.hold_commands:
                 if fnmatchcase(command, f"* {pattern.lower()} *"):
@@ -272,6 +285,14 @@ class AgentGuard:
         text = arguments if isinstance(arguments, str) else json.dumps(arguments)
         call = {"function": {"name": name, "arguments": text}}
         return judge(self.rules.tools, call, review.trusted)
+
+    @staticmethod
+    def _risky(
+        name: str, found: Risk, texts: list[str], shows: dict[str, str], review: AgentReview
+    ) -> Judged:
+        if found == "data" and review.folder and (place := target(texts, review.folder)):
+            shows = {**shows, "database": place}
+        return Judged(name, "ask", REASONS[found], shows=shows)
 
     def fill(self, name: str, arguments: Any, judged: Judged, review: AgentReview) -> Any:
         """A file on this machine gets the real value back. A command or a website doesn't."""

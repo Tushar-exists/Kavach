@@ -24,7 +24,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import bridge, record, testing
+from . import bridge, record, spending, testing
 from .agents import PAUSED
 from .audit import AuditLog
 from .commands import REASONS
@@ -114,7 +114,7 @@ class App:
     ) -> Judged:
         """Blocks until someone answers. Without an answer the call stays held, as before."""
         given = arguments if isinstance(arguments, dict) else {"input": arguments}
-        shown = {str(k): _visible(v) for k, v in given.items()}
+        shown = {str(k): _visible(v) for k, v in [*given.items(), *judged.shows.items()]}
         if self.guard.policy.coding.practice and secrets.randbelow(ONE_IN) == 0:
             self._practise(agent, folder, gone)
         if self.paused:
@@ -212,6 +212,7 @@ class App:
             "waiting": [call.shown() for call in list(self.waiting.values())],
             "agents": [{"agent": a, "folder": f, "seen": at} for (a, f), at in agents],
             "events": self.audit.notable(),
+            "used": spending.used(self.rules.parent),
         }
 
     def save_rules(self, text: str) -> dict:

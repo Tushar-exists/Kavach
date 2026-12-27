@@ -55,6 +55,7 @@ export function read(text: string): Policy | null {
     risks: raw.coding?.ask_before ? list(raw.coding.ask_before) : agent.ask_before as Risk[],
     cut: raw.coding?.planted !== "ignore",
     practice: raw.coding?.practice === true,
+    daily: raw.spending?.daily_tokens ?? null,
   };
 }
 

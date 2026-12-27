@@ -43,6 +43,8 @@ export interface Policy {
   cut: boolean;
   /** Whether made-up commands are asked about now and then. */
   practice: boolean;
+  /** Tokens a day for each agent and app. Null is no limit. */
+  daily: number | null;
 }
 
 export interface Finding {
