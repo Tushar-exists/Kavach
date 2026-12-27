@@ -59,6 +59,7 @@ class Models(Strict):
 class PersonalData(Strict):
     mask: list[Kind] = ["aadhaar", "pan", "phone", "email", "card", "otp"]
     restore: bool = True
+    most_in_reply: int | None = Field(50, gt=0)  # different emails, phones and so on, for apps
 
 
 class CustomRule(Strict):

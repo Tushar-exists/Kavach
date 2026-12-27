@@ -40,6 +40,7 @@ export function tell(event: Event): [Mark, string, string?] {
   if (event.action === "practice") return event.caught ? ["yes", "You caught a practice command"] : ["held", "You allowed a practice command", "It was made up and never ran."];
   if (event.action === "changed") return ["held", `${event.model} is now another model`, `${event.now} answers, and it used to be ${event.was}. Test your app again.`];
   if (event.pictures) return ["cut", `Removed ${event.pictures > 1 ? `${event.pictures} pictures` : "a picture"} from a reply`, "Your app never gave the AI that address. Loading it could have sent private data away."];
+  if (event.action === "bulk") return ["cut", `Kept back ${event.kept} private details from one reply`, "It was about to give out a whole list of people. An app that needs this can raise most_in_reply in its rules."];
   if (event.action === "claim") return ["held", `${AGENTS[event.agent] ?? "Your agent"} said that the tests pass`, `${event.why} Ask it to run them again.`];
   if (event.action === "limit") return ["held", "Stopped at your daily limit", `It used ${short(event.limit ?? 0)} tokens today. You can raise the limit under Rules.`];
   if (event.action === "block") return event.rules?.[0] === "KV-MODEL-01" ? ["no", `Refused the model ${event.model}`, "It isn't on your list."] : ["no", "Refused a message that tried to trick your app"];

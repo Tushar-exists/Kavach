@@ -436,6 +436,7 @@ The scanner never runs the code it reads. In the gateway, rules run first becaus
 - Pictures, sound and embeddings go through unchecked, and the log says so. Google's own library isn't covered yet.
 - A picture in a reply is removed unless your app gave the AI its address, or its system prompt names that site. An app that lets the model pick pictures from elsewhere has to name the site there. Ordinary links stay, because they need a click, and so do pictures set by a style.
 - The database check reads your files. It doesn't open the database, so rules changed on the provider's website don't count.
+- One reply gives out at most 50 different emails, 50 phone numbers and so on. The rest stay as `<EMAIL_51>`. Set `most_in_reply` under `personal_data` to change it. Names and addresses aren't recognised, and several smaller replies can still add up.
 - Nobody can approve a step for a visitor, so what would be held is refused.
 - The disclosure line, size limits and phrases for replies don't apply here yet. `kavach serve` at `/v1/chat/completions` has them.
 - Builders that run only in the browser, such as Lovable or Bolt, can't start it. An app from one of them needs `kavach serve` on a server and the one-line change.

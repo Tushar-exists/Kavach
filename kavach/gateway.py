@@ -219,6 +219,8 @@ def routes(
             add(home, spender, meter.tokens)
             if review.pictures and (count := len(review.pictures.removed)):
                 log(request_id, who, name, model, action="remove", pictures=count, **project)
+            if review.kept:
+                log(request_id, who, name, model, action="bulk", kept=len(review.kept), **project)
             if not own and not review.judged and (why := unproven(review.said, body)):
                 log(request_id, who, name, model, action="claim", why=why, **project)
 

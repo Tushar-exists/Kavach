@@ -35,6 +35,7 @@ _SHELL_MARKS = re.compile(r"([;&|()]+)")
 _COMMAND_KEYS = ("command", "cmd", "script", "code", "input")
 _EDITS = ["Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch*"]
 _SAYS = {"description", "title"}
+_TOKEN = re.compile(r"<([A-Z_]+)_\d+>")
 _OPEN_TAG = re.compile(r"<[A-Z_0-9]{0,20}$")
 # Tools that run on the provider's side. Their calls are over by the time we see them.
 _HOSTED = {
@@ -111,13 +112,30 @@ class AgentReview:
     stopped: Callable[[], str] = lambda: ""  # why nothing may run right now
     pictures: Pictures | None = None  # set for apps, whose replies are shown as a page
     said: str = ""
+    most: int | None = None  # how many values of one kind a reply may give out
+    given: dict[str, set[str]] = field(default_factory=dict)
+    kept: set[str] = field(default_factory=set)
 
     def show(self, text: str) -> str:
         """The model's words, as the person gets them."""
         if self.pictures:  # before the real values are back, so an address can't carry them
             text = self.pictures.check(text)
         self.said += text
-        return self.vault.restore(text)
+        return _TOKEN.sub(self._real, text) if self.most else self.vault.restore(text)
+
+    def _real(self, hit: re.Match) -> str:
+        """The value behind <EMAIL_1>, until a reply starts to look like the whole customer list."""
+        token = hit[0]
+        if token not in self.vault.values:
+            return token
+        given = self.given.setdefault(hit[1], set())
+        # What the person or the app wrote in the chat is no secret to them.
+        if token not in given and token not in self.trusted:
+            if len(given) >= self.most:
+                self.kept.add(token)
+                return token
+            given.add(token)
+        return self.vault.values[token]
 
     @property
     def action(self) -> str:

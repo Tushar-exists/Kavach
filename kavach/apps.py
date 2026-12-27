@@ -88,6 +88,7 @@ class AppGuard(AgentGuard):
         body, review = check({**body, key: items})
         review.attack = found.attack
         review.pictures = Pictures(body)
+        review.most = self.policy.personal_data.most_in_reply
         return body, review
 
     def _chat(self, body: dict) -> tuple[dict, AgentReview]:

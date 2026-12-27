@@ -323,3 +323,31 @@ def test_a_streamed_reply_counts_too(shop):
                       "completion_tokens": 2}}], names=False, done=True)  # fmt: skip
     assert "Hi" in shop.chat(user("Hello"), stream=True).text
     assert shop.app.state()["used"] == 9
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_one_reply_cant_give_out_the_whole_customer_list(tmp_path, stream):
+    shop = Shop(tmp_path, "personal_data: {most_in_reply: 2}\n")
+    people = [f"p{n}@mail.test" for n in range(4)]
+    call = {"id": "c1", "type": "function", "function": {"name": "all", "arguments": "{}"}}
+    chat = [
+        {"role": "user", "content": "My address is me@mail.test. Which orders are late?"},
+        {"role": "assistant", "content": None, "tool_calls": [call]},
+        {"role": "tool", "tool_call_id": "c1", "content": " ".join(people)},
+    ]
+    said = "<EMAIL_1> <EMAIL_2> <EMAIL_2> <EMAIL_3> <EMAIL_4> <EMAIL_5>"
+    if stream:
+        pieces = [{"choices": [{"index": 0, "delta": {"content": c}}]} for c in said]
+        end = {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+        shop.reply = sse([*pieces, end], names=False, done=True)
+        lines = shop.chat(*chat, stream=True).text.splitlines()
+        parts = [json.loads(x[6:]) for x in lines if x.startswith("data: {")]
+        got = "".join(p["choices"][0]["delta"].get("content", "") for p in parts)
+    else:
+        message = {"role": "assistant", "content": said}
+        choice = {"message": message, "finish_reason": "stop"}
+        shop.reply = httpx.Response(200, json={"choices": [choice]})
+        got = shop.chat(*chat).json()["choices"][0]["message"]["content"]
+    assert got == f"me@mail.test {people[0]} {people[0]} {people[1]} <EMAIL_4> <EMAIL_5>"
+    logged = [json.loads(line) for line in shop.log.read_text("utf-8").splitlines()]
+    assert [e["kept"] for e in logged if e["action"] == "bulk"] == [2]

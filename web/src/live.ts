@@ -21,6 +21,7 @@ export interface Event {
   caught?: boolean;
   limit?: number;
   pictures?: number;
+  kept?: number;
   why?: string;
   previous: string;
 }
