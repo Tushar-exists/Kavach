@@ -1,0 +1,165 @@
+import json
+import sys
+from types import SimpleNamespace
+
+import pytest
+
+from kavach import __main__, launch, switch
+from kavach.keys import Keys
+from kavach.own import CONTROLS, touches
+
+PACKAGE = """{
+  "name": "shop",
+  "scripts": { "dev": "PORT=3000 next dev && echo \\"bye\\"", "build": "next build" },
+  "dependencies": {"openai": "^4.0.0"}
+}
+"""
+
+
+@pytest.fixture
+def shop(tmp_path, monkeypatch):
+    monkeypatch.setattr(launch, "HOME", tmp_path / "home")
+    found = {"claude": "claude", "python": sys.executable}
+    monkeypatch.setattr(switch.shutil, "which", found.get)
+    monkeypatch.setattr(switch, "_python", lambda: "python")
+    folder = tmp_path / "shop"
+    (folder / ".git/info").mkdir(parents=True)
+    (folder / "package.json").write_text(PACKAGE, newline="")
+    (folder / "chat.js").write_text('import OpenAI from "openai";\n')
+    return folder
+
+
+def turn(way, folder, **more):
+    given = {"yes": True, "team": False, "path": str(folder), **more}
+    return way(SimpleNamespace(**given))
+
+
+def test_on_guards_plain_claude_and_the_app_and_off_takes_it_back(shop, capsys):
+    assert turn(switch.on, shop) == 0
+    settings = json.loads((shop / switch.SETTINGS).read_text())
+    assert settings["env"]["ANTHROPIC_BASE_URL"] == launch.ADDRESS
+    assert "x-kavach-project: " in settings["env"]["ANTHROPIC_CUSTOM_HEADERS"]
+    assert settings["hooks"]["SessionStart"][0]["hooks"][0]["command"].endswith("-m kavach up")
+    scripts = json.loads((shop / "package.json").read_text())["scripts"]
+    assert scripts["dev"] == "python -m kavach run npm run dev:unguarded --"
+    assert scripts["dev:unguarded"] == 'PORT=3000 next dev && echo "bye"'
+    assert ".claude/settings.local.json" in (shop / ".git/info/exclude").read_text()
+    assert switch.projects() == [{"folder": str(shop), "claude": True, "app": True, "whole": True}]
+    assert turn(switch.on, shop) == 0  # twice changes nothing more
+    assert json.loads((shop / switch.SETTINGS).read_text()) == settings
+    assert (shop / "package.json").read_text().count(":unguarded") == 2
+
+    assert turn(switch.off, shop) == 0
+    assert (shop / "package.json").read_text() == PACKAGE
+    assert not (shop / ".claude").exists() and switch.projects() == []
+    assert turn(switch.off, shop) == 0 and "isn't on" in capsys.readouterr().out
+
+
+def test_what_someone_already_set_stays(shop):
+    file = shop / switch.SETTINGS
+    file.parent.mkdir()
+    own = {
+        "env": {"A": "1", "ANTHROPIC_CUSTOM_HEADERS": "x-team: blue"},
+        "hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "echo hi"}]}]},
+        "permissions": {"allow": ["Bash(ls)"]},
+    }
+    file.write_text(json.dumps(own))
+    turn(switch.on, shop)
+    now = json.loads(file.read_text())
+    assert now["env"]["ANTHROPIC_CUSTOM_HEADERS"].startswith("x-team: blue\nx-kavach-project")
+    assert len(now["hooks"]["SessionStart"]) == 2 and now["permissions"] == own["permissions"]
+    turn(switch.off, shop)
+    assert json.loads(file.read_text()) == own
+
+
+@pytest.mark.parametrize(
+    "text", ['{"env": {"ANTHROPIC_BASE_URL": "https://proxy.example"}}', "{ // mine\n}", "[]"]
+)
+def test_other_settings_are_never_written_over(shop, text, capsys):
+    file = shop / switch.SETTINGS
+    file.parent.mkdir()
+    file.write_text(text)
+    turn(switch.on, shop)
+    assert file.read_text() == text
+    assert switch.SETTINGS.as_posix() in capsys.readouterr().out
+
+
+def test_with_keys_in_use_the_project_gets_its_own_and_gives_it_back(shop):
+    keys = Keys(launch.HOME / "keys.json")
+    keys.add("mine")
+    turn(switch.on, shop)
+    turn(switch.on, shop)
+    assert len(keys.all()) == 2
+    headers = json.loads((shop / switch.SETTINGS).read_text())["env"]["ANTHROPIC_CUSTOM_HEADERS"]
+    assert keys.owner(headers.split("x-kavach-key: ")[1]).startswith("shop ")
+    turn(switch.off, shop)
+    assert [k["name"] for k in keys.all().values()] == ["mine"]
+
+
+def test_nothing_changes_without_a_yes(shop, capsys):
+    assert turn(switch.on, shop, yes=False) == 2  # no terminal to answer in
+    assert not (shop / ".claude").exists() and (shop / "package.json").read_text() == PACKAGE
+    assert "--yes" in capsys.readouterr().out
+
+
+def test_a_change_behind_its_back_shows(shop, capsys):
+    turn(switch.on, shop)
+    (shop / "package.json").write_text(PACKAGE)
+    assert switch.projects()[0]["whole"] is False
+    switch.status(None)
+    assert "isn't fully guarded" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("name", "code", "command"),
+    [
+        ("main.py", "import openai\nfrom fastapi import FastAPI\napi = FastAPI()\n",
+         ["uvicorn", "main:api", "--reload"]),
+        ("ui.py", "import streamlit as st\nimport openai\n", ["streamlit", "run", "ui.py"]),
+        ("bot.py", "import anthropic\nif __name__ == '__main__': 1\n", ["python", "bot.py"]),
+    ],
+)  # fmt: skip
+def test_a_python_app_only_needs_kavach_run(shop, name, code, command):
+    (shop / "package.json").unlink()
+    (shop / "chat.js").unlink()
+    (shop / name).write_text(code)
+    turn(switch.on, shop)
+    assert switch.remembered(shop) == command
+
+
+def test_the_script_that_hosts_run_is_never_changed(shop):
+    package = PACKAGE.replace('"dev"', '"start"')
+    (shop / "package.json").write_text(package)
+    turn(switch.on, shop)
+    assert (shop / "package.json").read_text() == package
+    assert switch.remembered(shop) == ["npm", "run", "start"]
+
+
+def test_a_folder_without_ai_is_left_alone(shop, monkeypatch, capsys):
+    monkeypatch.setattr(switch.shutil, "which", lambda name: None)
+    (shop / "chat.js").unlink()
+    assert turn(switch.on, shop) == 1
+    assert (shop / "package.json").read_text() == PACKAGE and not launch.HOME.exists()
+
+
+def test_a_team_gets_rules_and_a_check_that_work(shop):
+    from kavach.policy import load_policy
+
+    turn(switch.on, shop, team=True)
+    assert load_policy(shop / "policy.yaml").scan.fail_on == "high"
+    assert "Tushar-exists/Kavach@" in (shop / switch.WORKFLOW).read_text()
+    (shop / "policy.yaml").write_text("name: ours\n")
+    turn(switch.on, shop, team=True)
+    assert (shop / "policy.yaml").read_text() == "name: ours\n"
+
+
+def test_an_agent_cannot_switch_it_off():
+    for command in ("kavach off", "python -m kavach off .", "kavach  up"):
+        assert touches({"command": command}, [command], False) == CONTROLS
+
+
+def test_words_people_try_first(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["kavach", "statsu"])
+    assert __main__.main() == 2
+    said = capsys.readouterr().out
+    assert "Did you mean kavach status?" in said and "kavach on" in said

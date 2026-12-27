@@ -33,6 +33,7 @@ from .guard import Guard
 from .policy import Policy, approved, load_policy, parse_policy
 from .scan import read_project, scan
 from .scope import HOUR, covers
+from .switch import projects
 from .tools import Judged
 
 HERE = Path(__file__).parent
@@ -244,6 +245,7 @@ class App:
             "agents": [{"agent": a, "folder": f, "seen": at} for (a, f), at in agents],
             "events": self.audit.notable(),
             "used": spending.used(self.rules.parent),
+            "projects": projects(self.rules.parent),
         }
 
     def save_rules(self, text: str) -> dict:

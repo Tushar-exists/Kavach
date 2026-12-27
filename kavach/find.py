@@ -40,6 +40,14 @@ _USES = {
     )
     for name in set(PACKAGES["provider"].values())
 }
+
+
+def uses(files: dict[str, str]) -> list[str]:
+    """The AI providers whose libraries this code loads."""
+    code = "\n".join(text for path, text in files.items() if Path(path).suffix in CODE)
+    return sorted(name for name, used in _USES.items() if used.search(code))
+
+
 _PARTS = {"package.json", "requirements.txt", "pyproject.toml", ".env"}
 
 
@@ -100,12 +108,11 @@ def main(args) -> int:
             print("  and maybe more. Name a smaller folder.")
             break
         files = read_project(folder)
-        code = "\n".join(t for p, t in files.items() if Path(p).suffix in CODE)
-        names = sorted(name for name, used in _USES.items() if used.search(code))
+        names = uses(files)
         if not names:
             continue
         count += 1
-        state = "behind Kavach" if slug(folder.name) in behind else "not guarded yet"
+        state = "behind Kavach" if slug(folder.name) in behind else "not guarded yet: kavach on"
         print(f"  {folder}\n    uses {', '.join(names)}, {state}")
         if keys := loose(folder):
             print(f"    a real key is in {keys[0]}: kavach lock")

@@ -1,0 +1,17 @@
+# Your rules for AI. Commit this file, so that every change to it is reviewed like code.
+# All settings: https://github.com/Tushar-exists/Kavach#your-rules-in-a-file
+name: our-rules
+frameworks: [owasp-llm]        # also: eu-ai-act, nist-ai-rmf, iso-42001, dpdp, rbi-free-ai
+
+models:
+  allow: ["*"]                 # such as ["claude-*", "gpt-*"]
+
+personal_data:
+  mask: [phone, email, card, ssn, iban, aadhaar, pan, otp]
+
+coding:                        # Claude Code and Codex
+  ask_before: [delete, download, send, git, data]
+
+scan:
+  fail_on: high                # a finding this serious stops a pull request
+  ignore: ["tests/*"]

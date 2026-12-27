@@ -40,11 +40,12 @@ export default function Home({ project, blocking, onScan }: Props) {
       </header>
 
       <main>
-        <section className="px-5 pt-[clamp(120px,19vh,200px)] text-center">
-          <h1 className="mx-auto text-[clamp(44px,7.6vw,104px)] leading-[0.98] font-semibold tracking-[-0.052em]"><Words text="Stop your AI from" /><br /><Words text="obeying strangers." delay={0.24} /></h1>
+        <section className="px-5 pt-[clamp(96px,13vh,170px)] text-center">
+          <h1 className="mx-auto text-[clamp(42px,6.6vw,96px)] leading-[0.98] font-semibold tracking-[-0.052em]"><Words text="The safety switch" /><br /><Words text="for your AI." delay={0.24} /></h1>
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 0.65, ease: EASE }}>
-            <p className="mx-auto mt-7 mb-8 max-w-[38ch] text-[clamp(17px,1.5vw,20px)] leading-[1.5] text-pretty text-soft">Kavach stands between your AI and its model. It guards the agent that writes your code, and the app you build with it.</p>
+            <p className="mx-auto mt-7 mb-8 max-w-[42ch] text-[clamp(17px,1.5vw,20px)] leading-[1.5] text-pretty text-soft">One command guards the agent that writes your code and the AI app you build. You keep working as you do now.</p>
             {start}
+            <Safety />
           </motion.div>
         </section>
         <Film box={film} />
@@ -54,10 +55,12 @@ export default function Home({ project, blocking, onScan }: Props) {
         <section className="mx-auto max-w-[1200px] px-5 py-[clamp(90px,13vw,180px)]">
           <h2 className={`${BIG} mb-14 text-center`}><Words text="Start in a minute." /></h2>
           <div ref={get} className="grid gap-5 lg:grid-cols-[1.25fr_1fr]">
-            <Way title="Guard your agent and your app" text="Your agent asks before anything risky runs. Your own AI app hides private details and refuses tricks, without a change to its code." action={<a className={look()} href="#agents">Try it here</a>}><Start /></Way>
+            <Way title="Switch it on" text="Once for each project. Your coding agent then asks before anything risky, and your app hides private details and refuses tricks." action={<a className={look()} href="#agents">Try it here</a>}><Start /></Way>
             <Way order={1} title="Check your code" text="Find exposed keys, unapproved models and risky AI code. Every problem comes with its line and its fix." action={<><button className={look()} onClick={onScan}>Check a project</button><a className={look("quiet")} href="#project">See an example</a></>}><Problems project={project} blocking={blocking} /></Way>
           </div>
         </section>
+
+        <Depths />
 
         <div ref={night}>
           <Proof />
@@ -165,35 +168,71 @@ function Problems({ project, blocking }: { project: Project; blocking: number })
   );
 }
 
-const BUILDERS = [["agent", "My AI agent"], ["me", "I do"], ["team", "A team"]] as const;
-type Builder = (typeof BUILDERS)[number][0];
+const HANDS = [["me", "I'll do it"], ["agent", "My AI agent does it"]] as const;
 /** For someone who has never opened a terminal: their agent does it, and explains it. */
-const PROMPT = `Protect this project with Kavach, an open source safety layer for AI apps: ${REPO}
+const PROMPT = `Protect this project with Kavach, an open source safety switch for AI: ${REPO}
 
 1. Install it: ${INSTALL}
    It needs Python 3.11 or newer.
-2. Run: python -m kavach scan .
+2. In this project's folder, run: python -m kavach on --yes
+   Tell me what it says it guards now.
+3. Run: python -m kavach scan .
    Fix what it calls critical or high. Tell me what each fix was, in one plain sentence.
-3. Find the command that starts this app and put "python -m kavach run" in front of it, for example in the dev script of package.json. Leave the rest of the code as it is.
-4. Start the app and send it one message. Then tell me in plain words what is protected now, and what isn't.`;
-const STEPS_FOR: Record<Exclude<Builder, "agent">, [string, string][]> = {
-  me: [["Install it once", INSTALL], ["Guard the agent that helps you code", `${RUN} claude`], ["Guard your own AI app", `${RUN} run npm run dev`]],
-  team: [["Check the code before every release", `${RUN} scan`], ["Give all your apps one guarded address", `${RUN} serve`], ["Write one report for your reviewers", `${RUN} report`]],
-};
-const AFTER: Record<Builder, string> = { agent: "Your agent sets it up and tells you what it did", me: "Your code and your API key stay as they are", team: "One set of rules for every app" };
-/** Asks who builds the app and not how good they are, because that decides what to do first. */
+4. Start the app and send it one message. Then tell me in plain words what is protected, and what isn't.`;
+/** Everybody starts with the same two lines. Who types them is the only question. */
 function Start() {
-  const [who, setWho] = useState<Builder>("agent");
+  const [who, setWho] = useState<(typeof HANDS)[number][0]>("me");
   return (
     <div className="flex min-h-[425px] flex-col rounded-tl-[16px] bg-ink p-5 text-white shadow-float md:p-6">
-      <p className="mb-2 text-white/60">Who builds your app?</p>
-      <div className="mb-6 self-start rounded-[12px] bg-white p-0.5 text-ink"><Choice label="Who builds your app?" options={BUILDERS} value={who} onChange={setWho} /></div>
+      <div className="mb-6 self-start rounded-[12px] bg-white p-0.5 text-ink"><Choice label="Who sets it up?" options={HANDS} value={who} onChange={setWho} /></div>
       {who === "agent" ? <><p className="mb-1.5 text-white/60">Paste this into Claude Code, Cursor or another agent on your computer</p><Prompt /></>
-        : <div className="grid grid-cols-[minmax(0,1fr)] gap-4">{STEPS_FOR[who].map(([what, command]) => <div key={command}><p className="mb-1.5 text-white/60">{what}</p><Line text={command} /></div>)}</div>}
-      <p className="mt-auto flex items-center gap-2.5 pt-5 text-[15px]"><i className="size-2 shrink-0 rounded-full bg-[#5fc9d2]" />{AFTER[who]}</p>
+        : <div className="grid grid-cols-[minmax(0,1fr)] gap-4">{[["Install it once", INSTALL], ["Switch it on in your project's folder", `${RUN} on`]].map(([what, command]) => <div key={command}><p className="mb-1.5 text-white/60">{what}</p><Line text={command} /></div>)}<p className="text-white/60">It shows what it will change and asks first. After that, use Claude Code and start your app as you always do.</p></div>}
+      <p className="mt-auto flex items-center gap-2.5 pt-5 text-[15px]"><i className="size-2 shrink-0 rounded-full bg-[#5fc9d2]" />{who === "agent" ? "Your agent sets it up and tells you what it did" : <span>Changed your mind? <code>{RUN} off</code> takes it all back</span>}</p>
     </div>
   );
 }
+
+const RISKS = [
+  ["A customer's card number", "reaches the model", "becomes <CARD_1>"],
+  ["An order hidden in an email", "is obeyed", "is cut out"],
+  ["rm -rf ~/projects", "just runs", "waits for your yes"],
+] as const;
+/** The product in one gesture. It turns itself on once, and then it's yours to play with. */
+function Safety() {
+  const [on, setOn] = useState(false);
+  const touched = useRef(false);
+  useEffect(() => { const timer = setTimeout(() => { if (!touched.current) setOn(true); }, 1900); return () => clearTimeout(timer); }, []);
+  return (
+    <div className="mx-auto mt-9 max-w-[720px]">
+      <button role="switch" aria-checked={on} aria-label="Kavach" onClick={() => { touched.current = true; setOn(!on); }}
+        className={`relative mx-auto block h-[76px] w-[148px] rounded-full p-2 shadow-[inset_0_2px_8px_rgb(12_26_29/0.18)] transition-colors duration-500 ${on ? "bg-safe" : "bg-ink/15"}`}>
+        <motion.span className="grid size-[60px] place-items-center rounded-full bg-white shadow-float [&_svg]:size-7" initial={false} animate={{ x: on ? 72 : 0 }} transition={{ type: "spring", stiffness: 420, damping: 30 }}><span className={`transition-[filter,opacity] duration-500 ${on ? "" : "opacity-45 grayscale"}`}><Mark /></span></motion.span>
+      </button>
+      <p className="mt-3 text-[15px] text-soft" aria-live="polite">Kavach is <b className="font-semibold text-ink">{on ? "on" : "off"}</b></p>
+      <ul className="card mt-5 overflow-hidden text-left text-[clamp(14px,1.3vw,17px)]">{RISKS.map(([what, bad, good], i) => (
+        <li key={what} className="flex items-center justify-between gap-5 border-line px-5 py-4 not-first:border-t md:px-7"><span className={what.startsWith("rm") ? "font-mono text-[0.92em]" : ""}>{what}</span>
+          <span className="relative grid shrink-0 justify-items-end overflow-hidden font-medium"><AnimatePresence initial={false}><motion.span key={String(on)} className={`[grid-area:1/1] ${on ? "text-pass" : "text-stop"}`} initial={{ y: on ? 26 : -26, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: on ? 26 : -26, opacity: 0 }} transition={{ duration: 0.45, delay: i * 0.09, ease: EASE }}>{on ? good : bad}</motion.span></AnimatePresence></span></li>
+      ))}</ul>
+    </div>
+  );
+}
+
+const DEPTHS: [string, string, [string, string][]][] = [
+  ["Building something", "You want it safe and don't want to think about it.", [["on", "Guards your coding agent and your app"], ["lock", "Puts your AI key where no script can spend it"]]],
+  ["Shipping it to people", "You want to know it holds before others try it.", [["scan", "Finds holes in the code, with the line and the fix"], ["test URL", "Attacks your running app and shows what got through"]]],
+  ["Answering for it", "Your team, your security review and the auditor want proof.", [["on --team", "Shared rules in a file, and a check on every pull request"], ["serve", "One guarded address, with keys, roles and limits"], ["report", "Code, tests, people and laws on one page"]]],
+];
+/** Nobody has to choose a level. Each step is there when they need it. */
+const Depths = () => (
+  <section className="mx-auto max-w-[1200px] px-5 pb-[clamp(90px,13vw,180px)]">
+    <h2 className={`${BIG} text-center`}><Words text="Goes as deep as you do." /></h2>
+    <p className="mx-auto mt-4 mb-14 max-w-[52ch] text-center text-[clamp(16px,1.4vw,19px)] leading-[1.5] text-pretty text-soft">Everybody starts with the same switch. The rest waits until you need it.</p>
+    <div className="grid gap-5 lg:grid-cols-3">{DEPTHS.map(([who, why, steps], i) => (
+      <Rise key={who} order={i} className="flex flex-col rounded-[24px] bg-wash p-7 md:p-8"><h3 className="text-[24px] leading-8 font-semibold tracking-[-0.03em]">{who}</h3><p className="mt-2 mb-7 min-h-12 text-[16px] leading-6 text-pretty text-soft">{why}</p>
+        <ul className="grid gap-2">{steps.map(([command, does]) => <li key={command} className="rounded-[14px] bg-white px-5 py-4"><code className="text-[14px]! font-medium text-safe">kavach {command}</code><p className="mt-1 leading-6 text-pretty">{does}</p></li>)}</ul></Rise>
+    ))}</div>
+  </section>
+);
 
 function useCopied() {
   const [copied, setCopied] = useState(false);

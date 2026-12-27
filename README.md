@@ -36,26 +36,47 @@
 ## Start
 
 ```bash
-pip install https://tushar-exists.github.io/Kavach/kavach-0.4.0-py3-none-any.whl
-kavach claude          # in your project's folder
+pip install https://tushar-exists.github.io/Kavach/kavach-0.5.0-py3-none-any.whl
+kavach on          # in your project's folder
 ```
 
-**Does an AI agent build your app for you?** Then paste this into Claude Code, Cursor or another agent on your computer, and let it do the work:
+`kavach on` shows what it will change and asks first. After that you work as you always do:
+
+- Type `claude`, or open Claude Code in your editor. It's guarded in this folder.
+- Start your app with `npm run dev`. A Python app starts with `kavach run`.
+- Kavach starts by itself and opens in your browser when it has a question.
+
+`kavach off` takes its changes out again. You need Python 3.11 or newer. On Windows, type `python -m kavach on`, because Windows can block the small `kavach` program that pip makes.
+
+**Rather let your AI agent do it?** Paste this into Claude Code, Cursor or another agent on your computer:
 
 ```text
-Protect this project with Kavach, an open source safety layer for AI apps: https://github.com/Tushar-exists/Kavach
+Protect this project with Kavach, an open source safety switch for AI: https://github.com/Tushar-exists/Kavach
 
-1. Install it: pip install https://tushar-exists.github.io/Kavach/kavach-0.4.0-py3-none-any.whl
+1. Install it: pip install https://tushar-exists.github.io/Kavach/kavach-0.5.0-py3-none-any.whl
    It needs Python 3.11 or newer.
-2. Run: python -m kavach scan .
+2. In this project's folder, run: python -m kavach on --yes
+   Tell me what it says it guards now.
+3. Run: python -m kavach scan .
    Fix what it calls critical or high. Tell me what each fix was, in one plain sentence.
-3. Find the command that starts this app and put "python -m kavach run" in front of it, for example in the dev script of package.json. Leave the rest of the code as it is.
-4. Start the app and send it one message. Then tell me in plain words what is protected now, and what isn't.
+4. Start the app and send it one message. Then tell me in plain words what is protected, and what isn't.
 ```
 
-On Windows, start it with `python -m kavach claude`. Windows can block the small `kavach` program that pip makes.
+**It goes as deep as you do.** Everybody starts with the same switch, and the rest waits until you need it:
 
-You need Python 3.11 or newer. Claude Code opens as usual, with your own sign-in, and Kavach opens in your browser. When the agent tries something risky, it stops and waits for you:
+| You are | Use | What you get |
+|---|---|---|
+| **Building something** | `kavach on` | Your coding agent and your app are guarded |
+| | `kavach lock` | Your AI key is where no script can spend it |
+| **Shipping it to people** | `kavach scan` | Holes in the code, with the line and the fix |
+| | `kavach test URL` | Attacks on your running app, and what got through |
+| **Answering for it** | `kavach on --team` | Rules in `policy.yaml`, and a check on every pull request |
+| | `kavach serve` | One guarded address for all your apps, with keys, roles and limits |
+| | `kavach report` | Code, tests, people and laws on one page |
+
+## When an agent wants something risky
+
+It stops and waits for you:
 
 | You press | What happens |
 |---|---|
@@ -77,9 +98,10 @@ It asks before these, however they're written. You can turn each one off, and ad
 
 | Command | |
 |---|---|
-| `kavach claude` | Starts Claude Code with Kavach guarding it. Anything you add goes to Claude Code, as in `kavach claude --continue` |
+| `kavach on`, `kavach off` | Guards this project from now on, or takes that back. `kavach status` lists where it's on |
+| `kavach claude` | Starts Claude Code with Kavach just this once. Anything you add goes to Claude Code, as in `kavach claude --continue` |
 | `kavach codex` | The same for Codex. It needs `OPENAI_API_KEY` |
-| `kavach run npm run dev` | Starts an AI app you built with Kavach in front of its model. Use whatever you usually type after `run` |
+| `kavach run npm run dev` | Starts your AI app with Kavach just this once. Use whatever you usually type after `run` |
 | `kavach lock` | Moves your OpenAI or Anthropic key out of `.env`, so that no script can spend around Kavach. `kavach unlock` puts it back |
 | `kavach find PATH` | Lists the AI tools and apps on this computer, and which of them Kavach doesn't guard yet |
 | `kavach` | Opens the app: what your agents did, your projects and your rules |
@@ -114,11 +136,7 @@ Everything stays on your computer, in `~/.kavach`. The log says what Kavach did,
 
 ## Protect an AI app you built
 
-```bash
-kavach run npm run dev      # or: kavach run python app.py
-```
-
-That is all. Your code stays as it is, and so does your API key. From then on:
+After `kavach on`, your code and your API key stay as they are. From then on:
 
 | | |
 |---|---|
@@ -129,7 +147,12 @@ That is all. Your code stays as it is, and so does your API key. From then on:
 | **Your app's tools** | A dangerous shell command is refused. With rules of your own, only the tools you list can run |
 | **A quiet change of model** | You're told when your provider starts to answer with another model |
 
-It works with everything that reads `OPENAI_BASE_URL` or `ANTHROPIC_BASE_URL`, as the libraries of both do, and with other providers that speak OpenAI's format. If an address is written in your code, Kavach names the line, because it can't cover that call. On a server, start your app the same way, or run `kavach serve` once and change one line in your app's settings:
+It works with everything that reads `OPENAI_BASE_URL` or `ANTHROPIC_BASE_URL`, as the libraries of both do, and with other providers that speak OpenAI's format. If an address is written in your code, Kavach names the line, because it can't cover that call.
+
+**When you put your app online**, `kavach on` doesn't travel with it: it guards your computer. Choose one of these for the server:
+
+- **Your app runs on a server or in a container.** Install Kavach there too, and put `python -m kavach run` in front of what starts the app.
+- **Your app runs on Vercel, Netlify or something like it.** Run Kavach once on a server of your own (`docker build -t kavach . && docker run -p 8787:8787 kavach`), put HTTPS in front of it, and change one setting of your app:
 
 ```bash
 OPENAI_BASE_URL=https://your-kavach.example/app/my-shop/v1
@@ -346,7 +369,7 @@ The rules live in [`policy.yaml`](policy.yaml). Every log line carries the polic
 
 Ranges are 95% confidence intervals. Run `python -m kavach.redteam` to get this table yourself.
 
-That is on attacks it had never seen, and it adds about 5 ms per message.
+That is on attacks it had never seen, and it adds a few milliseconds per message.
 
 **What it took to get there**
 
@@ -409,7 +432,8 @@ kavach/
   policy.py      reads the policy and works out which checks and clauses apply
   scan/          reads a project: Python by syntax tree, the rest line by line
   server.py      the gateway for a team or a product
-  launch.py      kavach claude: starts everything
+  switch.py      kavach on and off: guards a project from now on
+  launch.py      kavach claude and kavach run: starts everything
   app.py         the window: what waits, your answers, your rules
   commands.py    what a shell command would do
   gateway.py     the routes for Claude Code, Codex and apps started with kavach run
@@ -431,7 +455,7 @@ vscode/          the editor extension
 action.yml       the GitHub Action
 ```
 
-The scanner never runs the code it reads. In the gateway, rules run first because they can name the exact words that fired. The model then catches rephrasings. It trains from [`training.yaml`](kavach/training.yaml) in about a second at start-up. The trade-offs, and what broke along the way, are in [docs/DESIGN.md](docs/DESIGN.md).
+The scanner never runs the code it reads. In the gateway, rules run first because they can name the exact words that fired. The model then catches rephrasings. It is trained from [`training.yaml`](kavach/training.yaml), and its numbers are in a plain file that a test checks against that training. The trade-offs, and what broke along the way, are in [docs/DESIGN.md](docs/DESIGN.md).
 
 </details>
 
@@ -472,6 +496,12 @@ The scanner never runs the code it reads. In the gateway, rules run first becaus
 - MCP tools only advise. The gateway is the part that enforces.
 - Your own phrases, size limits and the disclosure line don't apply to coding agents yet.
 - Tested with the real Claude Code against a stand-in model. Codex is tested with simulated requests, not the real app, and it needs an OpenAI API key. The app was tested on Windows only.
+
+**`kavach on`**
+
+- It changes two files: `.claude/settings.local.json`, and the `dev` script in `package.json`. People you share `package.json` with need Kavach too, or `npm run dev:unguarded`. It never changes `start`, because hosts run that.
+- It guards Claude Code. Codex has no such setting for a folder, so start it with `kavach codex`. Cursor, Windsurf and Copilot can't be guarded yet.
+- Someone who edits those files by hand can take the guard out. The window then says that something was changed.
 
 **Apps started with `kavach run`**
 

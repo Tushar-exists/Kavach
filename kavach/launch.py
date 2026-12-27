@@ -233,7 +233,9 @@ def protect(given: list[str]) -> int:
     """`kavach run npm run dev`: starts someone's own app with its model behind Kavach."""
     folder = Path.cwd()
     command = given[1:] if given[:1] == ["--"] else given
-    command = command or _usual_command(folder)
+    from .switch import remembered
+
+    command = command or remembered(folder) or _usual_command(folder)
     if not command or command[0] in ("-h", "--help"):
         print("Put it before what you usually type to start your app, such as:\n")
         print("  kavach run npm run dev\n  kavach run python app.py")

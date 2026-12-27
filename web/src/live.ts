@@ -28,7 +28,9 @@ export interface Event {
   branch?: string;
   previous: string;
 }
-interface State { version: string; paused: boolean; waiting: Waiting[]; agents: Agent[]; events: Event[]; used: number }
+/** A project that is switched on. `whole` is false when someone took a part of the guard out. */
+export interface Guarded { folder: string; claude: boolean; app: boolean; whole: boolean }
+interface State { version: string; paused: boolean; waiting: Waiting[]; agents: Agent[]; events: Event[]; used: number; projects: Guarded[] }
 /** `locked` is a window Kavach didn't open. `off` is when Kavach isn't running. */
 export type Link = "opening" | "on" | "locked" | "off";
 
@@ -55,7 +57,7 @@ export interface Agents extends Omit<State, "version"> { link: Link; answer: (id
 /** Everything the agents on this computer are doing. Kavach answers as soon as something changes. */
 export function useAgents(): Agents {
   const [link, setLink] = useState<Link>("opening");
-  const [state, setState] = useState<State>({ version: "", paused: false, waiting: [], agents: [], events: [], used: 0 });
+  const [state, setState] = useState<State>({ version: "", paused: false, waiting: [], agents: [], events: [], used: 0, projects: [] });
   useEffect(() => {
     let [stopped, timer, known] = [false, 0, ""];
     const next = async () => {
@@ -117,5 +119,5 @@ export function useExample(): Agents {
     setEvents((old) => [{ time: ago(0), agent: "you", model: "", action: on ? "pause" : "resume", previous: `p${Date.now()}` }, ...old]);
   }, []);
   const waiting = !paused && !hidden && CALLS[at] ? [{ ...CALLS[at], id: String(at), since: since.current }] : [];
-  return { waiting, events, agents: [{ agent: "claude-code", folder: FOLDER, seen: Date.now() / 1000 }], link: "on", used: 412_000, paused, answer, pause, undo: async () => {} };
+  return { waiting, events, agents: [{ agent: "claude-code", folder: FOLDER, seen: Date.now() / 1000 }], link: "on", projects: [{ folder: FOLDER, claude: true, app: true, whole: true }], used: 412_000, paused, answer, pause, undo: async () => {} };
 }
