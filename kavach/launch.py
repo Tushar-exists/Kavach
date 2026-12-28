@@ -39,9 +39,14 @@ def ours(address: str) -> bool:
         return False
 
 
-def _call(path: str, method: str = "GET") -> dict:
+def me() -> str:
+    """How to call Kavach the way this person just did. Windows can block the short one."""
+    return "python -m kavach" if Path(sys.argv[0]).name == "__main__.py" else "kavach"
+
+
+def _call(path: str, method: str = "GET", wait: float = 3) -> dict:
     request = urllib.request.Request(f"{ADDRESS}{path}", method=method)
-    with urllib.request.urlopen(request, timeout=3) as answer:
+    with urllib.request.urlopen(request, timeout=wait) as answer:
         return json.loads(answer.read())
 
 

@@ -16,7 +16,7 @@ from .locked import loose
 from .scan import browser, read_project
 from .scan.catalogue import PACKAGES
 from .scan.project import CODE, SKIP
-from .switch import _cursors
+from .switch import _cursors, projects
 
 GUARDED = {"claude": "Claude Code", "codex": "Codex"}
 OTHERS = {
@@ -64,6 +64,7 @@ def uses(files: dict[str, str]) -> list[str]:
 
 
 _PARTS = {"package.json", "requirements.txt", "pyproject.toml", ".env"}
+_PARTS |= {"app.py", "main.py", "server.py", "bot.py", "agent.py"}
 
 
 def _servers(home: Path) -> Iterator[tuple[str, str]]:
@@ -105,12 +106,16 @@ def main(args) -> int:
         behind = set(json.loads((HOME / "apps.json").read_text("utf-8")))
     except (OSError, ValueError):
         behind = set()
+    on = {place["folder"] for place in projects() if place["app"] and place["whole"]}
     from .apps import slug
 
     print("AI tools on this computer")
     for program, name in GUARDED.items():
         if shutil.which(program):
-            print(f"  {name}: Kavach guards it when you start it with: kavach {program}")
+            way = "in the folders where you type: kavach on"
+            if program == "codex":
+                way = "when you start it with: kavach codex"
+            print(f"  {name}: Kavach guards it {way}")
     if _cursors():
         print("  Cursor: Kavach guards it in the folders where you type: kavach on")
     for program, name in OTHERS.items():
@@ -129,7 +134,8 @@ def main(args) -> int:
         if not names:
             continue
         count += 1
-        state = "behind Kavach" if slug(folder.name) in behind else "not guarded yet: kavach on"
+        guarded = str(folder) in on or slug(folder.name) in behind
+        state = "behind Kavach" if guarded else "not guarded yet: kavach on"
         print(f"  {folder}\n    uses {', '.join(names)}, {state}")
         if keys := loose(folder):
             print(f"    a real key is in {keys[0]}: kavach lock")

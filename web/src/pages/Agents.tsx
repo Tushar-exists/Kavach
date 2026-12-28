@@ -4,31 +4,32 @@ import { useEffect, useRef, useState } from "react";
 import { AGENTS, habit, last, short, tell, wants, why, type Mark } from "../events";
 import { LIVE, type Agents as Live, type Event, type Guarded, type Waiting } from "../live";
 import { SPRING } from "../motion";
-import { Button, capital, Command, INSTALL, RUN, PageHead } from "../ui";
+import { Button, capital, Command, look, RUN, PageHead } from "../ui";
 
-export default function Agents({ waiting, agents, events, used, projects, paused, answer, pause, undo }: Live) {
+export default function Agents({ waiting, agents, events, used, projects, paused, answer, pause, undo, tryIt }: Live) {
   const now = agents[0];
   const [read, setRead] = useState("");
   const missed = events.find((e) => e.action === "practice");
   const lesson = missed && !missed.caught && missed.previous !== read && Date.now() - Date.parse(missed.time) < 600_000 ? missed : null;
   const start = <><Command>{`${RUN} on`}</Command><p className="mt-3 text-soft">Run it once in your project's folder. From then on Kavach guards Claude Code and your AI app there, and starts by itself. <code>{RUN} off</code> takes it back.</p><p className="mt-2 text-soft">For Codex, start it with <code>{RUN} codex</code>.</p></>;
+  const show = LIVE && !waiting.length && !paused && <Button onClick={() => tryIt().catch(() => {})}>Show me an example</Button>;
   return (
     <>
-      <PageHead title="Agents" note={!LIVE ? "This is an example. Press a button to see what happens." : now ? <span className="flex items-center gap-2"><i className="size-2 rounded-full bg-pass" />Guarding {now.agent === "app" ? `your app ${now.folder}` : `${AGENTS[now.agent] ?? now.agent}${now.folder && ` in ${last(now.folder)}`}`}</span> : undefined}>{LIVE && <Notify waiting={waiting} />}{!paused && (!LIVE || now) && <Button icon={OctagonX} onClick={() => pause(true)}>Stop everything</Button>}</PageHead>
+      <PageHead title="Agents" note={!LIVE ? "This is what opens on your computer when an agent wants something risky. Everything here is made up, so press what you like." : now ? <span className="flex items-center gap-2"><i className="size-2 rounded-full bg-pass" />Guarding {now.agent === "app" ? `your app ${now.folder}` : `${AGENTS[now.agent] ?? now.agent}${now.folder && ` in ${last(now.folder)}`}`}</span> : undefined}>{LIVE && <Notify waiting={waiting} />}{!paused && (!LIVE || now) && <Button icon={OctagonX} onClick={() => pause(true)}>Stop everything</Button>}</PageHead>
       {LIVE && !now && !events.length && !waiting.length && !projects.length
-        ? <section className="card max-w-[620px] p-7"><h2 className="mb-4 text-[19px] leading-7 font-semibold">Switch Kavach on for a project</h2>{start}</section>
+        ? <section className="card max-w-[620px] p-7"><h2 className="mb-4 text-[19px] leading-7 font-semibold">Switch Kavach on for a project</h2>{start}<div className="mt-5">{show}</div></section>
         : <>
           <div aria-live="assertive"><AnimatePresence mode="popLayout" initial={false}>
             {lesson && <motion.section key={lesson.previous} layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={SPRING} className="mb-3 flex flex-wrap items-center justify-between gap-4 rounded-[14px] bg-amber/15 px-6 py-5"><span><b className="block font-semibold">That one was practice, and you allowed it</b><span className="text-soft">Kavach made it up, so nothing ran. Look at the command itself before you allow the next one.</span></span><Button onClick={() => setRead(lesson.previous)}>Got it</Button></motion.section>}
             {waiting.map((call) => <Ask key={call.id} call={call} onAnswer={(allow, longer) => answer(call.id, allow, longer)} />)}
             {paused && <motion.section key="paused" layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={SPRING} className="flex flex-wrap items-center justify-between gap-4 rounded-[14px] bg-stop/8 px-6 py-5"><span className="flex items-center gap-3"><OctagonX size={20} className="shrink-0 text-stop" /><span><b className="block font-semibold">Everything is stopped</b><span className="text-soft">Agents can't reach their model or run anything new.</span></span></span><Button look="main" icon={Play} onClick={() => pause(false)}>Start again</Button></motion.section>}
-            {!paused && !waiting.length && <motion.p key="calm" layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} className="flex items-center gap-3 rounded-[14px] bg-wash px-6 py-5"><Check size={18} className="shrink-0 text-pass" /><span><b className="font-medium">Nothing needs you.</b> <span className="text-soft">Risky steps wait here until you answer.</span></span></motion.p>}
+            {!paused && !waiting.length && <motion.p key="calm" layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} className="flex items-center gap-3 rounded-[14px] bg-wash px-6 py-5"><Check size={18} className="shrink-0 text-pass" /><span><b className="font-medium">Nothing needs you.</b> <span className="text-soft">Risky steps wait here until you answer.</span></span><span className="ml-auto">{show}</span></motion.p>}
           </AnimatePresence></div>
-          {projects.length > 0 && <section className="mt-10"><h2 className="mb-3 text-[17px] leading-6 font-semibold">Switched on</h2><ul className="card overflow-hidden">{projects.map((p) => <On key={p.folder} project={p} />)}</ul></section>}
+          {projects.length > 0 && <section className="mt-10"><h2 className="mb-3 text-[17px] leading-6 font-semibold">Switched on</h2><ul className="card overflow-hidden">{projects.map((p) => <On key={p.folder} project={p} seen={agents.some((a) => a.agent === "claude-code" && a.folder === p.folder)} />)}</ul></section>}
           <div className="mt-10 mb-3 flex flex-wrap items-baseline justify-between gap-x-6"><h2 className="text-[17px] leading-6 font-semibold">What Kavach did</h2><span className="text-[13px] text-soft">{[habit(events), used ? `${capital(short(used))} tokens today.` : ""].filter(Boolean).join(" ")}</span></div>
           {events.length ? <ul className="card overflow-hidden">{events.map((event) => <Line key={event.previous} event={event} undo={undo} />)}</ul> : <p className="text-soft">Nothing yet. Ordinary work passes through without a word.</p>}
           {LIVE ? !now && !projects.length && <section className="mt-10 max-w-[620px]"><h2 className="mb-3 text-[17px] leading-6 font-semibold">Switch Kavach on for a project</h2>{start}</section>
-            : <section id="install" className="mt-12 rounded-[18px] bg-wash p-7"><h2 className="text-[19px] leading-7 font-semibold">Use it in your own project</h2><p className="mb-4 text-soft">You need Python 3.11 or newer. Run the second line in your project's folder.</p><div className="grid gap-2 [&>div]:bg-white"><Command>{INSTALL}</Command><Command>{`${RUN} on`}</Command></div></section>}
+            : <section className="mt-12 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-[18px] bg-wash p-7"><span><h2 className="text-[19px] leading-7 font-semibold">Use it in your own project</h2><p className="text-soft">Two commands, and one takes it back.</p></span><a className={look("main")} href="#install">Install Kavach</a></section>}
         </>}
     </>
   );
@@ -57,8 +58,8 @@ function Ask({ call, onAnswer }: { call: Waiting; onAnswer: (allow: boolean, lon
 }
 
 /** One project, and whether everything in it still goes through Kavach. */
-const On = ({ project: { folder, claude, cursor, app, whole } }: { project: Guarded }) => (
-  <li className="flex flex-wrap items-center gap-x-3.5 border-line px-5 py-3.5 not-first:border-t"><i className={`size-2 rounded-full ${whole ? "bg-pass" : "bg-amber"}`} /><b className="font-medium" title={folder}>{last(folder)}</b><span className="text-soft">{whole ? new Intl.ListFormat("en").format([claude && "Claude Code", cursor && "Cursor", app && "your app"].filter((x) => !!x) as string[]) : <>Something was changed there. Run <code>{RUN} on</code> in it again.</>}</span></li>
+const On = ({ project: { folder, claude, cursor, app, whole }, seen }: { project: Guarded; seen: boolean }) => (
+  <li className="flex flex-wrap items-center gap-x-3.5 border-line px-5 py-3.5 not-first:border-t"><i className={`size-2 rounded-full ${whole ? "bg-pass" : "bg-amber"}`} /><b className="font-medium" title={folder}>{last(folder)}</b><span className="text-soft">{whole ? new Intl.ListFormat("en").format([claude && "Claude Code", cursor && "Cursor", app && "your app"].filter((x) => !!x) as string[]) : <>Something was changed there. Run <code>{RUN} on</code> in it again.</>}</span>{LIVE && whole && claude && !seen && <span className="basis-full pl-[22px] text-[13px] leading-5 text-soft">Claude Code hasn't come by since Kavach started. If it's open there, close it and open it again.</span>}</li>
 );
 
 const Rest = ({ entries }: { entries: [string, string][] }) => entries.length > 0 && <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1 font-mono text-[13px] leading-6 not-first:mt-3 not-first:border-t not-first:border-white/15 not-first:pt-3">{entries.map(([key, value]) => <div key={key} className="contents"><dt className="text-white/60">{key}</dt><dd className="break-words whitespace-pre-wrap">{value}</dd></div>)}</dl>;

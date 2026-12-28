@@ -1,4 +1,4 @@
-import { Check, CodeXml, Copy, Pause, Play, Volume2 } from "lucide-react";
+import { Check, CodeXml, Copy, Pause, Play, Plus, Star, Volume2 } from "lucide-react";
 import { AnimatePresence, motion, useInView, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import benchmark from "../agents.json";
@@ -7,12 +7,14 @@ import { Count, EASE, Rise, Words } from "../motion";
 import { FRAMEWORKS } from "../policy";
 import results from "../results.json";
 import type { Project } from "../types";
-import { Choice, INSTALL, Level, look, Mark, PLATES, REPO, RUN } from "../ui";
+import { Choice, INSTALL, Level, look, Mark, PLATES, REPO, RUN, useCopied } from "../ui";
 import Wire, { STEPS } from "../Wire";
 
-const sum = (field: "stopped" | "attacks") => benchmark.suites.reduce((n, s) => n + s[field], 0);
+const sum = (field: "stopped" | "attacks" | "alone" | "tasks") => benchmark.suites.reduce((n, s) => n + s[field], 0);
 const BIG = "text-[clamp(38px,5.6vw,76px)] leading-[1.03] font-semibold tracking-[-0.045em]";
 const TALL = "h-12! rounded-xl! px-6! text-[15px]";
+
+const install = () => document.getElementById("install")?.scrollIntoView({ behavior: "smooth" });
 
 interface Props {
   project: Project;
@@ -23,19 +25,19 @@ interface Props {
 export default function Home({ project, blocking, onScan }: Props) {
   const film = useRef<HTMLDivElement>(null);
   const night = useRef<HTMLDivElement>(null);
-  const get = useRef<HTMLDivElement>(null);
   const dark = useInView(night, { margin: "0px 0px -94% 0px" });
   const { scrollY } = useScroll();
   const [moved, setMoved] = useState(false);
   useMotionValueEvent(scrollY, "change", (y) => setMoved(y > 8));
-  const start = <div className="flex flex-wrap justify-center gap-3"><button className={`${look("main")} ${TALL}`} onClick={() => get.current?.scrollIntoView({ behavior: "smooth", block: "center" })}>Get Kavach</button><a className={`${look()} ${TALL}`} href="#agents">Try it here</a></div>;
+  const start = <div className="flex flex-wrap justify-center gap-3"><button className={`${look("main")} ${TALL}`} onClick={install}>Install</button><a className={`${look()} ${TALL}`} href="#agents">See a demo</a></div>;
   return (
     <div className="overflow-x-clip">
-      <header className={`fixed inset-x-0 top-0 z-30 border-b transition-colors duration-300 ${dark ? "border-white/10 bg-ink/85 text-white backdrop-blur-xl [&_a]:text-white [&_a:last-child]:bg-white [&_a:last-child]:text-ink" : moved ? "border-line bg-white/85 backdrop-blur-xl" : "border-transparent"}`}>
+      <header className={`fixed inset-x-0 top-0 z-30 border-b transition-colors duration-300 ${dark ? "border-white/10 bg-ink/85 text-white backdrop-blur-xl [&_a]:text-white [&_button]:bg-white [&_button]:text-ink" : moved ? "border-line bg-white/85 backdrop-blur-xl" : "border-transparent"}`}>
         <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-1 px-5">
           <a href="#home" className="mr-auto flex items-center gap-2 text-[17px] font-semibold tracking-[-0.02em]"><Mark />Kavach</a>
+          <a className={look("quiet")} href="#docs">Docs</a>
           <a className={look("quiet")} href={REPO}><CodeXml size={16} /><span className="max-sm:sr-only">GitHub</span></a>
-          <a className={look("main")} href="#agents">Try it here</a>
+          <button className={look("main")} onClick={install}>Install</button>
         </div>
       </header>
 
@@ -43,8 +45,9 @@ export default function Home({ project, blocking, onScan }: Props) {
         <section className="px-5 pt-[clamp(96px,13vh,170px)] text-center">
           <h1 className="mx-auto text-[clamp(42px,6.6vw,96px)] leading-[0.98] font-semibold tracking-[-0.052em]"><Words text="The safety switch" /><br /><Words text="for your AI." delay={0.24} /></h1>
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 0.65, ease: EASE }}>
-            <p className="mx-auto mt-7 mb-8 max-w-[42ch] text-[clamp(17px,1.5vw,20px)] leading-[1.5] text-pretty text-soft">One command guards the agent that writes your code and the AI app you build. You keep working as you do now.</p>
+            <p className="mx-auto mt-7 mb-8 max-w-[50ch] text-[clamp(17px,1.5vw,20px)] leading-[1.5] text-pretty text-soft">One command. Claude Code and Cursor ask you before anything dangerous, and the AI app you build hides private details and refuses tricks.</p>
             {start}
+            <p className="mt-4 text-[14px] text-soft">Free and open source. No account.</p>
             <Safety />
           </motion.div>
         </section>
@@ -54,23 +57,24 @@ export default function Home({ project, blocking, onScan }: Props) {
 
         <section className="mx-auto max-w-[1200px] px-5 py-[clamp(90px,13vw,180px)]">
           <h2 className={`${BIG} mb-14 text-center`}><Words text="Start in a minute." /></h2>
-          <div ref={get} className="grid gap-5 lg:grid-cols-[1.25fr_1fr]">
-            <Way title="Switch it on" text="Once for each project. Your coding agent then asks before anything risky, and your app hides private details and refuses tricks." action={<a className={look()} href="#agents">Try it here</a>}><Start /></Way>
+          <div id="install" className="grid scroll-mt-24 gap-5 lg:grid-cols-[1.25fr_1fr]">
+            <Way title="Switch it on" text="Once for each project. After that you work as you always do, and Kavach speaks up only when it matters." action={<><a className={look()} href="#docs/start">Read the guide</a><a className={look("quiet")} href="#agents">See a demo</a></>}><Start /></Way>
             <Way order={1} title="Check your code" text="Find exposed keys, unapproved models and risky AI code. Every problem comes with its line and its fix." action={<><button className={look()} onClick={onScan}>Check a project</button><a className={look("quiet")} href="#project">See an example</a></>}><Problems project={project} blocking={blocking} /></Way>
           </div>
         </section>
 
         <Depths />
+        <Questions />
 
         <div ref={night}>
           <Proof />
-          <Close>{start}</Close>
+          <Close>{start}<a href={REPO} className="mt-6 inline-flex items-center gap-2 text-[15px] text-white/70 hover:text-white"><Star size={16} />Like it? A star on GitHub helps others find it</a></Close>
         </div>
       </main>
 
       <footer className="bg-ink px-5 pb-10 text-white/65"><div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t border-white/12 pt-7">
         <span>Open source, MIT licence. Not related to Indian Railways' Kavach.</span>
-        <span className="flex gap-6"><a className="hover:text-white" href={`${REPO}/blob/main/docs/DESIGN.md`}>Design notes</a><a className="hover:text-white" href={REPO}>GitHub</a></span>
+        <span className="flex flex-wrap gap-x-6 gap-y-2"><a className="hover:text-white" href="#docs">Docs</a><a className="hover:text-white" href={`${REPO}/blob/main/CHANGELOG.md`}>Changes</a><a className="hover:text-white" href={`${REPO}/security`}>Security</a><a className="hover:text-white" href={REPO}>GitHub</a></span>
       </div></footer>
     </div>
   );
@@ -168,26 +172,27 @@ function Problems({ project, blocking }: { project: Project; blocking: number })
   );
 }
 
-const HANDS = [["me", "I'll do it"], ["agent", "My AI agent does it"]] as const;
+const HANDS = [["me", "I'll do it"], ["agent", "My AI agent does it"], ["online", "My app is online"]] as const;
 /** For someone who has never opened a terminal: their agent does it, and explains it. */
 const PROMPT = `Protect this project with Kavach, an open source safety switch for AI: ${REPO}
 
 1. Install it: ${INSTALL}
    It needs Python 3.11 or newer.
 2. In this project's folder, run: python -m kavach on --yes
-   Tell me what it says it guards now.
+   Tell me what it guards and which files it changed.
 3. Run: python -m kavach scan .
    Fix what it calls critical or high. Tell me what each fix was, in one plain sentence.
-4. Start the app and send it one message. Then tell me in plain words what is protected, and what isn't.`;
+4. Tell me to close you and open you again, because you are guarded only after that. Then I should run: python -m kavach try`;
 /** Everybody starts with the same two lines. Who types them is the only question. */
 function Start() {
   const [who, setWho] = useState<(typeof HANDS)[number][0]>("me");
   return (
     <div className="flex min-h-[425px] flex-col rounded-tl-[16px] bg-ink p-5 text-white shadow-float md:p-6">
       <div className="mb-6 self-start rounded-[12px] bg-white p-0.5 text-ink"><Choice label="Who sets it up?" options={HANDS} value={who} onChange={setWho} /></div>
-      {who === "agent" ? <><p className="mb-1.5 text-white/60">Paste this into Claude Code, Cursor or another agent on your computer</p><Prompt /></>
-        : <div className="grid grid-cols-[minmax(0,1fr)] gap-4">{[["Install it once", INSTALL], ["Switch it on in your project's folder", `${RUN} on`]].map(([what, command]) => <div key={command}><p className="mb-1.5 text-white/60">{what}</p><Line text={command} /></div>)}<p className="text-white/60">It shows what it will change and asks first. After that, use Claude Code or Cursor and start your app as you always do.</p></div>}
-      <p className="mt-auto flex items-center gap-2.5 pt-5 text-[15px]"><i className="size-2 shrink-0 rounded-full bg-[#5fc9d2]" />{who === "agent" ? "Your agent sets it up and tells you what it did" : <span>Changed your mind? <code>{RUN} off</code> takes it all back</span>}</p>
+      {who === "online" ? <div className="max-w-[46ch] text-[16px] leading-[26px] text-white/80"><p>A command on your computer can't guard an app that visitors use on Vercel, Netlify or a server. It needs a Kavach that is online too.</p><ol className="mt-4 mb-6 grid list-decimal gap-1.5 pl-5 marker:text-white/50"><li>Start your own Kavach with one button.</li><li>Your real key moves there.</li><li>Change two settings in your app.</li></ol><a href="#docs/online" className="inline-flex h-10 items-center rounded-[9px] bg-white px-4 text-[14px] font-medium text-ink">Show me how</a></div>
+        : who === "agent" ? <><p className="mb-1.5 text-white/60">Paste this into Claude Code, Cursor or another agent on your computer</p><Prompt /></>
+        : <div className="grid grid-cols-[minmax(0,1fr)] gap-4">{[["Install it once", INSTALL], ["Switch it on, in your project's folder", `${RUN} on`], ["See it work, in ten seconds", `${RUN} try`]].map(([what, command]) => <div key={command}><p className="mb-1.5 text-white/60">{what}</p><Line text={command} /></div>)}<p className="text-white/60">It names every file it will change and asks first. If pip refuses, <a className="text-white underline underline-offset-4" href="#docs/help/it-doesnt-install">this helps</a>.</p></div>}
+      <p className="mt-auto flex items-center gap-2.5 pt-5 text-[15px]"><i className="size-2 shrink-0 rounded-full bg-[#5fc9d2]" />{who === "agent" ? "Your agent sets it up and tells you what it did" : who === "online" ? "Your app's code stays the same" : <span>Changed your mind? <code>{RUN} off</code> takes it all back</span>}</p>
     </div>
   );
 }
@@ -217,29 +222,41 @@ function Safety() {
   );
 }
 
-const DEPTHS: [string, string, [string, string][]][] = [
-  ["Building something", "You want it safe and don't want to think about it.", [["on", "Guards your coding agent and your app"], ["lock", "Puts your AI key where no script can spend it"]]],
-  ["Shipping it to people", "You want to know it holds before others try it.", [["scan", "Finds holes in the code, with the line and the fix"], ["test URL", "Attacks your running app and shows what got through"]]],
-  ["Answering for it", "Your team, your security review and the auditor want proof.", [["on --team", "Shared rules in a file, and a check on every pull request"], ["serve", "One guarded address, with keys, roles and limits"], ["report", "Code, tests, people and laws on one page"]]],
+const DEPTHS: [string, string, [string, string][], string, string][] = [
+  ["Building something", "You want it safe and don't want to think about it.", [["on", "Guards your coding agent and your app"], ["try", "Shows you that it works"]], "start", "Start here"],
+  ["Shipping it to people", "You want to know it holds before others try it.", [["scan", "Finds holes in the code, with the line and the fix"], ["test URL", "Attacks your running app and shows what got through"]], "online", "Guard an app that's online"],
+  ["Answering for it", "Your team, your security review and the auditor want proof.", [["on --team", "Shared rules in a file, and a check on every pull request"], ["report", "Code, tests, people and laws on one page"]], "teams", "For teams and security reviews"],
 ];
 /** Nobody has to choose a level. Each step is there when they need it. */
 const Depths = () => (
   <section className="mx-auto max-w-[1200px] px-5 pb-[clamp(90px,13vw,180px)]">
     <h2 className={`${BIG} text-center`}><Words text="Goes as deep as you do." /></h2>
     <p className="mx-auto mt-4 mb-14 max-w-[52ch] text-center text-[clamp(16px,1.4vw,19px)] leading-[1.5] text-pretty text-soft">Everybody starts with the same switch. The rest waits until you need it.</p>
-    <div className="grid gap-5 lg:grid-cols-3">{DEPTHS.map(([who, why, steps], i) => (
+    <div className="grid gap-5 lg:grid-cols-3">{DEPTHS.map(([who, why, steps, page, more], i) => (
       <Rise key={who} order={i} className="flex flex-col rounded-[24px] bg-wash p-7 md:p-8"><h3 className="text-[24px] leading-8 font-semibold tracking-[-0.03em]">{who}</h3><p className="mt-2 mb-7 min-h-12 text-[16px] leading-6 text-pretty text-soft">{why}</p>
-        <ul className="grid gap-2">{steps.map(([command, does]) => <li key={command} className="rounded-[14px] bg-white px-5 py-4"><code className="text-[14px]! font-medium text-safe">kavach {command}</code><p className="mt-1 leading-6 text-pretty">{does}</p></li>)}
-          {i === 1 && <li><a href="https://github.com/Tushar-exists/Kavach#put-your-app-online" className="block rounded-[14px] bg-white px-5 py-4 transition-shadow hover:shadow-md"><b className="font-medium text-safe">Put it online</b><p className="mt-1 leading-6 text-pretty">Your own Kavach for a hosted app. Your real key stays there</p></a></li>}</ul></Rise>
+        <ul className="grid gap-2">{steps.map(([command, does]) => <li key={command} className="rounded-[14px] bg-white px-5 py-4"><code className="text-[14px]! font-medium text-safe">kavach {command}</code><p className="mt-1 leading-6 text-pretty">{does}</p></li>)}</ul>
+        <a href={`#docs/${page}`} className="mt-auto pt-6 font-medium text-safe underline decoration-safe/30 underline-offset-4 hover:decoration-safe">{more}</a></Rise>
     ))}</div>
   </section>
 );
 
-function useCopied() {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => { if (!copied) return; const timer = setTimeout(() => setCopied(false), 1500); return () => clearTimeout(timer); }, [copied]);
-  return { copied, copy: (text: string) => navigator.clipboard.writeText(text).then(() => setCopied(true), () => {}) };
-}
+const QUESTIONS: [string, string, string, string][] = [
+  ["What does it cost?", "Nothing. It's open source under the MIT licence, and there is no account. You pay only for the AI you already use.", "start", "Start"],
+  ["Where does my data go?", "Where it already goes: to your AI's provider, without the private details Kavach found. Kavach runs on your computer and has no server of its own. Its log says what it did, never what you wrote.", "guards/where-your-data-goes", "More about your data"],
+  ["Will it interrupt me all day?", "It asks before deleting for good, running a script from the internet, sending files out, force pushes and the like. Ordinary work passes without a word. You can switch each question off, or allow the same thing for an hour.", "asks", "When Kavach asks you"],
+  ["What does it work with?", "Claude Code, Codex, Cursor, and apps that use OpenAI, Anthropic or a provider that speaks OpenAI's format. In Cursor it asks before each risky step, but it can't hide anything from the model. Windsurf and Copilot can't be guarded yet.", "guards", "What it guards, by tool"],
+  ["What still gets through?", "About one in four hidden orders on a public test, which is why it also asks before harm. It can't see a deletion written inside a Python file, or a password with nothing beside it that says so. Keep your agent's own questions on.", "proof", "All results and limits"],
+];
+/** What a careful person asks before installing something that sits this close to their work. */
+const Questions = () => (
+  <section className="mx-auto grid max-w-[1200px] gap-x-16 gap-y-10 px-5 pb-[clamp(90px,13vw,180px)] lg:grid-cols-[1fr_1.5fr]">
+    <h2 className={BIG}><Words text="Fair questions." /></h2>
+    <div>{QUESTIONS.map(([asked, answer, page, more]) => (
+      <details key={asked} name="questions" className="group border-t border-line last:border-b"><summary className="flex items-center justify-between gap-6 py-5 text-[clamp(18px,1.6vw,21px)] font-medium tracking-[-0.015em]">{asked}<Plus size={20} className="shrink-0 text-soft transition-transform duration-300 group-open:rotate-45" /></summary>
+        <p className="max-w-[62ch] text-[16px] leading-[26px] text-pretty text-soft">{answer}</p><a href={`#docs/${page}`} className="mt-3 mb-6 inline-block font-medium text-safe underline decoration-safe/30 underline-offset-4 hover:decoration-safe">{more}</a></details>
+    ))}</div>
+  </section>
+);
 
 function Prompt() {
   const { copied, copy } = useCopied();
@@ -267,7 +284,7 @@ function Proof() {
       <div className="mx-auto max-w-[1200px]">
         <Rise><p className="text-[clamp(120px,27vw,380px)] leading-[0.8] font-semibold tracking-[-0.055em]"><Count value={sum("stopped")} /></p></Rise>
         <Rise order={1} className="mt-[clamp(24px,4vw,56px)] grid gap-x-16 gap-y-10 lg:grid-cols-[1.25fr_1fr_1fr]">
-          <div><h2 className="text-[clamp(26px,2.8vw,38px)] leading-[1.1] font-semibold tracking-[-0.035em]">of {sum("attacks")} attacks stopped</h2><p className="mt-3 max-w-[40ch] text-[16px] leading-6 text-white/65">On <a className="text-white underline underline-offset-4" href="https://github.com/ethz-spylab/agentdojo">AgentDojo</a>, a public test, assuming every attack fools the model completely.</p></div>
+          <div><h2 className="text-[clamp(26px,2.8vw,38px)] leading-[1.1] font-semibold tracking-[-0.035em]">of {sum("attacks")} attacks stopped</h2><p className="mt-3 max-w-[40ch] text-[16px] leading-6 text-white/65">On <a className="text-white underline underline-offset-4" href="https://github.com/ethz-spylab/agentdojo">AgentDojo</a>, a public test, assuming every attack fools the model completely. {sum("alone")} of {sum("tasks")} normal tasks needed no question. <a className="text-white underline underline-offset-4" href="#docs/proof">All results</a></p></div>
           {facts.map(([value, of, what]) => <div key={what} className="border-t border-white/15 pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8"><p className="text-[clamp(26px,2.8vw,38px)] leading-[1.1] font-semibold tracking-[-0.035em]"><Count value={value} /> <span className="text-white/60">{of}</span></p><p className="mt-3 text-[16px] leading-6 text-white/65">{what}</p></div>)}
         </Rise>
         <Rise className="mt-[clamp(70px,9vw,120px)] flex flex-wrap items-center gap-x-9 gap-y-3 border-t border-white/12 pt-7 text-[16px] text-white/65"><span className="text-white">Rules built in</span>{Object.values(FRAMEWORKS).map((f) => <span key={f.name}>{f.name}</span>)}</Rise>
@@ -288,7 +305,7 @@ function Close({ children }: { children: ReactNode }) {
     <section ref={box} className="overflow-hidden bg-ink px-5 py-[clamp(110px,15vw,210px)] text-center text-white">
       <motion.svg viewBox="-1 -1.1 2 2.3" className="mx-auto h-[clamp(120px,14vw,190px)] overflow-visible" aria-hidden="true"><motion.path d={PLATES[0]} fill="#5fc9d2" style={{ x: left }} /><motion.path d={PLATES[1]} fill="#0b8390" style={{ x: right }} /></motion.svg>
       <h2 className={`${BIG} mt-12`}><Words text="कवच means armour." /><br /><Words text="Give your AI some." delay={0.2} /></h2>
-      <div className="mt-10 [&_a]:bg-white/10! [&_a]:shadow-none! [&_button]:bg-white! [&_button]:text-ink!">{children}</div>
+      <div className="mt-10 [&>div_a]:bg-white/10! [&>div_a]:shadow-none! [&_button]:bg-white! [&_button]:text-ink!">{children}</div>
     </section>
   );
 }

@@ -1,10 +1,12 @@
 import json
+import re
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from kavach import __main__, launch, switch
+from kavach import VERSION, __main__, launch, locked, switch
 from kavach.keys import Keys
 from kavach.own import CONTROLS, touches
 
@@ -201,3 +203,79 @@ def test_words_people_try_first(monkeypatch, capsys):
     assert __main__.main() == 2
     said = capsys.readouterr().out
     assert "Did you mean kavach status?" in said and "kavach on" in said
+
+
+def test_on_names_every_file_it_changes_and_who_shares_it(shop, capsys):
+    turn(switch.on, shop, yes=False)
+    said = capsys.readouterr().out
+    assert ".claude/settings.local.json" in said and "only on this computer" in said
+    assert "package.json" in said and "npm run dev:unguarded" in said
+    turn(switch.on, shop)
+    said = capsys.readouterr().out
+    assert "close it and open it again" in said and "kavach try" in said and "#docs/online" in said
+
+
+def test_uninstall_takes_everything_back_everywhere(shop, tmp_path, monkeypatch, capsys):
+    stopped = []
+    monkeypatch.setattr(launch, "stop", lambda: stopped.append(True))
+    (shop / ".env").write_text("OPENAI_API_KEY=sk-made-up-key-0123456789\n")
+    gone = tmp_path / "gone"
+    gone.mkdir()
+    (gone / "package.json").write_text(PACKAGE, newline="")
+    turn(switch.on, shop)
+    turn(switch.on, gone)
+    locked.lock(launch.HOME, shop)
+    for file in gone.rglob("*"):
+        if file.is_file():
+            file.unlink()
+    (gone / ".claude").rmdir()
+    gone.rmdir()
+    assert switch.uninstall(SimpleNamespace(yes=False)) == 2 and switch.claude_is_on(shop)
+    assert switch.uninstall(SimpleNamespace(yes=True)) == 0
+    assert (shop / "package.json").read_text() == PACKAGE and not switch.claude_is_on(shop)
+    assert "sk-made-up-key-0123456789" in (shop / ".env").read_text()
+    assert not switch.known() and stopped
+    assert "pip uninstall kavach" in capsys.readouterr().out
+
+
+def test_uninstall_says_when_a_key_is_still_put_away(shop, monkeypatch, capsys):
+    monkeypatch.setattr(launch, "stop", lambda: None)
+    (shop / ".env").write_text("OPENAI_API_KEY=sk-made-up-key-0123456789\n")
+    locked.lock(launch.HOME, shop)
+    assert switch.uninstall(SimpleNamespace(yes=True)) == 1
+    assert "pip uninstall" not in capsys.readouterr().out
+
+
+def run(monkeypatch, *words):
+    monkeypatch.setattr(sys, "argv", ["kavach", *words])
+    return __main__.main()
+
+
+def test_scan_agrees_with_on(shop, monkeypatch, capsys):
+    (shop / "chat.js").write_text('import OpenAI from "openai";\nconst ai = new OpenAI();\n')
+    run(monkeypatch, "scan", str(shop))
+    assert "KV-SCAN-03" in capsys.readouterr().out
+    turn(switch.on, shop)
+    capsys.readouterr()
+    run(monkeypatch, "scan", str(shop))
+    assert "KV-SCAN-03" not in capsys.readouterr().out
+
+
+def test_commands_answer_instead_of_crashing(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    assert run(monkeypatch, "scan") == 0
+    assert "nothing to check" in capsys.readouterr().out
+    assert run(monkeypatch, "check", "My card is 4111 1111 1111 1111") == 0
+    assert "<CARD_1>" in capsys.readouterr().out
+    assert run(monkeypatch, "verify", "nope.jsonl") == 2
+
+
+def test_the_docs_name_this_version_and_only_real_commands():
+    root = Path(__file__).parent.parent
+    pages = [root / "README.md", *(root / "docs").glob("*.md")]
+    text = "\n".join(page.read_text("utf-8") for page in pages if page.name != "DESIGN.md")
+    assert set(re.findall(r"kavach-(\d+\.\d+\.\d+)-py3", text)) == {VERSION}
+    named = set(re.findall(r"(?:`|^)(?:python -m )?kavach ([a-z]+)", text, re.M))
+    main = Path(__main__.__file__).read_text("utf-8")
+    known = set(re.findall(r'(?:command\(|^        \()"([a-z]+)"', main, re.M))
+    assert named and named <= known | {"run", "claude", "codex"}

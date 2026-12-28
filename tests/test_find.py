@@ -49,3 +49,16 @@ def test_an_ai_app_is_seen_however_it_calls_its_model(path, text, name):
 def test_an_ordinary_app_is_not_an_ai_app():
     files = {"package.json": '{"name": "together-we-run", "dependencies": {"react": "19"}}'}
     assert uses({**files, "a.py": "import json\n", "requirements.txt": "flask==3\n"}) == []
+
+
+def test_it_knows_what_is_switched_on(tmp_path, monkeypatch, capsys):
+    app = tmp_path / "bot"
+    app.mkdir()
+    (app / "app.py").write_text("from openai import OpenAI\nOpenAI()\n")
+    monkeypatch.setattr(find, "projects", list)
+    find.main(SimpleNamespace(path=str(tmp_path)))
+    assert "not guarded yet" in capsys.readouterr().out
+    on = {"folder": str(app), "app": True, "whole": True}
+    monkeypatch.setattr(find, "projects", lambda: [on])
+    find.main(SimpleNamespace(path=str(tmp_path)))
+    assert "behind Kavach" in capsys.readouterr().out

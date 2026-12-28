@@ -28,13 +28,19 @@ export const Button = ({ look: name = "plain", icon: Icon, children, className =
   <button type="button" className={`${LOOKS[name]} ${children ? "px-3.5" : "w-[36px] shrink-0"} ${className}`} {...rest}>{Icon && <Icon size={16} />}{children}</button>
 );
 
+/** Says so for a moment after something was copied. */
+export function useCopied() {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { if (!copied) return; const timer = setTimeout(() => setCopied(false), 1500); return () => clearTimeout(timer); }, [copied]);
+  return { copied, copy: (text: string) => navigator.clipboard.writeText(text).then(() => setCopied(true), () => {}) };
+}
+
 /** One line for the terminal, with a button that copies it. */
 export function Command({ children }: { children: string }) {
-  const [done, setDone] = useState(false);
-  useEffect(() => { if (!done) return; const timer = setTimeout(() => setDone(false), 1500); return () => clearTimeout(timer); }, [done]);
+  const { copied: done, copy } = useCopied();
   return (
     <div className="flex w-full min-w-0 items-center gap-2 rounded-[10px] bg-wash py-1.5 pr-1.5 pl-4"><code className="min-w-0 flex-1 overflow-x-auto text-[13.5px]! whitespace-nowrap [scrollbar-width:none]">{children}</code>
-      <Button look="quiet" icon={done ? Check : Copy} aria-label={done ? "Copied" : `Copy ${children}`} onClick={() => navigator.clipboard.writeText(children).then(() => setDone(true), () => {})} /></div>
+      <Button look="quiet" icon={done ? Check : Copy} aria-label={done ? "Copied" : `Copy ${children}`} onClick={() => copy(children)} /></div>
   );
 }
 

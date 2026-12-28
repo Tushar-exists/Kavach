@@ -52,7 +52,7 @@ export async function ask<T>(path: string, body?: unknown, method = body ? "POST
   return answer.json();
 }
 
-export interface Agents extends Omit<State, "version"> { link: Link; answer: (id: string, allow: boolean, longer?: boolean) => Promise<void>; pause: (on: boolean) => Promise<void>; undo: (copy: string) => Promise<void> }
+export interface Agents extends Omit<State, "version"> { link: Link; answer: (id: string, allow: boolean, longer?: boolean) => Promise<void>; pause: (on: boolean) => Promise<void>; undo: (copy: string) => Promise<void>; tryIt: () => Promise<void> }
 
 /** Everything the agents on this computer are doing. Kavach answers as soon as something changes. */
 export function useAgents(): Agents {
@@ -83,7 +83,8 @@ export function useAgents(): Agents {
   }, []);
   const pause = useCallback(async (on: boolean) => { await ask("pause", { on }); setState((old) => ({ ...old, paused: on })); }, []);
   const undo = useCallback(async (copy: string) => { await ask("undo", { copy_id: copy }); }, []);
-  return { ...state, link, answer, pause, undo };
+  const tryIt = useCallback(async () => { await ask("try", {}); }, []);
+  return { ...state, link, answer, pause, undo, tryIt };
 }
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -119,5 +120,5 @@ export function useExample(): Agents {
     setEvents((old) => [{ time: ago(0), agent: "you", model: "", action: on ? "pause" : "resume", previous: `p${Date.now()}` }, ...old]);
   }, []);
   const waiting = !paused && !hidden && CALLS[at] ? [{ ...CALLS[at], id: String(at), since: since.current }] : [];
-  return { waiting, events, agents: [{ agent: "claude-code", folder: FOLDER, seen: Date.now() / 1000 }], link: "on", projects: [{ folder: FOLDER, claude: true, cursor: true, app: true, whole: true }], used: 412_000, paused, answer, pause, undo: async () => {} };
+  return { waiting, events, agents: [{ agent: "claude-code", folder: FOLDER, seen: Date.now() / 1000 }], link: "on", projects: [{ folder: FOLDER, claude: true, cursor: true, app: true, whole: true }], used: 412_000, paused, answer, pause, undo: async () => {}, tryIt: async () => {} };
 }
