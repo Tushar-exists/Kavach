@@ -4,7 +4,7 @@ import sys
 from difflib import get_close_matches
 from pathlib import Path
 
-from . import find, launch, locked, switch, testing, update
+from . import find, launch, locked, switch, testing, tryout, update
 from .audit import verify
 from .classifier import screen
 from .connect import AGENTS, steps
@@ -49,7 +49,7 @@ def keys(args) -> int:
 
 
 def check(args) -> int:
-    policy = load_policy(args.policy)
+    policy = load_policy(args.policy) if Path(args.policy).exists() else Policy(name="no policy")
     for finding in screen(args.text, policy.attack_threshold):
         rule = policy.rule_for(finding.check)
         if rule:
@@ -69,12 +69,17 @@ def scan(args) -> int:
     root = Path(args.path)
     own = root / "policy.yaml"
     files = read_project(root)
+    if not files and args.format == "text":
+        print("There's nothing to check here. Go to your project's folder first.")
+        return 0
     plain = Policy(name="no policy")  # someone's first scan shouldn't need a file
     ruled = args.policy or own.exists()
     report = run(files, load_policy(args.policy or own) if ruled else plain)
     later = [f for f in report.findings if f.rule in _FOR_A_RELEASE]
     if not ruled and args.format == "text":  # a first look is about what's wrong in the code
         report.findings = [f for f in report.findings if f not in later]
+        if switch.app_is_on(root.resolve()):  # these calls do go through Kavach
+            report.findings = [f for f in report.findings if not switch.covers(f, files)]
     if args.packages:
         from .scan.online import known_holes
 
@@ -125,6 +130,9 @@ def tools(args) -> int:
 
 
 def verify_log(args) -> int:
+    if not Path(args.path).is_file():
+        print(f"There's no file {args.path}. Yours is {launch.HOME / 'audit.jsonl'}")
+        return 2
     broken = verify(args.path)
     print("intact" if broken is None else f"broken at line {broken}")
     return broken is not None
@@ -133,8 +141,9 @@ def verify_log(args) -> int:
 ABOUT = """\
 Start here, in your project's folder:
   kavach on          guard this project from now on: Claude Code, Cursor and your AI app
-  kavach off         take that back
+  kavach try         see it work, with a made-up example
   kavach             open the window: what your AI did, and your rules
+  kavach off         take it back here
 
 When you want more:
   kavach scan        check your code
@@ -143,17 +152,17 @@ When you want more:
   kavach status      where Kavach is on
   kavach find PATH   which AI on this computer isn't guarded yet
   kavach update      get the newest Kavach
+  kavach uninstall   take it back everywhere, before you remove it
 
 For a team:
   kavach on --team   shared rules, and a check on every pull request
   kavach serve       one guarded address for all your apps
   kavach report      one report for reviewers: code, running app, people, laws
 
-For once only: claude, codex, run. Also: stop, connect, keys, verify, tools, check.
-Add --help to any of them."""
+Help and all commands: https://tushar-exists.github.io/Kavach/#docs"""
 # Words people try first.
 MEANT = {"protect": "on", "enable": "on", "init": "on", "setup": "on", "start": "on"}
-MEANT |= {"disable": "off", "help": "--help"}
+MEANT |= {"disable": "off", "remove": "uninstall", "demo": "try", "help": "--help"}
 
 
 def main() -> int:
@@ -190,6 +199,9 @@ def main() -> int:
             turning.add_argument(
                 "--team", action="store_true", help="add shared rules and a GitHub check"
             )
+    command("try", tryout.main, "see it work, with a made-up example")
+    leaving = command("uninstall", switch.uninstall, "take Kavach back everywhere")
+    leaving.add_argument("--yes", action="store_true", help="don't ask first")
     command("status", switch.status, "where Kavach is on")
     command("up", switch.up, "start Kavach if it isn't running")
     command("stop", launch.stop, "stop Kavach")

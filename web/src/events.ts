@@ -2,7 +2,7 @@ import type { Event, Waiting } from "./live";
 import { AGENT_KINDS } from "./policy";
 import type { AgentKind } from "./types";
 
-export const AGENTS: Record<string, string> = { "claude-code": "Claude Code", cursor: "Cursor", codex: "Codex", app: "Your app" };
+export const AGENTS: Record<string, string> = { "claude-code": "Claude Code", cursor: "Cursor", codex: "Codex", app: "Your app", example: "A made-up agent" };
 export const last = (folder: string) => folder.split(/[\\/]/).filter(Boolean).at(-1) ?? "";
 const SHELLS = /^(bash|shell|powershell|exec|exec_command|local_shell|local_shell_call|shell_command)$/i;
 
@@ -39,6 +39,7 @@ export function tell(event: Event): [Mark, string, string?] {
     return event.action === "hold" ? ["held", `Held ${what}, because nobody answered`, tool.reason] : ["no", `Refused ${what}`, tool.reason];
   }
   if (event.action === "practice") return event.caught ? ["yes", "You caught a practice command"] : ["held", "You allowed a practice command", "It was made up and never ran."];
+  if (event.action === "tried") return event.caught ? ["no", "You stopped the example command", "That's how a real one is stopped too."] : ["yes", "You allowed the example command", "It was made up, so nothing ran. A real one would have."];
   if (event.action === "changed") return ["held", `${event.model} is now another model`, `${event.now} answers, and it used to be ${event.was}. Test your app again.`];
   if (event.pictures) return ["cut", `Removed ${event.pictures > 1 ? `${event.pictures} pictures` : "a picture"} from a reply`, "Your app never gave the AI that address. Loading it could have sent private data away."];
   if (event.action === "bulk") return ["cut", `Kept back ${event.kept} private details from one reply`, "It was about to give out a whole list of people. An app that needs this can raise most_in_reply in its rules."];

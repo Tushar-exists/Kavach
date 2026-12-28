@@ -1,0 +1,18 @@
+name: Something's wrong
+description: Kavach didn't do what you expected
+body:
+  - type: markdown
+    attributes:
+      value: "Please leave out keys and private data. Found a way around Kavach? Use **Report a vulnerability** on the Security tab instead. Many problems are solved in [Something's wrong](https://tushar-exists.github.io/Kavach/#docs/help)."
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, and what happened?
+      description: The command you typed and what it said are the most useful part.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Your computer and what you use Kavach with
+      placeholder: Windows 11, Python 3.12, Claude Code

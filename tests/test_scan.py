@@ -49,7 +49,7 @@ def test_kavach_passes_its_own_scan():
     assert len(files) > 50
     report = scan(files, load_policy(ROOT / "policy.yaml"))
     assert not report.findings
-    assert report.accepted == 1
+    assert report.accepted == 2
 
 
 @pytest.mark.parametrize(

@@ -98,6 +98,11 @@ def unlock(home: Path, folder: Path) -> list[str]:
     return done
 
 
+def still_locked(home: Path) -> list[str]:
+    """The apps whose real key is only here."""
+    return sorted({kept["app"] for kept in _load(home).values()})
+
+
 def real(home: Path, given: str, app: str, provider: str) -> str:
     """The key behind a stand-in, only for the app and the provider it was made for."""
     kept = _load(home).get(given, {})

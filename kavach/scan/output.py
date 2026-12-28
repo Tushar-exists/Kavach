@@ -12,6 +12,10 @@ _SARIF_LEVEL = {"low": "note", "medium": "warning", "high": "error", "critical":
 _SECURITY_SCORE = {"low": "3.0", "medium": "5.5", "high": "8.0", "critical": "9.5"}
 
 
+def _many(count: int, what: str) -> str:
+    return f"{count} {what}{'' if count == 1 else 's'}"
+
+
 def as_text(report: Report, everything: bool = True) -> str:
     lines = [
         f"{f.severity:8} {f.rule}  {f.path or 'project'}{f':{f.line}' if f.line else ''}  "
@@ -26,7 +30,8 @@ def as_text(report: Report, everything: bool = True) -> str:
         lines.append(f"not scanned, syntax errors: {', '.join(report.unread)}")
     verdict = f"blocked by {len(report.blocking)}" if report.blocking else "ready to release"
     accepted = f", {report.accepted} accepted" if report.accepted else ""
-    lines.append(f"\n{report.files} files, {len(report.findings)} findings{accepted}: {verdict}")
+    found = f"{_many(report.files, 'file')}, {_many(len(report.findings), 'finding')}"
+    lines.append(f"\n{found}{accepted}: {verdict}")
     return "\n".join(lines)
 
 

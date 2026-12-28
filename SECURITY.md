@@ -6,4 +6,4 @@ Useful to include: the version (`python -m pip show kavach`), what you did, and 
 
 Fixes go into the newest version. `kavach update` gets it, and [CHANGELOG.md](CHANGELOG.md) says what changed.
 
-What Kavach doesn't try to stop is listed under **Limits** in the [README](README.md).
+What Kavach is known to miss is in [Results and limits](docs/proof.md).

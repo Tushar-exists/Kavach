@@ -375,7 +375,7 @@ def test_mcp_tools(make):
         return got["result"]["content"][0]["text"] if "result" in got else got["error"]
 
     code = 'from openai import OpenAI\nOpenAI().chat.completions.create(model="gemini-pro")\n'
-    assert "line 2: Model is not in the approved registry" in call(
+    assert "line 2: This model isn't on your approved list" in call(
         "check_code", path="a.py", code=code
     )
     assert call("check_code", path="a.py", code="x = 1") == "Nothing found."

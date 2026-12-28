@@ -19,7 +19,7 @@ from urllib.parse import quote
 
 from . import launch
 from .keys import Keys
-from .locked import loose
+from .locked import loose, still_locked
 from .scan import browser, read_project
 
 SETTINGS = Path(".claude/settings.local.json")
@@ -28,6 +28,7 @@ ASK = "kavach/cursor.py"
 WORKFLOW = Path(".github/workflows/kavach.yml")
 UP = "-m kavach up"
 SPARE = ":unguarded"
+ONLINE = "https://tushar-exists.github.io/Kavach/#docs/online"
 STARTERS = (
     ("manage.py", r"django", ["python", "manage.py", "runserver"]),
     ("*.py", r"^\s*(?:import|from)\s+streamlit\b", ["streamlit", "run", "{file}"]),
@@ -279,6 +280,14 @@ def app_is_on(folder: Path) -> bool:
     return any(name.endswith(SPARE) for name in _scripts(folder)) or bool(remembered(folder))
 
 
+def covers(finding, files: dict[str, str]) -> bool:
+    """Whether a call that the scanner sees going straight to a provider really goes to Kavach."""
+    if finding.rule != "KV-SCAN-03" or not finding.line:
+        return False
+    line = files[finding.path].splitlines()[finding.line - 1]
+    return not launch._ELSEWHERE.search(line)
+
+
 def _runner(folder: Path) -> str:
     for lock, name in (("pnpm-lock.yaml", "pnpm"), ("yarn.lock", "yarn"), ("bun.lock", "bun")):
         if (folder / lock).exists():
@@ -424,7 +433,26 @@ def _tell(made: Plan) -> None:
     print(f"\nKavach for {made.folder.name}\n")
     for name, what in rows:
         print(f"  {name:<13}{what}")
+    if files := _changes(made):
+        print("\nThe files it changes:\n")
+        for name, what in files:
+            print(f"  {name:<30}{what}")
     print()
+
+
+def _changes(made: Plan) -> list[tuple[str, str]]:
+    """Every file, and who else sees it. A yes to something unnamed isn't one."""
+    files = []
+    if made.claude:
+        files.append((SETTINGS.as_posix(), "only on this computer, git skips it"))
+    if made.cursor:
+        files.append((CURSOR.as_posix(), "only on this computer, git skips it"))
+    if made.script:
+        spare = f"{_runner(made.folder)} run {made.script}{SPARE}"
+        files.append(("package.json", f"shared. Without Kavach, people use: {spare}"))
+    if made.team:
+        files += [("policy.yaml", "new, shared"), (WORKFLOW.as_posix(), "new, shared")]
+    return files
 
 
 def _team(folder: Path) -> None:
@@ -484,9 +512,14 @@ def on(args) -> int:
     everything[str(folder)] = saved
     _save(launch.HOME / "on.json", everything)
     print("Kavach is on. It starts by itself from now on, and asks you in your browser.")
+    if made.claude:
+        print("- If Claude Code is open, close it and open it again. It's guarded from then on.")
+    if made.script or made.command:
+        print(f"- Your app is guarded on this computer. For one that's online: {ONLINE}")
     for note in made.notes:
         print(f"- {note}")
-    print("\nSee what it does: kavach        Turn it off here: kavach off")
+    print(f"\nSee it work, in 10 seconds: {launch.me()} try")
+    print(f"Turn it off here:           {launch.me()} off")
     return 0
 
 
@@ -501,7 +534,41 @@ def off(args) -> int:
     _save(launch.HOME / "on.json", everything)
     print(f"Kavach is off in {folder.name}. It took its changes out of your files.")
     if was and was.get("claude"):
-        print("Restart Claude Code if it is open.")
+        print("If Claude Code is open, close it and open it again.")
+    if (folder / WORKFLOW).exists():
+        print(f"Your team's files stay: policy.yaml and {WORKFLOW.as_posix()}.")
+    return 0
+
+
+def uninstall(args) -> int:
+    """Everything `on` and `lock` did, taken back everywhere. Removing only the program would
+    leave Claude Code and Cursor waiting for something that never answers."""
+    from .locked import unlock
+
+    places = [Path(name) for name in known()]
+    print("This switches Kavach off everywhere, puts your keys back and stops it.")
+    for folder in places:
+        print(f"  {folder}")
+    if not _agreed("Go ahead?", args.yes):
+        return 2
+    for folder in places:
+        if not folder.is_dir():
+            print(f"{folder} isn't there any more, so nothing was changed in it.")
+            continue
+        for step in (_claude_off, _cursor_off, _script_off):
+            try:
+                step(folder)
+            except SystemExit as problem:  # one odd file must not leave the others switched on
+                print(f"{folder}: {problem}")
+        unlock(launch.HOME, folder)
+    _save(launch.HOME / "on.json", {})
+    launch.stop()
+    if left := still_locked(launch.HOME):
+        print(f"A key that kavach lock moved is still in {launch.HOME / 'locked.json'},")
+        print(f"for: {', '.join(left)}. In that project's folder, run: {launch.me()} unlock")
+        return 1
+    print("\nNow remove the program: python -m pip uninstall kavach")
+    print(f"Your rules and the log are still in {launch.HOME}. Delete that folder if you like.")
     return 0
 
 

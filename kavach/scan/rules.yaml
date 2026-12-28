@@ -1,6 +1,6 @@
 # What the project scanner looks for. "check" names the clause to cite in frameworks.yaml.
 KV-SCAN-01:
-  title: Model is not in the approved registry
+  title: This model isn't on your approved list
   check: model
   severity: high
   why: An unapproved model can receive customer data that nobody agreed to share with it.
@@ -12,11 +12,11 @@ KV-SCAN-02:
   why: Anyone who can read the repository can use the key, and it stays in the Git history.
   fix: Revoke the key, then read a new one from the environment or a secret manager.
 KV-SCAN-03:
-  title: Model call goes around the gateway
+  title: This AI call isn't behind Kavach
   check: gateway
   severity: medium
-  why: Runtime checks and the audit log only cover calls that pass through the gateway.
-  fix: Set base_url on the client, or OPENAI_BASE_URL for the project, to the Kavach address.
+  why: Kavach can only guard calls that go through it.
+  fix: Run kavach on in this project. For an app that is online, set OPENAI_BASE_URL to the address of your Kavach.
 KV-SCAN-04:
   title: No limit on output tokens
   check: limits
@@ -60,7 +60,7 @@ KV-SCAN-10:
   why: A real identity number in a file is copied to every clone.
   fix: Remove it from the file and the Git history, and use generated test values.
 KV-SCAN-11:
-  title: No evaluation found
+  title: Nothing tests the AI's answers
   check: evaluation
   severity: high
   why: Nothing shows how often the system is wrong or whether a change made it worse.

@@ -1,5 +1,5 @@
 # Your rules for AI. Commit this file, so that every change to it is reviewed like code.
-# All settings: https://github.com/Tushar-exists/Kavach#your-rules-in-a-file
+# All settings: https://github.com/Tushar-exists/Kavach/blob/main/docs/commands.md
 name: our-rules
 frameworks: [owasp-llm]        # also: eu-ai-act, nist-ai-rmf, iso-42001, dpdp, rbi-free-ai
 

@@ -13,7 +13,8 @@ SETTINGS = "It changes the agent's own settings, which could lead it around Kava
 
 _FILES = re.compile(r"\.kavach\b|\.k\w*[*?\[]|site-packages/kavach\b")
 _CONTROLS = re.compile(
-    r"\bkavach(?:\.exe)? +(?:stop|serve|keys?|unlock|off|up|claude|codex)\b|\bkavach_[a-z]+ *="
+    r"\bkavach(?:\.exe)? +(?:stop|serve|keys?|unlock|off|uninstall|up|claude|codex)\b"
+    r"|\bkavach_[a-z]+ *="
     r"|\b(?:pip[\d.]*(?:\.exe)? (?:un)?install|uv tool|pipx|p?kill|killall|taskkill|stop-process)\b"
     r"[^\n;|&]{0,200}\bkavach\b"
     r"|(?:localhost|127\.0\.0\.1|::1\]):\d+/api/(?:stop|open|enter|decide|undo|rules|record|test|sign|pause)(?![\w-])"

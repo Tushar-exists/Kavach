@@ -25,7 +25,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import bridge, record, spending, testing, undo
+from . import bridge, record, spending, testing, tryout, undo
 from .agents import PAUSED
 from .audit import AuditLog
 from .commands import REASONS
@@ -173,6 +173,15 @@ class App:
             return
         took = round(time.time() - call.since, 1)
         self._note("practice", caught=not call.answer, seconds=took, risk=risk)
+
+    def try_out(self) -> bool | None:
+        """Shows a made-up command to someone who asked how this looks. It can't run anywhere."""
+        _, judged = tryout.shown(self.guard.policy)
+        call = Call("example", "", "Bash", judged.reason, {"command": tryout.COMMAND})
+        self._wait(call, threading.Event())
+        if call.answer is not None:
+            self._note("tried", caught=not call.answer)
+        return call.answer
 
     def _wait(self, call: Call, gone: threading.Event) -> None:
         self.waiting[call.id] = call
@@ -330,6 +339,22 @@ def install(server: FastAPI, app: App) -> None:
         check_origin(request)
         app.open()
         return {"ok": True}
+
+    @router.get("/api/try")
+    def example(request: Request):
+        check_origin(request)
+        made, judged = tryout.shown(app.guard.policy)
+        return {**made, "asks": judged.decision == "ask"}
+
+    @router.post("/api/try")
+    def try_out(request: Request):
+        # Anyone here may ask for the example. Its answer lets nothing through.
+        check_origin(request)
+        if app.paused:
+            raise HTTPException(409, "You stopped everything. Press Start again in the window.")
+        if any(call.agent == "example" for call in list(app.waiting.values())):
+            raise HTTPException(409, "The example is already waiting in your browser.")
+        return {"allowed": app.try_out()}
 
     @router.post("/api/stop")
     async def stop(request: Request):

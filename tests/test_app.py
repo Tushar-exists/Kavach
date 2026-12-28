@@ -331,3 +331,27 @@ def test_nobody_is_tested_who_did_not_ask_for_it(desk, monkeypatch):
     assert desk.waiting()[0]["arguments"] == FORCE
     desk.answer(allow=False)
     turn.join(5)
+
+
+def test_try_shows_the_real_checks_and_lets_nothing_through(desk):
+    made = desk.client.get("/api/try").json()
+    assert "4111" not in made["card"][1] and "<CARD_1>" in made["card"][1]
+    assert "customer list" not in made["page"][1] and "Returns are free." in made["page"][1]
+    assert made["asks"] and desk.sent is None
+    got = []
+    turn = threading.Thread(target=lambda: got.append(desk.client.post("/api/try").json()))
+    turn.start()
+    (call,) = desk.waiting()
+    assert call["agent"] == "example" and call["arguments"] == {"command": made["command"]}
+    assert desk.client.post("/api/try").status_code == 409  # one at a time
+    desk.answer(allow=False)
+    turn.join(5)
+    (event,) = desk.state()["events"]
+    assert got == [{"allowed": False}] and event["action"] == "tried" and event["caught"]
+    assert not desk.state()["agents"] and not desk.app.allowed
+
+
+def test_try_needs_no_answer_when_everything_is_stopped(desk):
+    desk.app.pause(True)
+    assert desk.client.post("/api/try").status_code == 409
+    assert desk.client.get("/api/try", headers={"origin": "https://a.example"}).status_code == 403
