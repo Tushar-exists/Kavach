@@ -3,6 +3,7 @@
 ## 0.6.1
 
 - **Fixed:** on Windows, with Kavach in a virtual environment that isn't active, `npm run dev -- "two words"` didn't start the app.
+- **Fixed:** the copy before a risky step could be missing if git was tidying up at that moment.
 
 ## 0.6.0
 

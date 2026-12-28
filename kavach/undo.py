@@ -33,8 +33,15 @@ def _files(folder: Path) -> list[Path] | None:
             file = Path(place, name)
             if file.is_symlink() or not file.is_file():
                 continue
-            size += file.stat().st_size
-            found.append(file.relative_to(folder))
+            inside = file.relative_to(folder)
+            # Git's locks are gone in a moment. One that came back would stop git from working.
+            if inside.parts[0] == ".git" and name.endswith(".lock"):
+                continue
+            try:
+                size += file.stat().st_size
+            except FileNotFoundError:
+                continue
+            found.append(inside)
             if size > MOST_BYTES or len(found) > MOST_FILES:
                 return None
     return found
@@ -60,10 +67,15 @@ def keep(home: Path, folder: Path, spare: str = "") -> tuple[str, int]:
             return "", 0
         made = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f") + f"-{secrets.token_hex(3)}"
         place = home / "undo" / made
+        count = 0
         for file in files:
             copy = place / "files" / file
             copy.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(folder / file, copy)
+            try:
+                shutil.copy2(folder / file, copy)
+            except FileNotFoundError:  # git tidies up by itself, also while this runs
+                continue
+            count += 1
         # Written last, so half a copy never looks like a whole one.
         told = {"folder": str(folder), "commit": _git(folder, "rev-parse", "HEAD")}
         (place / "copy.json").write_text(json.dumps(told), encoding="utf-8")
@@ -73,7 +85,7 @@ def keep(home: Path, folder: Path, spare: str = "") -> tuple[str, int]:
         if old.name == spare:
             continue
         shutil.rmtree(old, ignore_errors=True)
-    return made, len(files)
+    return made, count
 
 
 def back(home: Path, made: str) -> tuple[int, str, str]:
