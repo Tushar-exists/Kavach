@@ -84,3 +84,21 @@ def test_a_large_project_is_not_copied(shop, tmp_path, monkeypatch):
     monkeypatch.setattr(undo, "MOST_FILES", 1)
     assert undo.keep(tmp_path / "home", shop) == ("", 0)
     assert not (tmp_path / "home").exists()
+
+
+def test_a_file_that_goes_away_meanwhile_does_not_cost_the_copy(shop, tmp_path, monkeypatch):
+    git(shop, "init", "-q")
+    (shop / ".git" / "index.lock").write_text("")
+    (shop / ".git" / "passing").write_text("")
+    copy = undo.shutil.copy2
+
+    def and_git_tidies_up(source, target):
+        if source.name == "passing":
+            source.unlink()
+        return copy(source, target)
+
+    monkeypatch.setattr(undo.shutil, "copy2", and_git_tidies_up)
+    made, count = undo.keep(tmp_path / "home", shop)
+    files = tmp_path / "home" / "undo" / made / "files"
+    assert made and count == sum(p.is_file() for p in files.rglob("*"))
+    assert (files / ".env").is_file() and not (files / ".git" / "index.lock").exists()

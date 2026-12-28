@@ -36,7 +36,7 @@
 ## Start
 
 ```bash
-pip install https://tushar-exists.github.io/Kavach/kavach-0.6.0-py3-none-any.whl
+pip install https://tushar-exists.github.io/Kavach/kavach-0.6.1-py3-none-any.whl
 kavach on          # in your project's folder
 ```
 
@@ -54,7 +54,7 @@ kavach on          # in your project's folder
 ```text
 Protect this project with Kavach, an open source safety switch for AI: https://github.com/Tushar-exists/Kavach
 
-1. Install it: pip install https://tushar-exists.github.io/Kavach/kavach-0.6.0-py3-none-any.whl
+1. Install it: pip install https://tushar-exists.github.io/Kavach/kavach-0.6.1-py3-none-any.whl
    It needs Python 3.11 or newer.
 2. In this project's folder, run: python -m kavach on --yes
    Tell me what it says it guards now.

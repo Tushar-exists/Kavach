@@ -260,7 +260,9 @@ def _python() -> str:
             asked = [program, "-c", "import kavach"]
             if subprocess.run(asked, capture_output=True, cwd=Path.home()).returncode == 0:
                 return name
-    return f'"{sys.executable}"'.replace("\\", "/")
+    # Windows takes the quotes off a line that starts with one, and then can't find the program.
+    call = "call " if os.name == "nt" else ""
+    return f'{call}"{sys.executable}"'.replace("\\", "/")
 
 
 def _scripts(folder: Path) -> dict[str, str]:
