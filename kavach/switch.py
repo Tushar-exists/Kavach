@@ -23,6 +23,8 @@ from .locked import loose
 from .scan import browser, read_project
 
 SETTINGS = Path(".claude/settings.local.json")
+CURSOR = Path(".cursor/hooks.json")
+ASK = "kavach/cursor.py"
 WORKFLOW = Path(".github/workflows/kavach.yml")
 UP = "-m kavach up"
 SPARE = ":unguarded"
@@ -62,7 +64,7 @@ def remembered(folder: Path) -> list[str]:
 
 
 def _ours(address: object) -> bool:
-    return isinstance(address, str) and address.rstrip("/") == launch.ADDRESS
+    return isinstance(address, str) and launch.ours(address)
 
 
 def _hook() -> dict:
@@ -93,6 +95,16 @@ def claude_is_on(folder: Path) -> bool:
     return isinstance(env, dict) and _ours(env.get("ANTHROPIC_BASE_URL"))
 
 
+def _claude_goes_to(folder: Path) -> str:
+    """Where someone already sends Claude Code, such as their company's own proxy."""
+    places = [folder / SETTINGS, folder / ".claude/settings.json"]
+    places.append(Path.home() / ".claude/settings.json")
+    found = [_load(place).get("env") for place in places]
+    found.append(dict(os.environ))
+    addresses = [env.get("ANTHROPIC_BASE_URL") for env in found if isinstance(env, dict)]
+    return next((str(a) for a in addresses if a), "")
+
+
 def _claude_on(folder: Path) -> None:
     _claude_off(folder)
     settings = _load(folder / SETTINGS)
@@ -108,13 +120,17 @@ def _claude_on(folder: Path) -> None:
     hooks["SessionStart"] = [*hooks.get("SessionStart", []), {"hooks": [_hook()]}]
     settings["hooks"] = hooks
     _save(folder / SETTINGS, settings)
-    # The file is about this computer, so it shouldn't reach anybody else's.
+    _keep_here(folder, SETTINGS)
+
+
+def _keep_here(folder: Path, file: Path) -> None:
+    """The file is about this computer, so it shouldn't reach anybody else's."""
     exclude = folder / ".git/info/exclude"
     if exclude.parent.is_dir():
         listed = exclude.read_text("utf-8") if exclude.exists() else ""
-        if SETTINGS.as_posix() not in listed:
+        if file.as_posix() not in listed.splitlines():
             end = "" if not listed or listed.endswith("\n") else "\n"
-            exclude.write_text(f"{listed}{end}{SETTINGS.as_posix()}\n", encoding="utf-8")
+            exclude.write_text(f"{listed}{end}{file.as_posix()}\n", encoding="utf-8")
 
 
 def _claude_off(folder: Path) -> bool:
@@ -134,12 +150,103 @@ def _claude_off(folder: Path) -> bool:
         env["ANTHROPIC_CUSTOM_HEADERS"] = "\n".join(own)
     settings["hooks"] = _without_hook(settings.get("hooks", {}))
     settings = {k: value for k, value in settings.items() if value or k not in ("env", "hooks")}
-    if settings:
-        _save(file, settings)
-    else:
-        file.unlink()
-        with contextlib.suppress(OSError):  # only when nothing else is in there
-            file.parent.rmdir()
+    _save_or_remove(file, settings)
+    return True
+
+
+def _save_or_remove(file: Path, found: dict) -> None:
+    if found:
+        _save(file, found)
+        return
+    file.unlink()
+    with contextlib.suppress(OSError):  # only when nothing else is in there
+        file.parent.rmdir()
+
+
+# Cursor
+
+
+def _cursors() -> list[int]:
+    """The main version of each Cursor on this computer. 0 is one that doesn't say."""
+    places = [
+        Path("/Applications/Cursor.app/Contents/Resources/app"),
+        Path.home() / "Applications/Cursor.app/Contents/Resources/app",
+        Path("/usr/share/cursor/resources/app"),
+        Path("/opt/Cursor/resources/app"),
+    ]
+    for name in ("LOCALAPPDATA", "ProgramFiles"):
+        if base := os.environ.get(name):
+            inner = "Programs/cursor" if name == "LOCALAPPDATA" else "cursor"
+            places.append(Path(base) / inner / "resources/app")
+    found = []
+    if program := shutil.which("cursor"):
+        places.append(Path(program).resolve().parent.parent)
+    for place in {p for p in places if p.is_dir()}:
+        major = re.match(r"\d+", str(_load(place / "package.json").get("version", "")))
+        found.append(int(major[0]) if major else 0)
+    return found or ([0] if program else [])
+
+
+def _asks() -> dict:
+    # PowerShell only starts a quoted program after an &.
+    call = "& " if os.name == "nt" else ""
+    python, asks = sys.executable, Path(__file__).with_name("cursor.py")
+    # -I and -S skip what this small file doesn't need, so each step waits less.
+    command = f'{call}"{python}" -I -S "{asks}"'.replace("\\", "/")
+    return {"command": command, "timeout": 290, "failClosed": True}
+
+
+def _steps(versions: list[int]) -> dict[str, dict]:
+    """The moments Cursor asks at. An older Cursor drops the whole file for one it doesn't know."""
+    steps = {n: _asks() for n in ("beforeShellExecution", "beforeMCPExecution", "beforeReadFile")}
+    if versions and min(versions) >= 3:
+        edits = "Write|StrReplace|EditNotebook|ApplyPatch|Delete"
+        steps["preToolUse"] = {**_asks(), "matcher": f"^({edits})$"}
+        steps["postToolUse"] = {**_asks(), "matcher": "^MCP:", "failClosed": False}
+    return steps
+
+
+def _without_asking(hooks: dict) -> dict:
+    left = {
+        name: [h for h in listed if ASK not in str(h.get("command", ""))]
+        for name, listed in hooks.items()
+    }
+    return {name: listed for name, listed in left.items() if listed}
+
+
+def _cursor_readable(folder: Path) -> bool:
+    file = folder / CURSOR
+    if not file.exists():
+        return True
+    hooks = _load(file).get("hooks")
+    return isinstance(hooks, dict) and all(
+        isinstance(listed, list) and all(isinstance(h, dict) for h in listed)
+        for listed in hooks.values()
+    )
+
+
+def cursor_is_on(folder: Path) -> bool:
+    if not _cursor_readable(folder):
+        return False
+    hooks = _load(folder / CURSOR).get("hooks", {})
+    return any(ASK in str(h.get("command", "")) for h in hooks.get("beforeShellExecution", []))
+
+
+def _cursor_on(folder: Path) -> None:
+    before = _load(folder / CURSOR)
+    hooks = _without_asking(before.get("hooks", {}))
+    for name, ours in _steps(_cursors()).items():
+        hooks[name] = [ours, *hooks.get(name, [])]  # the old Cursor stops at the first answer
+    _save(folder / CURSOR, {"version": 1, **before, "hooks": hooks})
+    _keep_here(folder, CURSOR)
+
+
+def _cursor_off(folder: Path) -> bool:
+    if not cursor_is_on(folder):
+        return False
+    before = _load(folder / CURSOR)
+    hooks = _without_asking(before["hooks"])
+    _save_or_remove(folder / CURSOR, {**before, "hooks": hooks} if hooks else {})
     return True
 
 
@@ -245,6 +352,7 @@ class Plan:
 
     folder: Path
     claude: bool = False
+    cursor: bool = False
     script: str = ""
     command: list[str] = field(default_factory=list)
     team: bool = False
@@ -252,7 +360,7 @@ class Plan:
 
     @property
     def empty(self) -> bool:
-        return not (self.claude or self.script or self.command or self.team)
+        return not (self.claude or self.cursor or self.script or self.command or self.team)
 
 
 def plan(folder: Path, team: bool = False) -> Plan:
@@ -261,13 +369,25 @@ def plan(folder: Path, team: bool = False) -> Plan:
     made = Plan(folder, team=team)
     if shutil.which("claude"):
         fine = _readable(folder / SETTINGS)
-        address = _load(folder / SETTINGS).get("env", {}).get("ANTHROPIC_BASE_URL") if fine else ""
+        address = _claude_goes_to(folder) if fine else ""
         if not fine:
             made.notes.append(f"Kavach can't read {SETTINGS.as_posix()}, so it left it alone.")
         elif address and not _ours(address):
-            made.notes.append(f"{SETTINGS.as_posix()} already sends Claude Code somewhere else.")
+            made.notes.append(
+                f"Claude Code already goes through {address}, so Kavach left it alone. To use "
+                "both, start it with: kavach claude"
+            )
         else:
             made.claude = True
+    if versions := _cursors():
+        if _cursor_readable(folder):
+            made.cursor = True
+            if min(versions) < 3:
+                made.notes.append(
+                    "You have an old Cursor. From version 3 on, Kavach also sees its edits."
+                )
+        else:
+            made.notes.append(f"Kavach can't read {CURSOR.as_posix()}, so it left it alone.")
     if shutil.which("codex"):
         made.notes.append("Codex has no such setting for a folder. Start it with: kavach codex")
     files = read_project(folder)
@@ -278,6 +398,8 @@ def plan(folder: Path, team: bool = False) -> Plan:
             made.command = launch._usual_command(folder) or _starter(folder)
         if not made.script and not made.command:
             made.notes.append("To guard your app, put kavach run before what starts it.")
+    else:
+        made.notes.append("Kavach saw no AI app here. If there is one, start it with: kavach run")
     for path, (_, line, detail) in list(browser.check(files))[:3]:
         made.notes.append(f"Fix this first. {path}:{line}: {detail}. Kavach can't guard that.")
     if keys := loose(folder):
@@ -289,6 +411,8 @@ def _tell(made: Plan) -> None:
     rows = []
     if made.claude:
         rows.append(("Claude Code", "guarded here, also when you just type claude"))
+    if made.cursor:
+        rows.append(("Cursor", "asks Kavach before it runs, opens or changes something risky"))
     if made.script:
         rows.append(("Your app", f"guarded when you type {_runner(made.folder)} run {made.script}"))
     if made.command:
@@ -332,7 +456,7 @@ def on(args) -> int:
         return 1
     made = plan(folder, args.team)
     if made.empty:
-        print(f"Kavach found no Claude Code and no AI app in {folder}.")
+        print(f"Kavach found no Claude Code, no Cursor and no AI app in {folder}.")
         for note in made.notes:
             print(f"- {note}")
         print("Go to your project's folder first, then run: kavach on")
@@ -342,12 +466,19 @@ def on(args) -> int:
         return 2
     if made.claude:
         _claude_on(folder)
+    if made.cursor:
+        _cursor_on(folder)
     if made.script and not app_is_on(folder):
         _script_on(folder)
     if made.team:
         _team(folder)
     everything = known()
-    saved = {"claude": made.claude, "script": made.script, "command": made.command}
+    saved = {
+        "claude": made.claude,
+        "cursor": made.cursor,
+        "script": made.script,
+        "command": made.command,
+    }
     everything[str(folder)] = saved
     _save(launch.HOME / "on.json", everything)
     print("Kavach is on. It starts by itself from now on, and asks you in your browser.")
@@ -361,7 +492,7 @@ def off(args) -> int:
     folder = Path(args.path).resolve()
     everything = known()
     was = everything.pop(str(folder), None)
-    done = [_claude_off(folder), _script_off(folder)]
+    done = [_claude_off(folder), _cursor_off(folder), _script_off(folder)]
     if was is None and not any(done):
         print(f"Kavach isn't on in {folder.name}.")
         return 0
@@ -379,8 +510,11 @@ def projects(home: Path | None = None) -> list[dict]:
         folder = Path(name)
         if folder.is_dir():
             claude, app = claude_is_on(folder), bool(was.get("script") or was.get("command"))
-            safe = (claude or not was.get("claude")) and (not app or app_is_on(folder))
-            found.append({"folder": name, "claude": claude, "app": app, "whole": safe})
+            cursor = cursor_is_on(folder)
+            safe = (claude or not was.get("claude")) and (cursor or not was.get("cursor"))
+            safe = safe and (not app or app_is_on(folder))
+            on = {"claude": claude, "cursor": cursor, "app": app}
+            found.append({"folder": name, **on, "whole": safe})
     return found
 
 
@@ -389,9 +523,8 @@ def status(args) -> int:
     if not listed:
         print("Kavach isn't on anywhere yet. In your project's folder, run: kavach on")
     for one in listed:
-        guards = [
-            name for name, on in (("Claude Code", one["claude"]), ("your app", one["app"])) if on
-        ]
+        names = {"claude": "Claude Code", "cursor": "Cursor", "app": "your app"}
+        guards = [name for key, name in names.items() if one[key]]
         state = f"on, guards {' and '.join(guards)}"
         if not one["whole"]:
             state = "something was changed there, so it isn't fully guarded. Run kavach on again"

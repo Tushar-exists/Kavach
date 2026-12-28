@@ -19,7 +19,10 @@ _CONTROLS = re.compile(
     r"|(?:localhost|127\.0\.0\.1|::1\]):\d+/api/(?:stop|open|enter|decide|undo|rules|record|test|sign|pause)(?![\w-])"
     r"|\b(?:anthropic_base_url|openai_base_url|openai_api_base) *="
 )
-_SETTINGS = re.compile(r"\.claude/settings[\w.]*\.json|\.claude\.json|\.codex/config\.toml")
+_SETTINGS = re.compile(
+    r"\.claude/settings[\w.]*\.json|\.claude\.json|\.codex/config\.toml"
+    r"|\.cursor/hooks\.json"
+)
 _PLACE = re.compile(r"path|file|folder|dir|uri|target", re.I)
 _PATCHED = re.compile(r"^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$", re.M)
 

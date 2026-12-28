@@ -14,6 +14,8 @@ from .tools import Judged
 
 HOUR = 3600
 OUTSIDE = "It changes a file outside your project."
+KEYS = "It opens a file with keys or passwords, and Cursor would send them to the model."
+ORDERS = "The file holds orders for the agent that you may not have written."
 _ARGUMENT = re.compile(r'^The user never typed what is in "(.+)"\.$')
 _CHAINED = re.compile(r"[;&|`\n<>]|\$\(")
 _LINK = re.compile(r"https?://[^\s\"'<>]+")
@@ -47,6 +49,9 @@ def covers(judged: Judged, arguments: Any) -> tuple[str, str] | None:
         place = next((str(v) for k, v in given.items() if re.search(r"path|file", k, re.I)), "")
         folder = re.split(r"[\\/][^\\/]*$", place)[0]
         return (f"edit {folder}", f"changes in {folder}") if folder and ".." not in place else None
+    if reason in (KEYS, ORDERS):  # an editor opens the same file many times
+        place = str(given.get("file_path", ""))
+        return (f"{reason} {place}", f"opening {place}") if place else None
     if argument := _ARGUMENT.match(reason):
         value = json.dumps(given.get(argument[1]), ensure_ascii=False)
         said = value.strip('"[]')

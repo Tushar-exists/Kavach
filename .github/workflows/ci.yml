@@ -23,6 +23,35 @@ jobs:
           path: synapse
       - name: The console shows current results
         run: python web/export.py && git diff --exit-code web/src
+  computers:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+        python: ["3.11", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install -e .[dev]
+      - run: pytest -q
+      - name: Switch it on for a real app, use it and switch it off
+        run: python tests/journey.py
+  online:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: docker build -t kavach .
+      - name: The server an app uses once it is online
+        run: python tests/online.py
   agents:
     runs-on: ubuntu-latest
     steps:

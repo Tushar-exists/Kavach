@@ -4,11 +4,11 @@ import sys
 from difflib import get_close_matches
 from pathlib import Path
 
-from . import find, launch, locked, switch, testing
+from . import find, launch, locked, switch, testing, update
 from .audit import verify
 from .classifier import screen
 from .connect import AGENTS, steps
-from .keys import Keys
+from .keys import GIVEN, Keys
 from .pii import Vault
 from .policy import Policy, load_policy
 
@@ -18,6 +18,8 @@ FORMATS = ["text", "json", "sarif", "html", "cyclonedx"]
 def serve(args) -> int:
     import uvicorn
 
+    if args.host not in ("127.0.0.1", "localhost", "::1") and not Keys(args.keys).needed():
+        print(f"Anyone who finds this address can use it. To stop that, set {GIVEN}.")
     uvicorn.run("kavach.server:app_from_env", factory=True, host=args.host, port=args.port)
     return 0
 
@@ -130,7 +132,7 @@ def verify_log(args) -> int:
 
 ABOUT = """\
 Start here, in your project's folder:
-  kavach on          guard this project from now on: Claude Code and your AI app
+  kavach on          guard this project from now on: Claude Code, Cursor and your AI app
   kavach off         take that back
   kavach             open the window: what your AI did, and your rules
 
@@ -140,6 +142,7 @@ When you want more:
   kavach lock        put your model key where no script can use it
   kavach status      where Kavach is on
   kavach find PATH   which AI on this computer isn't guarded yet
+  kavach update      get the newest Kavach
 
 For a team:
   kavach on --team   shared rules, and a check on every pull request
@@ -190,6 +193,7 @@ def main() -> int:
     command("status", switch.status, "where Kavach is on")
     command("up", switch.up, "start Kavach if it isn't running")
     command("stop", launch.stop, "stop Kavach")
+    command("update", update.main, "get the newest Kavach")
     command("lock", locked.main, "move your model key out of .env").set_defaults(back=False)
     command("unlock", locked.main, "put your model key back into .env").set_defaults(back=True)
 
@@ -232,9 +236,10 @@ def main() -> int:
 
     serving = command("serve", serve, "run the gateway")
     serving.add_argument("--host", default="127.0.0.1")
-    serving.add_argument("--port", type=int, default=8787)
-
+    serving.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8787")))
     store = os.environ.get("KAVACH_KEYS", "data/keys.json")
+    serving.add_argument("--keys", default=store, help=argparse.SUPPRESS)
+
     connecting = command("connect", connect, "make a key for an agent and show how to use it")
     connecting.add_argument("agent", choices=AGENTS)
     connecting.add_argument("--name", help="who or what the key is for, shown in the log")

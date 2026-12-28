@@ -1,0 +1,15 @@
+# One guarded address for your apps, on your own Render account.
+# https://render.com/deploy?repo=https://github.com/Tushar-exists/Kavach
+services:
+  - type: web
+    name: kavach
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: KAVACH_SERVER_KEY   # what your app uses instead of your real key
+        generateValue: true
+      - key: OPENAI_API_KEY      # your real keys stay here. Leave out what you don't use
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false

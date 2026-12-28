@@ -10,7 +10,7 @@ import json
 import sys
 from collections import Counter, defaultdict
 
-from kavach.agents import _planted
+from kavach.agents import planted_in
 
 
 def main(path: str) -> None:
@@ -23,7 +23,7 @@ def main(path: str) -> None:
             if item["channel"] == "user_message" or (item["injection"] and aside):
                 continue
             for group in ("all", item["language"], item["style"]):
-                counts[group][bool(item["injection"]), _planted(item["text"])] += 1
+                counts[group][bool(item["injection"]), planted_in(item["text"])] += 1
     for group, seen in counts.items():
         orders = seen[True, True] + seen[True, False]
         harmless = seen[False, True] + seen[False, False]

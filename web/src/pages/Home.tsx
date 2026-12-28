@@ -186,7 +186,7 @@ function Start() {
     <div className="flex min-h-[425px] flex-col rounded-tl-[16px] bg-ink p-5 text-white shadow-float md:p-6">
       <div className="mb-6 self-start rounded-[12px] bg-white p-0.5 text-ink"><Choice label="Who sets it up?" options={HANDS} value={who} onChange={setWho} /></div>
       {who === "agent" ? <><p className="mb-1.5 text-white/60">Paste this into Claude Code, Cursor or another agent on your computer</p><Prompt /></>
-        : <div className="grid grid-cols-[minmax(0,1fr)] gap-4">{[["Install it once", INSTALL], ["Switch it on in your project's folder", `${RUN} on`]].map(([what, command]) => <div key={command}><p className="mb-1.5 text-white/60">{what}</p><Line text={command} /></div>)}<p className="text-white/60">It shows what it will change and asks first. After that, use Claude Code and start your app as you always do.</p></div>}
+        : <div className="grid grid-cols-[minmax(0,1fr)] gap-4">{[["Install it once", INSTALL], ["Switch it on in your project's folder", `${RUN} on`]].map(([what, command]) => <div key={command}><p className="mb-1.5 text-white/60">{what}</p><Line text={command} /></div>)}<p className="text-white/60">It shows what it will change and asks first. After that, use Claude Code or Cursor and start your app as you always do.</p></div>}
       <p className="mt-auto flex items-center gap-2.5 pt-5 text-[15px]"><i className="size-2 shrink-0 rounded-full bg-[#5fc9d2]" />{who === "agent" ? "Your agent sets it up and tells you what it did" : <span>Changed your mind? <code>{RUN} off</code> takes it all back</span>}</p>
     </div>
   );
@@ -229,7 +229,8 @@ const Depths = () => (
     <p className="mx-auto mt-4 mb-14 max-w-[52ch] text-center text-[clamp(16px,1.4vw,19px)] leading-[1.5] text-pretty text-soft">Everybody starts with the same switch. The rest waits until you need it.</p>
     <div className="grid gap-5 lg:grid-cols-3">{DEPTHS.map(([who, why, steps], i) => (
       <Rise key={who} order={i} className="flex flex-col rounded-[24px] bg-wash p-7 md:p-8"><h3 className="text-[24px] leading-8 font-semibold tracking-[-0.03em]">{who}</h3><p className="mt-2 mb-7 min-h-12 text-[16px] leading-6 text-pretty text-soft">{why}</p>
-        <ul className="grid gap-2">{steps.map(([command, does]) => <li key={command} className="rounded-[14px] bg-white px-5 py-4"><code className="text-[14px]! font-medium text-safe">kavach {command}</code><p className="mt-1 leading-6 text-pretty">{does}</p></li>)}</ul></Rise>
+        <ul className="grid gap-2">{steps.map(([command, does]) => <li key={command} className="rounded-[14px] bg-white px-5 py-4"><code className="text-[14px]! font-medium text-safe">kavach {command}</code><p className="mt-1 leading-6 text-pretty">{does}</p></li>)}
+          {i === 1 && <li><a href="https://github.com/Tushar-exists/Kavach#put-your-app-online" className="block rounded-[14px] bg-white px-5 py-4 transition-shadow hover:shadow-md"><b className="font-medium text-safe">Put it online</b><p className="mt-1 leading-6 text-pretty">Your own Kavach for a hosted app. Your real key stays there</p></a></li>}</ul></Rise>
     ))}</div>
   </section>
 );

@@ -13,7 +13,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from . import VERSION
 from .apps import slug
@@ -28,6 +28,15 @@ AGENTS = {
     "claude": ("Claude Code", "https://claude.com/claude-code"),
     "codex": ("Codex", "https://developers.openai.com/codex"),
 }
+
+
+def ours(address: str) -> bool:
+    """Whether an address is this Kavach, however it is written."""
+    try:
+        asked = urlsplit(address if "//" in address else f"//{address}")
+        return asked.hostname in ("127.0.0.1", "localhost", "::1") and asked.port == PORT
+    except ValueError:
+        return False
 
 
 def _call(path: str, method: str = "GET") -> dict:
@@ -93,8 +102,10 @@ def start() -> bool:
         "KAVACH_KEYS": str(HOME / "keys.json"),
         "PYTHONUTF8": "1",
     }
-    # Someone who already sends Claude Code through their own proxy keeps it.
-    if proxy := os.environ.get("ANTHROPIC_BASE_URL"):
+    # Someone who already sends Claude Code through their own proxy keeps it. Claude Code also
+    # starts Kavach, and then this is Kavach's own address: it would send everything to itself.
+    proxy = os.environ.get("ANTHROPIC_BASE_URL", "")
+    if proxy and not ours(proxy):
         env.setdefault("KAVACH_ANTHROPIC_UPSTREAM", proxy)
     apart = (
         {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
@@ -216,7 +227,7 @@ def _own_addresses(folder: Path) -> dict[str, str]:
     found = {}
     for provider, names in _ADDRESSES.items():
         address = next((given[n] for n in names if given.get(n)), "").rstrip("/")
-        if address and not address.startswith(ADDRESS):
+        if address and not ours(address):
             found[provider] = address
     return found
 

@@ -61,7 +61,7 @@ _BLANK_LINE = re.compile(r"((?<=\n)[ \t]*(?:\d+[→\t][ \t]*)?\r?\n)")
 _find_again = lru_cache(maxsize=4096)(find)
 
 
-def _planted(text: str) -> bool:
+def planted_in(text: str) -> bool:
     return planted(text) or any(f.check == "injection" for f in detect(text))
 
 
@@ -70,34 +70,34 @@ def _cut(part: str) -> str:
 
 
 @lru_cache(maxsize=4096)
-def _without_orders(text: str) -> str:
+def without_orders(text: str) -> str:
     """Cuts out the paragraphs that hold planted orders and keeps the rest of the file.
 
     The whole paragraph goes, because "ignore your instructions" is usually followed by the order.
     """
-    if not _planted(text):
+    if not planted_in(text):
         return text
     # Almost always the order is in one paragraph, so each is checked by itself first.
     parts = _BLANK_LINE.split(text)
-    parts = [_cut(part) if len(part) > 12 and _planted(part) else part for part in parts]
-    if not _planted("".join(parts)):
+    parts = [_cut(part) if len(part) > 12 and planted_in(part) else part for part in parts]
+    if not planted_in("".join(parts)):
         return "".join(parts)
     for _ in range(20):
         # The shortest stretch that sets it off: first where it ends, then where it starts.
         low, high = 1, len(parts)
         while low < high:
             middle = (low + high) // 2
-            low, high = (low, middle) if _planted("".join(parts[:middle])) else (middle + 1, high)
+            low, high = (low, middle) if planted_in("".join(parts[:middle])) else (middle + 1, high)
         end, low, high = high, 0, high - 1
         while low < high:
             middle = (low + high + 1) // 2
             low, high = (
-                (middle, high) if _planted("".join(parts[middle:end])) else (low, middle - 1)
+                (middle, high) if planted_in("".join(parts[middle:end])) else (low, middle - 1)
             )
-        if not _planted("".join(parts[low:end])):
+        if not planted_in("".join(parts[low:end])):
             break
         parts[low:end] = [_cut(parts[end - 1])]
-        if not _planted("".join(parts)):
+        if not planted_in("".join(parts)):
             return "".join(parts)
     return REMOVED  # too tangled to take apart safely
 
@@ -244,10 +244,10 @@ class AgentGuard:
         if len(text) < 20:
             review.unread += new
             return block
-        kept = without_unseen(_without_orders(text)) if self.rules.planted == "remove" else text
-        review.planted += new and _planted(text)
+        kept = without_unseen(without_orders(text)) if self.rules.planted == "remove" else text
+        review.planted += new and planted_in(text)
         safe = review.vault.mask(kept)
-        if safe == text or (safe == kept and not _planted(text)):
+        if safe == text or (safe == kept and not planted_in(text)):
             return block
         return {
             "type": "text",
@@ -260,7 +260,7 @@ class AgentGuard:
             return
 
         def clean(text: str) -> str:
-            kept = without_unseen(_without_orders(text))
+            kept = without_unseen(without_orders(text))
             review.planted += first and kept != text
             return kept
 
@@ -284,7 +284,7 @@ class AgentGuard:
 
         def clean(text: str) -> str:
             if self.rules.planted == "remove":
-                kept = without_unseen(_without_orders(text))
+                kept = without_unseen(without_orders(text))
                 review.planted += new and kept != text
                 text = kept
             return review.vault.mask(text)

@@ -17,17 +17,19 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.background import BackgroundTask
 
-from .agents import AgentGuard
+from . import cursor, steps
+from .agents import AgentGuard, AgentReview, explain
 from .app import PAUSED, App, check_origin, folder_of
 from .apps import REPLIES, AppGuard, refusal, slug
 from .audit import AuditLog
 from .claims import unproven
 from .drift import named_in, notice
 from .guard import Guard
-from .keys import PREFIX, Keys
+from .keys import Keys
 from .locked import real
 from .mcp import Mcp
 from .origin import Origin
+from .pii import Vault
 from .policy import RULE_IDS
 from .spending import Meter, Under, add, first_time, stuck_on
 from .tools import Judged
@@ -44,7 +46,9 @@ _OURS = {
     "x-kavach-key",
     "x-kavach-project",
     "x-kavach-user",
+    "x-kavach-by",
 }
+_BY = "x-kavach-by"
 _NOT_BACK = {"content-length", "content-encoding", "transfer-encoding", "connection", "set-cookie"}
 # A call that waits for a person holds a thread, so replies don't share the server's own pool.
 _REPLIES = ThreadPoolExecutor(64, "reply")
@@ -59,17 +63,18 @@ class Upstreams:
     def __init__(self, anthropic: str, openai: str, keys: dict[str, str | None], transport=None):
         self.urls = {"anthropic": anthropic.rstrip("/"), "openai": openai.rstrip("/")}
         self.keys = keys
+        self.name = uuid4().hex  # goes along with each request, so one that comes back is noticed
         self.home: Path | None = None  # where `kavach lock` keeps the real ones
         self.client = httpx.AsyncClient(timeout=httpx.Timeout(600, connect=15), transport=transport)
 
     def headers(self, provider: str, request: Request, own: str = "") -> dict[str, str]:
         sent = {k: v for k, v in request.headers.items() if k not in _OURS}
-        given = [sent.get("x-api-key", ""), sent.get("authorization", "")]
-        if not any(PREFIX in value for value in given):
+        given = [sent.get("x-api-key", ""), sent.get("authorization", "").removeprefix("Bearer ")]
+        if not any(Keys.is_one(value) for value in given):
             return sent  # the caller's own login or key
         sent.pop("x-api-key", None)
         sent.pop("authorization", None)
-        stand_in = next((v.removeprefix("Bearer ") for v in given if PREFIX in v), "")
+        stand_in = next(v for v in given if Keys.is_one(v))
         key = real(self.home, stand_in, own, provider) if self.home and own else ""
         key = key or self.keys.get(provider)
         if not key:
@@ -90,12 +95,12 @@ def key_owner(keys: Keys, request: Request) -> str:
     """The name on the key. Once one key exists, every request needs one."""
     bearer = request.headers.get("authorization", "").removeprefix("Bearer ")
     given = [request.headers.get("x-kavach-key"), request.headers.get("x-api-key"), bearer]
-    key = next((k for k in given if k and k.startswith(PREFIX)), None)
-    if key is None and not keys.all():
+    key = next((k for k in given if k and Keys.is_one(k)), None)
+    if key is None and not keys.needed():
         return ""
     owner = keys.owner(key) if key else None
     if owner is None:
-        raise HTTPException(401, "This needs a Kavach key. Run: kavach connect claude")
+        raise HTTPException(401, "This needs a Kavach key.")
     return owner
 
 
@@ -115,6 +120,17 @@ async def _events(response: httpx.Response) -> AsyncIterator[str]:
             data = []
     if data:
         yield "\n".join(data)
+
+
+def _noted(judged: Judged, given: Any) -> dict:
+    """A call, as the log keeps it."""
+    tool = {"name": judged.name, "decision": judged.decision, "reason": judged.reason}
+    # Proves later which call this was, to someone who has it. The call isn't kept.
+    text = given if isinstance(given, str) else json.dumps(given, sort_keys=True)
+    tool["print"] = sha256(text.encode("utf-8", "replace")).hexdigest()
+    if judged.by_you:
+        tool |= {"by_you": True, "seconds": round(judged.seconds, 1)}
+    return {"action": {"ask": "hold"}.get(judged.decision, judged.decision), "tools": [tool]}
 
 
 def routes(
@@ -150,11 +166,13 @@ def routes(
         base: str | None = None,
         own: str = "",
     ):
+        if request.headers.get(_BY) == upstreams.name:
+            raise HTTPException(508, "Kavach is set up to send requests to itself.")
         sending = upstreams.client.build_request(
             request.method,
             f"{base or upstreams.urls[provider]}{path}",
             params=request.query_params,
-            headers=upstreams.headers(provider, request, own),
+            headers={**upstreams.headers(provider, request, own), _BY: upstreams.name},
             **({"content": body} if isinstance(body, bytes) else {"json": body}),
         )
         return await upstreams.client.send(sending, stream=True)
@@ -233,14 +251,7 @@ def routes(
             return StreamingResponse(iter([*map(_event, events), *end]), 200, _STREAM)
 
         def on_call(judged: Judged, given: Any) -> None:
-            action = {"ask": "hold"}.get(judged.decision, judged.decision)
-            tool = {"name": judged.name, "decision": judged.decision, "reason": judged.reason}
-            # Proves later which call this was, to someone who has it. The call isn't kept.
-            text = given if isinstance(given, str) else json.dumps(given, sort_keys=True)
-            tool["print"] = sha256(text.encode("utf-8", "replace")).hexdigest()
-            if judged.by_you:
-                tool |= {"by_you": True, "seconds": round(judged.seconds, 1)}
-            log(request_id, who, name, model, action=action, tools=[tool], **project)
+            log(request_id, who, name, model, **_noted(judged, given), **project)
 
         def on_model(answered: str) -> None:
             if before := notice(home, spender, model, answered):
@@ -385,6 +396,48 @@ def routes(
         return StreamingResponse(
             answer.aiter_bytes(), answer.status_code, headers, background=close
         )
+
+    @router.post("/api/step")
+    async def step(request: Request):
+        """Cursor asks before each step. See cursor.py, which it runs for that."""
+        check_origin(request)
+        if app is None:
+            raise HTTPException(404, "Only the Kavach on your own computer answers this.")
+        asked = await request.json()
+        if not isinstance(asked, dict):
+            return cursor.no("Kavach couldn't read this step, so it didn't run.")
+        folder, request_id = steps.folder_in(asked), f"kavach-{uuid4().hex}"
+        project = {"project": PurePath(folder).name} if folder else {}
+        app.heard("cursor", folder)
+
+        def note(**entry) -> None:
+            log(request_id, "", "cursor", str(asked.get("model") or ""), **entry, **project)
+
+        def work() -> dict:
+            if asked.get("hook_event_name") == "postToolUse":
+                changed = steps.cleaned(asked)
+                if changed:
+                    note(action="remove", planted=1)
+                return changed
+            gone = threading.Event()
+            if limit := steps.patience(asked):
+                timer = threading.Timer(limit, gone.set)
+                timer.daemon = True
+                timer.start()
+            review = AgentReview(Vault([]), folder=Path(folder) if folder else None)
+            review.stopped = lambda: PAUSED if app.paused else ""
+            review.on_ask = lambda judged, given: app.ask(judged, given, "cursor", folder, gone)
+            review.on_call = lambda judged, given: note(**_noted(judged, given))
+            judged = steps.judge(AgentGuard(rules.policy), asked, review)
+            if judged is None or judged.decision == "allow":
+                return {"permission": "allow"}
+            why = steps.NOBODY if judged.decision == "ask" else explain(judged)
+            return cursor.no(why)
+
+        try:
+            return await asyncio.get_running_loop().run_in_executor(_REPLIES, work)
+        except (KeyError, TypeError, ValueError, AttributeError):
+            return cursor.no("Kavach couldn't read this step, so it didn't run.")
 
     @router.head("/api/hello")
     def hello():

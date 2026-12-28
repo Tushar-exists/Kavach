@@ -36,13 +36,14 @@
 ## Start
 
 ```bash
-pip install https://tushar-exists.github.io/Kavach/kavach-0.5.0-py3-none-any.whl
+pip install https://tushar-exists.github.io/Kavach/kavach-0.6.0-py3-none-any.whl
 kavach on          # in your project's folder
 ```
 
 `kavach on` shows what it will change and asks first. After that you work as you always do:
 
 - Type `claude`, or open Claude Code in your editor. It's guarded in this folder.
+- Use Cursor. It asks Kavach before it runs, opens or changes something risky.
 - Start your app with `npm run dev`. A Python app starts with `kavach run`.
 - Kavach starts by itself and opens in your browser when it has a question.
 
@@ -53,7 +54,7 @@ kavach on          # in your project's folder
 ```text
 Protect this project with Kavach, an open source safety switch for AI: https://github.com/Tushar-exists/Kavach
 
-1. Install it: pip install https://tushar-exists.github.io/Kavach/kavach-0.5.0-py3-none-any.whl
+1. Install it: pip install https://tushar-exists.github.io/Kavach/kavach-0.6.0-py3-none-any.whl
    It needs Python 3.11 or newer.
 2. In this project's folder, run: python -m kavach on --yes
    Tell me what it says it guards now.
@@ -99,6 +100,7 @@ It asks before these, however they're written. You can turn each one off, and ad
 | Command | |
 |---|---|
 | `kavach on`, `kavach off` | Guards this project from now on, or takes that back. `kavach status` lists where it's on |
+| `kavach update` | Gets the newest Kavach. It never looks for one by itself |
 | `kavach claude` | Starts Claude Code with Kavach just this once. Anything you add goes to Claude Code, as in `kavach claude --continue` |
 | `kavach codex` | The same for Codex. It needs `OPENAI_API_KEY` |
 | `kavach run npm run dev` | Starts your AI app with Kavach just this once. Use whatever you usually type after `run` |
@@ -134,6 +136,19 @@ While they work, Kavach also:
 
 Everything stays on your computer, in `~/.kavach`. The log says what Kavach did, never what was said or run.
 
+### In Cursor
+
+Cursor talks to its model through its own servers, so Kavach can't hide anything in that conversation. It stands in front of each step instead:
+
+| | |
+|---|---|
+| **Commands and outside tools** | The same questions as above |
+| **Opening a file** | It asks if the file holds keys or passwords, or orders for the agent |
+| **Changing or deleting files** | It asks if they are outside your project, or belong to Kavach. From Cursor 3 on |
+| **What outside tools bring back** | Orders planted in it are cut out. From Cursor 3 on |
+
+If Kavach can't answer, the step doesn't run.
+
 ## Protect an AI app you built
 
 After `kavach on`, your code and your API key stay as they are. From then on:
@@ -149,14 +164,26 @@ After `kavach on`, your code and your API key stay as they are. From then on:
 
 It works with everything that reads `OPENAI_BASE_URL` or `ANTHROPIC_BASE_URL`, as the libraries of both do, and with other providers that speak OpenAI's format. If an address is written in your code, Kavach names the line, because it can't cover that call.
 
-**When you put your app online**, `kavach on` doesn't travel with it: it guards your computer. Choose one of these for the server:
+### Put your app online
 
-- **Your app runs on a server or in a container.** Install Kavach there too, and put `python -m kavach run` in front of what starts the app.
-- **Your app runs on Vercel, Netlify or something like it.** Run Kavach once on a server of your own (`docker build -t kavach . && docker run -p 8787:8787 kavach`), put HTTPS in front of it, and change one setting of your app:
+`kavach on` guards your computer. Once your app is on Vercel, Netlify, Lovable or a server, its AI needs a Kavach that is online too. You get your own, and your real key moves there:
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Tushar-exists/Kavach)
+
+1. Press the button and paste your OpenAI or Anthropic key when it asks.
+2. When it runs, copy its address, and the value of `KAVACH_SERVER_KEY` under Environment.
+3. Where your app is hosted, change two settings and deploy again:
 
 ```bash
-OPENAI_BASE_URL=https://your-kavach.example/app/my-shop/v1
+OPENAI_BASE_URL=https://your-kavach.onrender.com/app/my-shop/v1    # my-shop: any name you like
+OPENAI_API_KEY=the value of KAVACH_SERVER_KEY
 ```
+
+For Anthropic these are `ANTHROPIC_BASE_URL=https://your-kavach.onrender.com/app/my-shop` and `ANTHROPIC_API_KEY`.
+
+If someone steals your app's settings, they don't get your real key, and changing `KAVACH_SERVER_KEY` locks them out. Render's free plan sleeps when nobody uses it, so the first answer can take a minute, and it forgets the log at each restart. A paid plan with a disk on `/app/data` does neither. For your own rules, change `kavach/team.yaml` in a copy of this project.
+
+It is one container, so it runs anywhere: `docker build -t kavach . && docker run -p 8787:8787 -e KAVACH_SERVER_KEY=… -e OPENAI_API_KEY=… kavach`. Put HTTPS in front of it.
 
 **Keep customers apart.** Say in the rules which argument has to be the person who is asking, and tell Kavach who that is, in the `user` field of your request or in the header `x-kavach-user`:
 
@@ -293,6 +320,8 @@ kavach connect app         # makes a key and prints what to set
 `kavach connect claude` and `kavach connect codex` do the same for a team that shares one gateway. A shared gateway has no window, so risky commands are held and nobody is asked.
 
 Without `KAVACH_UPSTREAM` it uses a built-in demo model, so you can try it with no API key.
+
+<a id="your-rules-in-a-file"></a>
 
 <details>
 <summary><b>Your policy</b></summary>
@@ -433,6 +462,7 @@ kavach/
   scan/          reads a project: Python by syntax tree, the rest line by line
   server.py      the gateway for a team or a product
   switch.py      kavach on and off: guards a project from now on
+  cursor.py      what Cursor runs before each step, and steps.py, which judges it
   launch.py      kavach claude and kavach run: starts everything
   app.py         the window: what waits, your answers, your rules
   commands.py    what a shell command would do
@@ -495,12 +525,14 @@ The scanner never runs the code it reads. In the gateway, rules run first becaus
 - What a model wrote is recognised line by line. If it is reworded on the way, it isn't.
 - MCP tools only advise. The gateway is the part that enforces.
 - Your own phrases, size limits and the disclosure line don't apply to coding agents yet.
-- Tested with the real Claude Code against a stand-in model. Codex is tested with simulated requests, not the real app, and it needs an OpenAI API key. The app was tested on Windows only.
+- Tested with the real Claude Code and a real Claude model on Windows: it hid a key, cut out a planted order and held a force push. The tests, and switching it on for a small app, also run on macOS and Linux. Codex is tested with simulated requests, not the real app, and it needs an OpenAI API key.
 
 **`kavach on`**
 
 - It changes two files: `.claude/settings.local.json`, and the `dev` script in `package.json`. People you share `package.json` with need Kavach too, or `npm run dev:unguarded`. It never changes `start`, because hosts run that.
-- It guards Claude Code. Codex has no such setting for a folder, so start it with `kavach codex`. Cursor, Windsurf and Copilot can't be guarded yet.
+- It guards Claude Code and Cursor. Codex has no such setting for a folder, so start it with `kavach codex`. Windsurf and Copilot can't be guarded yet.
+- In Cursor, Kavach was tested by starting its check the way Cursor's code does, not inside Cursor itself. Cursor's own model and its Tab suggestions don't pass through it. An older Cursor waits only 30 seconds, so there you have 20 to answer.
+- If Claude Code already goes through another proxy, `kavach on` leaves it alone.
 - Someone who edits those files by hand can take the guard out. The window then says that something was changed.
 
 **Apps started with `kavach run`**

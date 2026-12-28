@@ -29,7 +29,7 @@ export interface Event {
   previous: string;
 }
 /** A project that is switched on. `whole` is false when someone took a part of the guard out. */
-export interface Guarded { folder: string; claude: boolean; app: boolean; whole: boolean }
+export interface Guarded { folder: string; claude: boolean; cursor: boolean; app: boolean; whole: boolean }
 interface State { version: string; paused: boolean; waiting: Waiting[]; agents: Agent[]; events: Event[]; used: number; projects: Guarded[] }
 /** `locked` is a window Kavach didn't open. `off` is when Kavach isn't running. */
 export type Link = "opening" | "on" | "locked" | "off";
@@ -119,5 +119,5 @@ export function useExample(): Agents {
     setEvents((old) => [{ time: ago(0), agent: "you", model: "", action: on ? "pause" : "resume", previous: `p${Date.now()}` }, ...old]);
   }, []);
   const waiting = !paused && !hidden && CALLS[at] ? [{ ...CALLS[at], id: String(at), since: since.current }] : [];
-  return { waiting, events, agents: [{ agent: "claude-code", folder: FOLDER, seen: Date.now() / 1000 }], link: "on", projects: [{ folder: FOLDER, claude: true, app: true, whole: true }], used: 412_000, paused, answer, pause, undo: async () => {} };
+  return { waiting, events, agents: [{ agent: "claude-code", folder: FOLDER, seen: Date.now() / 1000 }], link: "on", projects: [{ folder: FOLDER, claude: true, cursor: true, app: true, whole: true }], used: 412_000, paused, answer, pause, undo: async () => {} };
 }
