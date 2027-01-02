@@ -17,6 +17,7 @@ from pathlib import Path
 from . import drift
 from .apps import slug
 from .drift import now as _now
+from .files import read_json
 from .policy import FRAMEWORKS, Policy
 from .scan import RULES, Report, output, read_project, scan
 
@@ -72,11 +73,7 @@ QUESTIONS = [
 
 
 def load(folder: Path) -> dict:
-    try:
-        found = json.loads((folder / FILE).read_text("utf-8"))
-    except (OSError, ValueError):
-        found = {}
-    found = found if isinstance(found, dict) else {}
+    found = read_json(folder / FILE)
     parts = {"answers": dict, "test": dict, "signed": dict}
     return {k: found[k] if isinstance(found.get(k), kind) else {} for k, kind in parts.items()}
 

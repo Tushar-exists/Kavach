@@ -4,7 +4,6 @@ Here the person typing is a stranger, unlike in agents.py, where it is your own 
 they type is checked for attacks too, and nobody is there to approve a risky step: it is refused.
 """
 
-import json
 import re
 import time
 from functools import lru_cache
@@ -14,17 +13,15 @@ from .agents import (
     REMOVED,
     AgentGuard,
     AgentReview,
-    MessagesReply,
-    ResponsesReply,
-    Tail,
-    _after_last,
-    _find_again,
+    after_last,
+    find_again,
 )
 from .classifier import screen
 from .guard import REFUSAL
 from .pictures import Pictures
 from .pii import Vault
 from .policy import Policy
+from .replies import ResponsesReply
 from .tools import Judged, Tools, map_strings
 
 _USER_TEXT = ("text", "input_text")
@@ -51,7 +48,7 @@ class AppGuard(AgentGuard):
 
     def _screen(self, items: list[dict], review: AgentReview) -> list[dict]:
         """An attack in the newest message is refused. An older one was, so it's only taken out."""
-        now = _after_last(items, lambda i: i.get("role") == "assistant")
+        now = after_last(items, lambda i: i.get("role") == "assistant")
         out = []
         for n, item in enumerate(items):
             if item.get("role") == "user":
@@ -93,9 +90,9 @@ class AppGuard(AgentGuard):
 
     def _chat(self, body: dict) -> tuple[dict, AgentReview]:
         """OpenAI's Chat Completions format, which most other providers speak too."""
-        review = AgentReview(Vault(self.rules.mask, search=_find_again))
+        review = AgentReview(Vault(self.rules.mask, search=find_again))
         messages = body["messages"]
-        now = _after_last(messages, lambda m: m.get("role") == "assistant")
+        now = after_last(messages, lambda m: m.get("role") == "assistant")
         start, out = None, []
         for n, message in enumerate(messages):
             if n == now:
@@ -121,90 +118,6 @@ class AppGuard(AgentGuard):
 
     def explain(self, judged: Judged) -> str:
         return "I can't do that here."  # a stranger reads this, so it says nothing about the rules
-
-
-class ChatReply:
-    """Checks a reply in the Chat Completions format, whole or piece by piece."""
-
-    def __init__(self, guard: AgentGuard, review: AgentReview):
-        self.guard, self.review = guard, review
-        self.calls: dict[int, dict[int, dict]] = {}  # by choice, then by place in the list
-        self.tails: dict[int, Tail] = {}
-
-    def whole(self, body: dict) -> dict:
-        choices = []
-        for choice in body.get("choices") or []:
-            message = dict(choice.get("message") or {})
-            if isinstance(message.get("content"), str):
-                message["content"] = self.review.show(message["content"])
-            reason = choice.get("finish_reason")
-            if calls := message.pop("tool_calls", None):
-                kept, refused = self._judge(calls)
-                if kept:
-                    message["tool_calls"] = kept
-                else:
-                    reason = "stop"
-                if refused:
-                    message["content"] = "\n\n".join(
-                        filter(None, [message.get("content"), refused])
-                    )
-            choices.append({**choice, "message": message, "finish_reason": reason})
-        return {**body, "choices": choices}
-
-    def feed(self, chunk: dict) -> list[dict]:
-        choices = []
-        for choice in chunk.get("choices") or []:
-            index, delta = choice.get("index", 0), dict(choice.get("delta") or {})
-            tail = self.tails.setdefault(index, Tail(self.review))
-            for piece in delta.pop("tool_calls", None) or []:
-                self._collect(index, piece)
-            if isinstance(delta.get("content"), str):
-                delta["content"] = tail.feed(delta["content"])
-            reason = choice.get("finish_reason")
-            if reason:
-                rest = tail.flush()
-                kept, refused = self._judge(list(self.calls.pop(index, {}).values()))
-                if rest or refused:
-                    delta["content"] = (delta.get("content") or "") + rest + refused
-                if kept:
-                    delta["tool_calls"] = [{**call, "index": i} for i, call in enumerate(kept)]
-                elif refused:
-                    reason = "stop"
-            choices.append({**choice, "delta": delta, "finish_reason": reason})
-        return [{**chunk, "choices": choices}]
-
-    def _collect(self, choice: int, piece: dict) -> None:
-        calls = self.calls.setdefault(choice, {})
-        at = piece.get("index", len(calls))
-        call = calls.setdefault(at, {"type": "function", "function": {"name": "", "arguments": ""}})
-        given = piece.get("function") or {}
-        call["function"]["name"] += given.get("name") or ""
-        call["function"]["arguments"] += given.get("arguments") or ""
-        call.update({k: v for k, v in piece.items() if k not in ("index", "function") and v})
-
-    def _judge(self, calls: list[dict]) -> tuple[list[dict], str]:
-        kept, refused = [], []
-        for n, call in enumerate(calls):
-            inner = call.get("function") or call.get("custom") or {}
-            key = "arguments" if "function" in call else "input"
-            name, given = str(inner.get("name") or ""), inner.get(key) or ""
-            try:
-                arguments = json.loads(given or "{}")
-            except json.JSONDecodeError:
-                arguments = given
-            judged = self.guard.judge(call.get("id") or f"call_{n}", name, arguments, self.review)
-            if judged.decision != "allow":
-                refused.append(self.guard.explain(judged))
-                continue
-            filled = self.guard.fill(name, arguments, judged, self.review)
-            text = filled if isinstance(filled, str) else json.dumps(filled, ensure_ascii=False)
-            kept.append(
-                {**call, "function" if "function" in call else "custom": {**inner, key: text}}
-            )
-        return kept, "\n".join(dict.fromkeys(refused))
-
-
-REPLIES = {"messages": MessagesReply, "responses": ResponsesReply, "chat": ChatReply}
 
 
 def refusal(kind: str, model: str, request_id: str) -> tuple[dict, list[dict]]:

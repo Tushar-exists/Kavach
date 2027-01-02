@@ -3,7 +3,6 @@
 It reads only the names of tools and keys, and it sends nothing anywhere.
 """
 
-import json
 import os
 import re
 import shutil
@@ -11,12 +10,14 @@ from collections.abc import Iterator
 from itertools import islice
 from pathlib import Path
 
+from .files import read_json
 from .launch import HOME
 from .locked import loose
 from .scan import browser, read_project
 from .scan.catalogue import PACKAGES
 from .scan.project import CODE, SKIP
-from .switch import _cursors, projects
+from .switch import projects
+from .switch.cursor import versions
 
 GUARDED = {"claude": "Claude Code", "codex": "Codex"}
 OTHERS = {
@@ -77,10 +78,7 @@ def _servers(home: Path) -> Iterator[tuple[str, str]]:
         ("Windsurf", home / ".codeium/windsurf/mcp_config.json"),
         ("Gemini CLI", home / ".gemini/settings.json"),
     ):
-        try:
-            listed = json.loads(file.read_text("utf-8")).get("mcpServers")
-        except (OSError, ValueError, AttributeError):
-            continue
+        listed = read_json(file).get("mcpServers")
         for name in listed if isinstance(listed, dict) else ():
             if name != "kavach":
                 yield app, str(name)
@@ -102,10 +100,7 @@ def _projects(root: Path, deep: int = 3) -> Iterator[Path]:
 
 def main(args) -> int:
     root = Path(args.path).resolve()
-    try:
-        behind = set(json.loads((HOME / "apps.json").read_text("utf-8")))
-    except (OSError, ValueError):
-        behind = set()
+    behind = read_json(HOME / "apps.json")
     on = {place["folder"] for place in projects() if place["app"] and place["whole"]}
     from .apps import slug
 
@@ -116,7 +111,7 @@ def main(args) -> int:
             if program == "codex":
                 way = "when you start it with: kavach codex"
             print(f"  {name}: Kavach guards it {way}")
-    if _cursors():
+    if versions():
         print("  Cursor: Kavach guards it in the folders where you type: kavach on")
     for program, name in OTHERS.items():
         if shutil.which(program):

@@ -11,6 +11,7 @@ from .connect import AGENTS, steps
 from .keys import GIVEN, Keys
 from .pii import Vault
 from .policy import Policy, load_policy
+from .switch import script
 
 FORMATS = ["text", "json", "sarif", "html", "cyclonedx"]
 
@@ -79,7 +80,7 @@ def scan(args) -> int:
     if not ruled and args.format == "text":  # a first look is about what's wrong in the code
         report.findings = [f for f in report.findings if f not in later]
         if switch.app_is_on(root.resolve()):  # these calls do go through Kavach
-            report.findings = [f for f in report.findings if not switch.covers(f, files)]
+            report.findings = [f for f in report.findings if not script.covers(f, files)]
     if args.packages:
         from .scan.online import known_holes
 

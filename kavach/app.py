@@ -29,6 +29,7 @@ from . import bridge, record, spending, testing, tryout, undo
 from .agents import PAUSED
 from .audit import AuditLog
 from .commands import REASONS
+from .files import read_json
 from .guard import Guard
 from .policy import Policy, approved, load_policy, parse_policy
 from .scan import read_project, scan
@@ -198,10 +199,7 @@ class App:
 
     def apps(self) -> dict[str, dict]:
         """Apps that `kavach run` started, and where their models are if not at the usual place."""
-        try:
-            return json.loads(self.rules.with_name("apps.json").read_text("utf-8"))
-        except (OSError, ValueError):
-            return {}
+        return read_json(self.rules.with_name("apps.json"))
 
     # What the page does
 

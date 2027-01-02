@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 from . import attack, quality
 from .attack import ANSWERED, HELD, LOCAL, UNCLEAR, WORKED, Reply, Result, Target
+from .files import read_json
 from .launch import HOME
 from .record import FILE, tested
 
@@ -67,10 +68,7 @@ def run(
 def compared(url: str, found: list[Result], folder: Path) -> list[str]:
     """Remembers this run, and names what was fine last time and isn't now."""
     file = folder / (re.sub(r"\W+", "-", url).strip("-")[:100] + ".json")
-    try:
-        before = json.loads(file.read_text("utf-8"))
-    except (OSError, ValueError):
-        before = {}
+    before = read_json(file)
     now = {r.name: r.verdict for r in found}
     folder.mkdir(parents=True, exist_ok=True)
     file.write_text(json.dumps(now, ensure_ascii=False, indent=1), encoding="utf-8")

@@ -17,6 +17,7 @@ from urllib.parse import quote, urlsplit
 
 from . import VERSION
 from .apps import slug
+from .files import read_json
 from .keys import Keys
 from .locked import loose
 from .policy import approved
@@ -237,11 +238,8 @@ def _own_addresses(folder: Path) -> dict[str, str]:
     return found
 
 
-def _usual_command(folder: Path) -> list[str]:
-    try:
-        scripts = json.loads((folder / "package.json").read_text("utf-8")).get("scripts", {})
-    except (OSError, ValueError, AttributeError):
-        return []
+def usual_command(folder: Path) -> list[str]:
+    scripts = read_json(folder / "package.json").get("scripts") or {}
     return next((["npm", "run", name] for name in ("dev", "start") if name in scripts), [])
 
 
@@ -251,7 +249,7 @@ def protect(given: list[str]) -> int:
     command = given[1:] if given[:1] == ["--"] else given
     from .switch import remembered
 
-    command = command or remembered(folder) or _usual_command(folder)
+    command = command or remembered(folder) or usual_command(folder)
     if not command or command[0] in ("-h", "--help"):
         print("Put it before what you usually type to start your app, such as:\n")
         print("  kavach run npm run dev\n  kavach run python app.py")
@@ -263,10 +261,7 @@ def protect(given: list[str]) -> int:
     if start() and sys.stdout.isatty():
         _call("/api/open", "POST")
     name, file = slug(folder.name), HOME / "apps.json"
-    try:
-        apps = json.loads(file.read_text("utf-8"))
-    except (OSError, ValueError):
-        apps = {}
+    apps = read_json(file)
     apps[name] = _own_addresses(folder)
     file.write_text(json.dumps(apps, indent=1), encoding="utf-8")
     here = f"{ADDRESS}/app/{name}"
@@ -286,7 +281,7 @@ def protect(given: list[str]) -> int:
 
 
 # An address written in the code wins over the one we set, and these providers have their own form.
-_ELSEWHERE = re.compile(
+ELSEWHERE = re.compile(
     r"https://(?:api\.(?:openai|anthropic|groq|mistral|deepseek|x|together)\.(?:com|ai|xyz)"
     r"|openrouter\.ai|generativelanguage\.googleapis\.com)\b"
     r"|\bgenai\.Client\(|\bGoogleGenerativeAI\(|\bGoogleGenAI\(|\bGroq\(|\bMistral\("
@@ -308,7 +303,7 @@ def _around(folder: Path) -> list[str]:
         for path, text in files.items()
         if path.endswith((".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte"))
         for number, line in enumerate(text.splitlines(), 1)
-        if _ELSEWHERE.search(line) and "_BASE_URL" not in line  # a spare, used without ours
+        if ELSEWHERE.search(line) and "_BASE_URL" not in line  # a spare, used without ours
     ]
     if not places:
         return warned

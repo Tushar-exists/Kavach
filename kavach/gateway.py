@@ -20,7 +20,7 @@ from starlette.background import BackgroundTask
 from . import cursor, steps
 from .agents import AgentGuard, AgentReview, explain
 from .app import PAUSED, App, check_origin, folder_of
-from .apps import REPLIES, AppGuard, refusal, slug
+from .apps import AppGuard, refusal, slug
 from .audit import AuditLog
 from .claims import unproven
 from .drift import named_in, notice
@@ -31,6 +31,7 @@ from .mcp import Mcp
 from .origin import Origin
 from .pii import Vault
 from .policy import RULE_IDS
+from .replies import REPLIES
 from .spending import Meter, Under, add, first_time, stuck_on
 from .tools import Judged
 

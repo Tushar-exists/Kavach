@@ -1,16 +1,50 @@
 """What a shell command would do. It is read as a shell would read it, not searched for words.
 
-It knows Bash and PowerShell. When it can't tell, as in `rm -rf "$DIR"`, it says there is a risk.
+When it can't tell, as in `rm -rf "$DIR"`, it says there is a risk.
 """
 
 import re
 import shlex
-from base64 import b64decode
-from bisect import bisect_left
 from collections.abc import Iterator
-from dataclasses import dataclass, field
 from itertools import pairwise, takewhile
 from typing import Literal
+
+from .shell import (
+    CARRIED_ON,
+    CLOUDS,
+    DATABASES,
+    EVALS,
+    FETCH,
+    FINDERS,
+    KNOWN,
+    LANGUAGES,
+    LOOKUPS,
+    ONLY_COPY,
+    POWERSHELL,
+    READERS,
+    REMOTES,
+    REMOVE,
+    RUNNERS,
+    SHELLS,
+    STORES,
+    TALKERS,
+    Fed,
+    Part,
+    decoded,
+    downloads,
+    fetches,
+    has_flag,
+    name_of,
+    outputs_of,
+    programs_in,
+    result_of,
+    tells,
+    unquoted,
+    unread,
+    wipes_rows,
+    with_values,
+    without_text,
+)
 
 Risk = Literal["delete", "download", "send", "git", "data"]
 REASONS: dict[str, str] = {
@@ -21,8 +55,6 @@ REASONS: dict[str, str] = {
     "data": "It destroys data or running systems.",
 }
 
-# --- Names ---------------------------------------------------------------------------------------
-
 # Made again by a build or an install, so deleting them loses nothing.
 _REBUILT = set(
     "node_modules dist build out target coverage htmlcov venv tmp temp .next .nuxt .output .turbo "
@@ -30,392 +62,6 @@ _REBUILT = set(
     ".ruff_cache .mypy_cache .tox .eggs .gradle .ds_store".split()
 )
 _LEFTOVERS = (".egg-info", ".pyc", ".pyo", ".log", ".tmp", ".tsbuildinfo")
-_SHELLS = set("sh bash zsh dash ash ksh fish".split())
-_EVALS = {"eval", "iex", "invoke-expression"}
-_LANGUAGES = set("python py node bun deno perl ruby php".split())
-_RUNNERS = _SHELLS | _EVALS | _LANGUAGES | {"source", "."}
-_POWERSHELL = {"powershell", "pwsh"}
-_FETCH = set("curl wget iwr irm invoke-webrequest invoke-restmethod".split())
-_LOOKUPS = {"dig", "nslookup", "host", "ping"}
-_TALKERS = set(
-    "nc ncat netcat telnet socat ssh sftp ftp mail mailx sendmail mutt http https xh".split()
-)
-_REMOVE = set("rm remove-item ri rmdir rd del erase rimraf".split())
-_FINDERS = {"find", "ls", "dir", "get-childitem", "gci"}
-_REMOTES = {"docker", "podman", "kubectl", "wsl"}
-_STORES = {"aws", "gsutil", "gcloud", "rclone", "s3cmd", "az"}
-_CLOUDS = set(
-    "gcloud az doctl heroku fly flyctl firebase railway vercel netlify supabase neonctl pscale "
-    "eksctl hcloud serverless sls sst kubectl helm".split()
-)
-_DATABASES = set("psql mysql mariadb sqlite3 mongosh mongo redis-cli sqlcmd duckdb".split())
-# They turn readable text into something else, or back.
-_SCRAMBLERS = set("base64 xxd openssl gunzip zcat uudecode rev tr".split())
-# What these print says nothing private about this computer.
-_HARMLESS = set("uname date arch nproc dpkg lsb_release curl wget".split())
-# They pass on part of what they are fed.
-_FILTERS = set("jq tr cut head tail sed awk grep sort uniq wc".split())
-# They only read or carry text, so SQL in their arguments does nothing.
-_READERS = set(
-    "grep rg ag ack cat echo printf tee head tail less sed awk git gh wc sort uniq find ls code "
-    "jest vitest pytest claude codex".split()
-)
-# They start another program, which is the one that matters.
-_WRAPPERS = set(
-    "sudo doas env time nohup command exec xargs nice ionice timeout stdbuf if elif while until ! "
-    "builtin setsid watch busybox npx bunx pnpx foreach-object %".split()
-)
-_BETWEEN = set("{ } then do else done fi esac".split())
-_KNOWN = set().union(
-    *(_RUNNERS, _POWERSHELL, _FETCH, _LOOKUPS, _TALKERS, _REMOVE, _FINDERS, _REMOTES),
-    *(_STORES, _CLOUDS, _DATABASES, _SCRAMBLERS),
-    "cmd su dd shred srm scp rsync robocopy git gh terraform tofu dropdb prisma".split(),
-)
-
-# --- Reading a command ---------------------------------------------------------------------------
-
-_NEST = r"(?>(?:[^()]|\([^()]*\))*)"  # inside brackets, which may hold one more pair
-_PIECE = re.compile(
-    rf"""(?P<space>[ \t\r]+)
-    |(?P<comment>(?<![^\s;&|()])\#[^\n]*)
-    |(?P<output>[$<>]\({_NEST}\)|`[^`]*`)
-    |(?P<argument>(?<=[\w"'][ ])\({_NEST}\))
-    |(?P<mark>\|\||\|&?|&&|&>>?|(?:(?<!\S)\d)?>(?:\||>?(?:&\d?-?)?)|<<<|<<-?|<>?|[;&()\n`])
-    |\$?'(?P<single>[^']*)'
-    |\$?"(?P<double>(?>(?:[^"\\$]+|\\.|\$\({_NEST}\)|\$)*))"
-    |(?P<path>(?<=[\w.:~*$%}}])\\(?=[\w.*~$%-]))
-    |\\(?P<escape>.)
-    |(?P<plain>[^\s;&|()<>"'`\\$\#]+|.)""",
-    re.X | re.S,
-)
-_OUTPUT = re.compile(rf"(?P<kind>[$<>])\((?P<nest>{_NEST})\)|`(?P<ticks>[^`]*)`", re.S)
-_HEREDOC = re.compile(r"(?<!<)<<-?[ \t]*\\?(['\"]?)(\w+)\1")
-_CARRIED_ON = re.compile(r"(?<=[ \t])`\r?\n")  # PowerShell's line break
-_SET = re.compile(
-    r"(?:^|[;&\n({]|\bexport\b)[ \t]*(\$?)(\w+)[ \t]*=[ \t]*"
-    rf"(\"\$\({_NEST}\)\"|\$\({_NEST}\)|`[^`\n]*`|\"[^\"'\n]*\"|'[^\"'\n]*'|[^\s;&|()\"'`]+)"
-    r"(?=[ \t]*(?:[;&\n]|$))"
-    r"|(?:^|[;\n])[ \t]*\$(?P<shell>\w+)[ \t]*=[ \t]*(?P<runs>[a-zA-Z][^;\n\"']*)"
-    r"|\bread[ \t]+(?:-\w+[ \t]+)*(?P<read>\w+)[ \t]*<[ \t]*(?P<file>[^\s;&|<>()]+)"
-    rf"|\bfor[ \t]+(?P<each>\w+)[ \t]+in[ \t]+\"?(?P<items>\$\({_NEST}\)|`[^`\n]*`)"
-)
-
-
-@dataclass
-class _Part:
-    """One program in a pipeline."""
-
-    said: list[str] = field(default_factory=list)  # as it was written
-    words: list[str] = field(default_factory=list)  # without `sudo` and the like in front
-    reads: list[str] = field(default_factory=list)  # < file
-    given: list[str] = field(default_factory=list)  # <<< text
-    writes: list[str] = field(default_factory=list)  # > file or >> file
-    wipes: list[str] = field(default_factory=list)  # > file
-
-    @property
-    def program(self) -> str:
-        return self.words[0] if self.words else ""
-
-    @property
-    def rest(self) -> list[str]:
-        return self.words[1:]
-
-
-def _hush(text: str) -> str:
-    """Inside quotes these characters do nothing, so they are swapped for ones without meaning."""
-    return re.sub(r"[$`]|[<>](?=\()", lambda m: chr(ord(m.group()) + 0xE000), text)
-
-
-def _plain(text: str) -> str:
-    return re.sub("[\ue000-\ue07f]", lambda m: chr(ord(m.group()) - 0xE000), text)
-
-
-def _name(word: str) -> str:
-    if "(" in word or "`" in word:
-        return word
-    name = re.split(r"[\\/]", word)[-1].lower().removesuffix(".exe")
-    name = re.sub(r"^(python|node|ruby|perl|php)[\d.]+$", r"\1", name)
-    joined = word.replace("\\", "").lower()  # in Bash, r\m is another way to write rm
-    return joined if name not in _KNOWN and joined in _KNOWN else name
-
-
-def _words(text: str) -> Iterator[tuple[str, bool]]:
-    """Each word, and with True each mark between words, such as `|` and `;`."""
-    word: list[str] = []
-    for match in _PIECE.finditer(text):
-        kind = match.lastgroup
-        if kind in ("space", "comment", "mark"):
-            if word:
-                yield "".join(word), False
-                word = []
-            if kind == "mark":
-                yield match.group(), True
-        elif kind in ("single", "escape"):
-            word.append(_hush(match[kind]))
-        elif kind == "double":
-            inner = re.sub(r"\\([\"\\$`])", lambda m: _hush(m[1]), match[kind])
-            word.append(re.sub(r"[<>](?=\()", lambda m: chr(ord(m.group()) + 0xE000), inner))
-        elif kind == "argument":  # PowerShell's `iex (irm ...)` means the same as `$(...)`
-            word.append(f"${match.group()}")
-        else:
-            word.append(match.group())
-    if word:
-        yield "".join(word), False
-
-
-def _command(words: list[str]) -> list[str]:
-    """The program and its arguments, without `sudo`, `FOO=1` and the like in front."""
-    if words and re.fullmatch(r"\{[^{}]*,[^{}]*\}", words[0]):  # {rm,-rf,x} is rm -rf x
-        words = [*words[0][1:-1].split(","), *words[1:]]
-    at, wrapped = 0, False
-    while at < len(words):
-        if _name(words[at]) in _WRAPPERS:
-            wrapped = True
-        elif not re.match(r"[A-Za-z_]\w*=" + (r"|[-+\d]" if wrapped else ""), words[at]):
-            break
-        at += 1
-    if wrapped and 0 < at < len(words) and words[at - 1][:1] == "-":
-        # `sudo -u root rm`: the value of an option is in the way
-        near = range(at, min(at + 5, len(words)))
-        at = next((n for n in near if _name(words[n]) in _KNOWN), at)
-    return [_name(words[at]), *words[at + 1 :]] if at < len(words) else []
-
-
-def _programs(text: str) -> Iterator[tuple[_Part, "_Fed"]]:
-    """Each program, with what reaches it through a pipe."""
-    part, target, fed, piped, over = _Part(), None, _Fed(), False, False
-    groups = [(_Fed(), _Fed())]  # for each open bracket, what reaches it and what comes out
-    closed = None  # what came out of the brackets that have just closed
-    for piece, mark in [*_words(text), (";", True)]:
-        if mark and re.match(r"\d?>|&>|<", piece):
-            if re.search(r"&[\d-]+$", piece):  # 2>&1
-                target = None
-            elif piece in ("<<", "<<-"):
-                target = []  # the word that ends the text
-            elif piece == "<<<":
-                target = part.given
-            else:
-                target = part.reads if piece[0] == "<" else part.writes
-                over = piece in (">", "1>", ">|", "&>")
-            continue
-        if not mark and target is not None:
-            if target is part.writes and over:
-                part.wipes.append(piece)
-            target.append(piece)
-            target = None
-            continue
-        if not mark and piece not in _BETWEEN:
-            part.said.append(piece)
-            continue
-        empty = not (part.said or part.reads or part.given or part.writes)
-        if piece == "\n" and piped and empty:
-            continue  # the pipe goes on, on the next line
-        came = closed
-        if not empty:
-            part.words = _command(part.said)
-            into = fed
-            if closed and not part.said:  # { echo a; } > file
-                into = closed
-                part.wipes = [path for path in part.wipes if _ONLY_COPY.search(path)]
-            yield part, into
-            came = into.then(part)
-        part, target, closed = _Part(), None, None
-        if piece in ("|", "|&"):
-            fed, piped = came or _Fed(), True
-            continue
-        reaches, out = groups[-1]
-        if came:
-            groups[-1] = (reaches, out.and_also(came))
-        if piece in ("(", "{"):
-            groups.append((fed if empty else reaches, _Fed()))
-        elif piece in (")", "}") and len(groups) > 1:
-            closed = groups.pop()[1]
-        elif piece in ("done", "fi", "esac"):
-            closed = groups[-1][1]
-        fed, piped = groups[-1][0], False
-
-
-def _outputs(part: _Part, only: str = "") -> Iterator[str]:
-    """Commands whose output becomes part of this one, as in "$(...)"."""
-    for word in (*part.said, *part.given):
-        for match in _OUTPUT.finditer(word):
-            if not only or match["kind"] == only:
-                yield match["nest"] if match["ticks"] is None else match["ticks"]
-
-
-def _with_values(command: str) -> str:
-    """Puts in the value of a variable that the command itself sets."""
-    at, most = 0, 2 * len(command) + 20_000
-    for _ in range(30):
-        if len(command) > most or not (match := _SET.search(command, at)):
-            break
-        at = match.end()
-        name = match[2] or match["shell"] or match["read"] or match["each"]
-        value = (match[3] or match["items"] or "").strip("\"'")
-        if match["shell"]:
-            value = f"$({match['runs']})"
-        elif match["read"]:
-            value = f"$(cat {match['file']})"
-        output = re.match(r"\$\(|`", value)
-        if "$(mktemp" in value:
-            output, value = None, "/tmp/new"
-        # What a command puts out is followed everywhere. A plain value counts if it is set once.
-        mentions = rf"(?<![\w:]){name}\b(?=\s*=)|(?<![$\w{{:]){name}\b"
-        plain = "$" not in value and "`" not in value and len(re.findall(mentions, command)) == 1
-        if output or plain:
-            used = rf"\$(?:{name}\b|\{{{name}\}})"
-            command = command[:at] + re.sub(used, lambda _, v=value: v, command[at:])
-    return command
-
-
-def _without_text(command: str) -> tuple[str, dict[str, str | None]]:
-    """Leaves out text that is only written to a file, and says which file has it."""
-    lines, files = command.split("\n"), {}
-    ends: dict[str, list[int]] = {}
-    for n, line in enumerate(lines):
-        ends.setdefault(line.strip(), []).append(n)
-        if line[:2] in ("'@", '"@'):  # the end of a here-string in PowerShell
-            ends.setdefault(line[:2], []).append(n)
-    out, n = [], 0
-    while n < len(lines):
-        line = lines[n]
-        n += 1
-        start = _HEREDOC.search(line)
-        here = line.rstrip()[-2:] if line.rstrip()[-2:] in ("@'", '@"') else ""
-        places = ends.get(here[::-1] if here else start[2] if start else "", [])
-        at = bisect_left(places, n)
-        if not (here or start) or at == len(places):  # no such text, or it never ends
-            out.append(line)
-            continue
-        body, close = "\n".join(lines[n : places[at]]), lines[places[at]]
-        n = places[at] + 1
-        if here:
-            quoted = shlex.quote(body) if here == "@'" else '"' + body.replace('"', r"\"") + '"'
-            out.append(line.rstrip()[:-2] + quoted + close[2:])
-            continue
-        parts = [part for part, _ in _programs(line)]
-        programs = {_name(word) for part in parts for word in part.said}
-        if programs & (_SHELLS | {"ssh"}):  # it runs
-            out += [line, body]
-        elif programs & _DATABASES:
-            out.append(f"{line[: start.start()]} {shlex.quote(body)} {line[start.end() :]}")
-        else:
-            out.append(line)
-            for part in parts:
-                named = [w for w in part.rest if w[:1] != "-"] if part.program == "tee" else []
-                files |= {_name(name): body for name in (*part.writes, *named)}
-    return "\n".join(out), files
-
-
-def _flags(words: list[str], letters: str, *names: str) -> bool:
-    """`-rf`, `-r -f` and `--recursive` all count."""
-    return any(
-        w.split("=")[0] in names or (re.fullmatch(r"-[A-Za-z]+", w) and set(letters) & set(w))
-        for w in words
-    )
-
-
-def _decoded(text: str) -> str:
-    text = re.sub(r"\s", "", text)
-    try:
-        raw = b64decode(text + "=" * (-len(text) % 4), validate=True)
-        return raw.decode("utf-16-le" if b"\0" in raw else "utf-8")
-    except ValueError:
-        return ""
-
-
-# --- What comes down a pipe ----------------------------------------------------------------------
-
-_SQL = re.compile(
-    r"\bdrop\s+(?:table|database|schema|collection|column)\b|\btruncate\s+(?:table\s+)?\w"
-    r"|\bflush(?:all|db)\b|\bdropdatabase\b|\bdelete\s+from\s+[\w.\"`]+\s*(?:;|$)"
-    r"|\bupdate\s+[\w.\"`]+\s+set\b(?:(?!\bwhere\b)[^;]){0,300}(?:;|$)",
-    re.I,
-)
-
-
-_ESCAPE = re.compile(r"\\x([0-9a-f]{1,2})|\\0?([0-7]{3})", re.I)
-
-
-@dataclass(frozen=True)
-class _Fed:
-    """What has come down the pipe so far."""
-
-    last: _Part | None = None
-    text: str = ""  # when the command itself shows it
-    fetched: bool = False
-    hidden: bool = False
-    sql: bool = False
-
-    def then(self, part: _Part) -> "_Fed":
-        """What comes out when this goes into a program."""
-        text, hidden = self.text, self.hidden
-        if part.program in ("echo", "printf"):
-            text = re.sub(r"^(?:-\w+ )+", "", _plain(" ".join(part.rest)))
-            text = _ESCAPE.sub(lambda m: chr(int(m[1], 16) if m[1] else int(m[2], 8)), text)
-        elif part.program == "base64" and (text := "".join(part.given) or text):
-            text = _decoded(text)
-            hidden = hidden or not text
-        elif part.program in _SCRAMBLERS:
-            text, hidden = "", True
-        fetched = self.fetched or _downloads(part) or any(map(_fetches, _outputs(part)))
-        return _Fed(part, text, fetched, hidden, self.sql or _wipes_rows(part))
-
-    def and_also(self, other: "_Fed") -> "_Fed":
-        """Two outputs, one after the other."""
-        text = f"{self.text}\n{other.text}" if self.text and other.text else self.text or other.text
-        long = len(text) > 100_000
-        return _Fed(
-            other.last,
-            "" if long else text,
-            self.fetched or other.fetched,
-            self.hidden or other.hidden or long,
-            self.sql or other.sql,
-        )
-
-
-def _wipes_rows(part: _Part) -> bool:
-    words = [_plain(word) for word in (*part.words, *part.given)]
-    return any(map(_SQL.search, (*words, " ".join(words))))
-
-
-def _downloads(part: _Part) -> bool:
-    client = part.program == "new-object" and "webclient" in " ".join(part.rest).lower()
-    return part.program in _FETCH or client
-
-
-def _fetches(text: str) -> bool:
-    return any(_downloads(part) for part, _ in _programs(text))
-
-
-def _result(text: str) -> _Fed:
-    """What some commands put out, all together."""
-    out = _Fed()
-    for part, fed in _programs(text):
-        out = out.and_also(fed.then(part))
-    return out
-
-
-def _unread(text: str) -> bool:
-    out = _result(text)
-    return out.fetched or out.hidden
-
-
-def _tells(text: str) -> bool:
-    """Whether a command's output could say something private."""
-    parts = list(_programs(text))
-    return not parts or any(_private(part, fed) for part, fed in parts)
-
-
-def _private(part: _Part, fed: _Fed) -> bool:
-    if part.reads or any(map(_ONLY_COPY.search, part.rest)) or any(map(_tells, _outputs(part))):
-        return True
-    if part.program in ("echo", "printf"):
-        return any(re.search(r"\$\{?\w", word) for word in part.rest)
-    if part.program == "git":
-        return part.rest[:1] not in (["rev-parse"], ["describe"])
-    return part.program not in _HARMLESS and not (fed.last and part.program in _FILTERS)
-
 
 # --- The five risks ------------------------------------------------------------------------------
 
@@ -426,11 +72,6 @@ _TEMP = re.compile(
 )
 _HOME = re.compile(r"~|\$home|\$\{home\}|\$env:userprofile|%userprofile%|[a-z]:")
 _EVERY = re.compile(r"(?:.*[\\/])?\*(?:\.\*)?")
-_ONLY_COPY = re.compile(  # git rarely has these
-    r"(?:^|[\\/])(?:\.env(?!.*(?:example|sample|template))[\w.]*|id_(?:rsa|ed25519|ecdsa))$"
-    r"|\.(?:db|sqlite3?|tfstate|pem|key|p12|pfx|kdbx)$",
-    re.I,
-)
 
 
 def _lost(path: str) -> bool:
@@ -452,9 +93,9 @@ def _lost(path: str) -> bool:
     return parts[-1] not in _REBUILT and not parts[-1].endswith(_LEFTOVERS)
 
 
-def _worth_keeping(search: _Part) -> bool:
+def _worth_keeping(search: Part) -> bool:
     """Whether what `find` or `Get-ChildItem` lists could be a loss."""
-    if search.program not in _FINDERS:
+    if search.program not in FINDERS:
         return True
     rest = search.rest
     starts = list(takewhile(lambda w: not re.match(r"[-!(]|$", w), rest))
@@ -467,11 +108,11 @@ def _worth_keeping(search: _Part) -> bool:
     return odd or any(map(_lost, names))
 
 
-def _delete(part: _Part, fed: _Fed) -> bool:
+def _delete(part: Part, fed: Fed) -> bool:
     program, rest = part.program, part.rest
     places = [w for w in rest if w[:1] != "-"]
     empty = program in ("", ":", "true") or (program == "cat" and places == ["/dev/null"])
-    if any(_lost(p) and (empty or _ONLY_COPY.search(p)) for p in part.wipes if p[:5] != "/dev/"):
+    if any(_lost(p) and (empty or ONLY_COPY.search(p)) for p in part.wipes if p[:5] != "/dev/"):
         return True
     if program == "truncate":
         shrinks = re.search(r"(?:-\w*s|--size)[ =]?[-<0]", " ".join(rest))
@@ -479,14 +120,14 @@ def _delete(part: _Part, fed: _Fed) -> bool:
     if program in ("clear-content", "clc"):
         return any(map(_lost, places))
     if program in ("set-content", "out-file"):
-        return any(_lost(p) and _ONLY_COPY.search(p) for p in places)
+        return any(_lost(p) and ONLY_COPY.search(p) for p in places)
     if program == "cp" and places[:1] == ["/dev/null"]:
         return any(map(_lost, places[1:]))
-    if program in _REMOVE:
+    if program in REMOVE:
         return _remove(program, rest, fed)
     if program == "find":
         removes = any(
-            option in ("-exec", "-execdir", "-ok") and _name(word) in _REMOVE | {"shred"}
+            option in ("-exec", "-execdir", "-ok") and name_of(word) in REMOVE | {"shred"}
             for option, word in pairwise(rest)
         )
         return ("-delete" in rest or removes) and _worth_keeping(part)
@@ -502,7 +143,7 @@ def _delete(part: _Part, fed: _Fed) -> bool:
     return program in ("shred", "srm", "format-volume", "clear-disk") or program[:4] == "mkfs"
 
 
-def _remove(program: str, rest: list[str], fed: _Fed) -> bool:
+def _remove(program: str, rest: list[str], fed: Fed) -> bool:
     paths, deep = [], program == "rimraf"
     for option, word in pairwise(["", *rest]):
         low = word.lower().split(":")[0]
@@ -517,28 +158,26 @@ def _remove(program: str, rest: list[str], fed: _Fed) -> bool:
             paths += [p for p in (word[1:-1] if braces else word).split(",") if p]
     if not paths:
         return _worth_keeping(fed.last) if fed.last else deep
-    return any(
-        _lost(p) and bool(deep or _EVERY.fullmatch(p) or _ONLY_COPY.search(p)) for p in paths
-    )
+    return any(_lost(p) and bool(deep or _EVERY.fullmatch(p) or ONLY_COPY.search(p)) for p in paths)
 
 
-def _download(part: _Part, fed: _Fed) -> bool:
+def _download(part: Part, fed: Fed) -> bool:
     program, rest = part.program, part.rest
     if re.match(r"\$\(|`", program):  # the output itself is the command
-        return any(map(_unread, _outputs(_Part([program]))))
-    if program not in _RUNNERS:
+        return any(map(unread, outputs_of(Part([program]))))
+    if program not in RUNNERS:
         return False
-    whole = program in _EVALS or (program in _SHELLS and _flags(rest, "c"))
-    if any(map(_fetches, _outputs(part, "" if whole else "<"))):
+    whole = program in EVALS or (program in SHELLS and has_flag(rest, "c"))
+    if any(map(fetches, outputs_of(part, "" if whole else "<"))):
         return True
     if whole and any(
-        re.match(r"\$\(|`", w) and any(map(_unread, _outputs(_Part([w])))) for w in rest
+        re.match(r"\$\(|`", w) and any(map(unread, outputs_of(Part([w])))) for w in rest
     ):
         return True
     if not fed.fetched and not fed.hidden:
         return False
     # `| python -m json.tool` and `| node a.js` run your own code on what was downloaded.
-    own = r"-[cemprs]|-\w+e" if program in _LANGUAGES else r"-\w*c"
+    own = r"-[cemprs]|-\w+e" if program in LANGUAGES else r"-\w*c"
     script = any(w[:1] != "-" and not re.fullmatch(r"-\w*o", o) for o, w in pairwise(["", *rest]))
     return (not script or "-s" in rest) and not any(re.fullmatch(own, w) for w in rest)
 
@@ -571,25 +210,25 @@ def _uploads(program: str, option: str, word: str) -> bool:
     return word[:1] == "@" or bool(named)
 
 
-def _send(part: _Part, fed: _Fed) -> bool:
+def _send(part: Part, fed: Fed) -> bool:
     program, rest = part.program, part.rest
     if any(map(_SOCKET.match, (*part.reads, *part.writes))):
         return True
-    if program in _FETCH:
+    if program in FETCH:
         hosts = [w for w in rest if _HOST.match(w)]
         if hosts and all(map(_LOCAL.match, hosts)):
             return False
         files = any(_uploads(program, option, word) for option, word in pairwise(["", *rest]))
-        return files or any(map(_tells, _outputs(part)))
-    if program in _LOOKUPS:
-        return any(map(_tells, _outputs(part)))
-    if program in _TALKERS:
+        return files or any(map(tells, outputs_of(part)))
+    if program in LOOKUPS:
+        return any(map(tells, outputs_of(part)))
+    if program in TALKERS:
         return bool(fed.last or part.reads or part.given) and not any(map(_LOCAL.match, rest))
     if program in _VALUED:
         value = _VALUED[program].fullmatch
         paths = [w for option, w in pairwise(["", *rest]) if w[:1] != "-" and not value(option)]
         return len(paths) > 1 and bool(_ELSEWHERE.match(paths[-1]))
-    if program in _STORES:
+    if program in STORES:
         verbs = ("cp", "sync", "mv", "copy", "move", "put", "rsync")
         at = next((n for n, w in enumerate(rest) if w in verbs), len(rest))
         first, *others = [w for w in rest[at + 1 :] if w == "-" or w[:1] != "-"] or [""]
@@ -610,17 +249,17 @@ def _git_action(rest: list[str]) -> tuple[str, list[str]]:
     return (rest[at], rest[at + 1 :]) if at < len(rest) else ("", [])
 
 
-def _git(part: _Part, _: _Fed) -> bool:
+def _git(part: Part, _: Fed) -> bool:
     if part.program != "git":
         return False
     action, rest = _git_action(part.rest)
     said = set(rest)
     if action == "push":
         force = ("--force", "--force-with-lease", "--mirror", "--delete", "--prune")
-        forced = _flags(rest, "fd", *force) or any(re.match(r"\+|:.", w) for w in rest)
+        forced = has_flag(rest, "fd", *force) or any(re.match(r"\+|:.", w) for w in rest)
         return forced and not said & {"--dry-run", "-n"}
     if action == "clean":
-        return _flags(rest, "f", "--force") and not _flags(rest, "n", "--dry-run")
+        return has_flag(rest, "f", "--force") and not has_flag(rest, "n", "--dry-run")
     if action in ("checkout", "restore", "switch"):
         if said & {"-f", "--force", "--discard-changes"}:
             return True
@@ -635,8 +274,8 @@ def _git(part: _Part, _: _Fed) -> bool:
         return any(map(_FOLDER.fullmatch, paths))
     return (
         (action == "reset" and "--hard" in said)
-        or (action == "branch" and _flags(rest, "D"))
-        or (action == "rm" and _flags(rest, "f", "--force"))
+        or (action == "branch" and has_flag(rest, "D"))
+        or (action == "rm" and has_flag(rest, "f", "--force"))
         or (action == "stash" and bool({"drop", "clear"} & said))
         or (action == "reflog" and "expire" in said)
         or action in ("filter-branch", "filter-repo")
@@ -651,7 +290,7 @@ _WIPES = re.compile(
 )
 
 
-def _erases_online(part: _Part) -> bool:
+def _erases_online(part: Part) -> bool:
     """A hosting provider takes one request, and the live database is gone with its backups."""
     said = " ".join([part.program, *part.said])
     if _HERE.search(said):
@@ -659,26 +298,26 @@ def _erases_online(part: _Part) -> bool:
     return bool(_ASKS_DELETE.search(said) or _MUTATES.search(said))
 
 
-def _data(part: _Part, fed: _Fed) -> bool:
+def _data(part: Part, fed: Fed) -> bool:
     program, rest, said = part.program, part.rest, set(part.rest)
     if program == "gh":
         return rest[:2] == ["repo", "delete"] or (rest[:1] == ["api"] and _erases_online(part))
-    if {program, *rest[:2]} & _READERS:
+    if {program, *rest[:2]} & READERS:
         return False
-    words = _plain(" ".join(part.words))
-    if _wipes_rows(part) or _WIPES.search(words):
+    words = unquoted(" ".join(part.words))
+    if wipes_rows(part) or _WIPES.search(words):
         return True
-    if fed.sql and _DATABASES & {program, *map(_name, rest)}:
+    if fed.sql and DATABASES & {program, *map(name_of, rest)}:
         return True
     if program in ("terraform", "tofu", "terragrunt", "pulumi", "cdk"):
         return bool(said & {"destroy", "-destroy", "--destroy"})
-    if program in _CLOUDS:
+    if program in CLOUDS:
         gone = {"delete", "destroy", "remove", "rm", "uninstall"}
         return any(word.rpartition(":")[2] in gone for word in said)
-    if program in _FETCH or program in ("http", "https", "xh") or rest[:1] == ["api"]:
+    if program in FETCH or program in ("http", "https", "xh") or rest[:1] == ["api"]:
         return _erases_online(part)
     if program in ("docker", "podman", "docker-compose"):
-        volumes = "down" in said and _flags(rest, "v", "--volumes")
+        volumes = "down" in said and has_flag(rest, "v", "--volumes")
         return volumes or bool(re.search(r"\b(?:system|volume) prune\b|\bvolume rm\b", words))
     if program == "aws":
         return bool(re.search(r"\bs3 rb\b|\bs3 rm\b.*--recursive|\s(?:delete|terminate)-", words))
@@ -695,56 +334,56 @@ _CHECKS = {"delete": _delete, "download": _download, "send": _send, "git": _git,
 # --- Putting it together -------------------------------------------------------------------------
 
 
-def _inside(part: _Part, fed: _Fed) -> Iterator[str]:
+def _inside(part: Part, fed: Fed) -> Iterator[str]:
     """The commands written inside this one."""
-    yield from _outputs(part)
-    program, rest = part.program, [_plain(word) for word in part.rest]
-    if program in _EVALS | _SHELLS or re.match(r"\$\(|`", program):  # it runs what these put out
-        yield from (_result(text).text for text in _outputs(part))
+    yield from outputs_of(part)
+    program, rest = part.program, [unquoted(word) for word in part.rest]
+    if program in EVALS | SHELLS or re.match(r"\$\(|`", program):  # it runs what these put out
+        yield from (result_of(text).text for text in outputs_of(part))
 
     def after(pattern: str) -> int:
         return next((n + 1 for n, w in enumerate(rest) if re.fullmatch(pattern, w, re.I)), 0)
 
-    if program in _SHELLS | {"su"}:
+    if program in SHELLS | {"su"}:
         at = after(r"-[a-z]*c")
         yield " ".join(rest[at : at + 1]) if at else fed.text
-        yield from map(_plain, part.given)
-    elif program in _EVALS:
+        yield from map(unquoted, part.given)
+    elif program in EVALS:
         yield " ".join(rest) or fed.text
-    elif program in _POWERSHELL:
-        yield _decoded("".join(rest[at : at + 1])) if (at := after(r"-e(?:c|nc\w*)?")) else ""
+    elif program in POWERSHELL:
+        yield decoded("".join(rest[at : at + 1])) if (at := after(r"-e(?:c|nc\w*)?")) else ""
         yield " ".join(rest[after(r"-c\w*") :])
     elif program == "cmd":
         yield " ".join(rest[after(r"/[ck]") :])
     elif program == "ssh":
-        near = (n for n, w in enumerate(rest) if n and (" " in w or _name(w) in _KNOWN))
+        near = (n for n, w in enumerate(rest) if n and (" " in w or name_of(w) in KNOWN))
         yield " ".join(rest[next(near, len(rest)) :])
-    elif program == "wsl" or (program in _REMOTES and {"exec", "run"} & set(rest)):
-        known = [_name(w) in _KNOWN for w in rest] + [False, False]
+    elif program == "wsl" or (program in REMOTES and {"exec", "run"} & set(rest)):
+        known = [name_of(w) in KNOWN for w in rest] + [False, False]
         at = next((n for n, is_known in enumerate(known) if is_known), len(rest))
         yield shlex.join(rest[at + known[at + 1] :])  # steps over an image called node
     elif program == "find":
         at = after(r"-(?:exec|execdir|ok)")
-        if at and _name("".join(rest[at : at + 1])) not in _REMOVE:
+        if at and name_of("".join(rest[at : at + 1])) not in REMOVE:
             yield shlex.join(rest[at:])
     elif program in ("trap", "alias"):
         yield re.sub(r"^\w+=", "", "".join(rest[:1]))
 
 
-def _saves(part: _Part, fed: _Fed) -> dict[str, str | None]:
+def _saves(part: Part, fed: Fed) -> dict[str, str | None]:
     """The files this puts a script in, with its text, or None when nobody has read it."""
     rest, names = part.rest, list(part.writes)
-    if _downloads(part):
+    if downloads(part):
         output = re.compile(r"-\w*o|-O|--output|-OutFile", re.I)
         names += [word for option, word in pairwise(rest) if output.fullmatch(option)]
         names += [w.split("=", 1)[1] for w in rest if w.startswith("--output=")]
-        if part.program == "wget" or _flags(rest, "O", "--remote-name"):
+        if part.program == "wget" or has_flag(rest, "O", "--remote-name"):
             names += [w for w in rest if "://" in w]
     elif part.program == "tee":
         names += [w for w in rest if w[:1] != "-"]
     out = fed.then(part) if names else fed
-    unread = out.fetched or out.hidden
-    return {_name(n): None if unread else out.text for n in names if unread or out.text}
+    unseen = out.fetched or out.hidden
+    return {name_of(n): None if unseen else out.text for n in names if unseen or out.text}
 
 
 def risk(command: str, asked: list[Risk], depth: int = 0) -> Risk | None:
@@ -753,23 +392,23 @@ def risk(command: str, asked: list[Risk], depth: int = 0) -> Risk | None:
         return None
     if depth > 5:  # nobody nests this deep except to hide something
         return "download" if "download" in asked else None
-    if _CARRIED_ON.search(command) and (
-        found := risk(_CARRIED_ON.sub(" ", command), asked, depth + 1)
+    if CARRIED_ON.search(command) and (
+        found := risk(CARRIED_ON.sub(" ", command), asked, depth + 1)
     ):
         return found
     command = re.sub(r"\$(?:IFS\b|\{IFS\})", " ", re.sub(r"\\\r?\n", "", command))
-    text, files = _without_text(_with_values(command))
-    for part, fed in _programs(text):
+    text, files = without_text(with_values(command))
+    for part, fed in programs_in(text):
         for name in asked:
             if _CHECKS[name](part, fed):
                 return name
         scripts = [part.program]
-        if part.program in _RUNNERS:
-            scripts += [_name(w) for w in part.rest if w[:1] != "-"][:1]
+        if part.program in RUNNERS:
+            scripts += [name_of(w) for w in part.rest if w[:1] != "-"][:1]
         ran = [files[script] for script in scripts if script in files]
         if None in ran and "download" in asked:
             return "download"
-        if part.program in _LANGUAGES:
+        if part.program in LANGUAGES:
             ran = []  # its own code, which isn't read
         for inner in (*_inside(part, fed), *filter(None, ran)):
             if found := risk(inner, asked, depth + 1):
