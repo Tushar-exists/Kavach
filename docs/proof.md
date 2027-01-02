@@ -105,7 +105,9 @@ I changed the rules while looking at the practice texts only. The test texts wer
 - What a model wrote is recognised line by line. If it is reworded on the way, it isn't.
 - MCP tools only advise. The gateway is the part that enforces.
 - Your own phrases, size limits and the disclosure line don't apply to coding agents yet.
-- Tested with the real Claude Code and a real Claude model on Windows: it hid a key, cut out a planted order and held a force push. The tests, and switching it on for a small app, also run on macOS and Linux. Codex is tested with simulated requests, not the real app, and it needs an OpenAI API key.
+- Tested with the real Claude Code and a real Claude model on Windows: it hid a key, cut out a planted order and held a force push. The tests, and switching it on for a small app, also run on macOS and Linux. The real Codex app (0.180.0, on Linux) is tested with a scripted model in place of OpenAI's: a key was hidden, a planted order cut out, a change to a file got the real value back, and `rm -rf src` was held. That holds for both ways its models work, calling a tool and writing a program that calls tools. Repeat it with `python tests/codex.py`. A real OpenAI model hasn't been tried, and Codex needs an OpenAI API key.
+- Newer Codex models write a small program instead of a command. Kavach judges each step in it. If a command is put together in a way it can't follow, it asks. A command that one step prints, and another step runs through a variable, can get past it. Hidden values come back only in its changes to files, so another tool that it calls gets `<EMAIL_1>`.
+- What an agent types into a shell that is already open is checked piece by piece, so a command that is typed in two halves gets past.
 
 ### kavach on
 
@@ -131,7 +133,7 @@ I changed the rules while looking at the practice texts only. The test texts wer
 
 ### The browser extension
 
-- It was tested on a small page of my own, not yet on the real sites. They change often, and then it may miss the send button.
+- It was tested in a real Chromium with ProseMirror, Quill, Lexical and a React text box, the editors that AI sites are commonly built on: 30 messages, sent with Enter and with the button. Repeat it with `npm test` in `tests/extension`. It was not yet tested on the real sites. They change often, and then it may miss the send button.
 - It doesn't read files you attach. It doesn't recognise names, street addresses or health details.
 
 ### Keep me sharp

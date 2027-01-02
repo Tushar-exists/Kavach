@@ -61,21 +61,17 @@ const KavachMask = (() => {
   /** Remembers which name stands for what, for as long as this page is open. */
   class Names {
     constructor() { this.names = new Map(); this.values = new Map(); }
-    mask(text) {
-      let out = "", last = 0;
-      const hidden = [];
-      for (const { kind, start, end } of find(text)) {
+    /** Each private piece of a text, with the name that goes in its place. */
+    pieces(text) {
+      return find(text).map(({ kind, start, end }) => {
         const value = text.slice(start, end), key = `${kind} ${kind === "secret" ? value : value.toLowerCase().replace(/[ -]/g, "")}`;
         if (!this.names.has(key)) {
           const count = [...this.names.keys()].filter((k) => k.startsWith(`${kind} `)).length + 1;
           this.names.set(key, `<${kind.toUpperCase()}_${count}>`);
           this.values.set(this.names.get(key), value);
         }
-        hidden.push(kind);
-        out += text.slice(last, start) + this.names.get(key);
-        last = end;
-      }
-      return { text: out + text.slice(last), hidden };
+        return { kind, start, end, put: this.names.get(key) };
+      });
     }
   }
   return { find, Names };

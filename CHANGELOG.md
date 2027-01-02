@@ -1,5 +1,14 @@
 # Changes
 
+## 0.8.0
+
+- **Fixed:** with Codex's newer models, `kavach codex` held no commands. They write a small program instead of a command, and Kavach now judges every step in it. If you use Codex, update.
+- **Fixed:** a command that an agent typed into an open shell wasn't checked.
+- **Fixed:** Codex names tools from outside in two parts, so rules such as `mcp__*send*` didn't fit them. They do now, and a tool that changes its description is noticed there too.
+- **Fixed:** the browser extension doubled line breaks in some editors, and in others it couldn't change the text at all. It now changes only the private pieces. If a page doesn't let it, it says so.
+- **Fixed:** the Rules page was wider than a phone.
+- The real Codex app and the browser extension are now tested on every change.
+
 ## 0.7.0
 
 - `kavach try` shows in ten seconds that it works, with a made-up card number, a made-up hidden order and a made-up command that waits for you.

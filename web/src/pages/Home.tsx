@@ -269,7 +269,7 @@ function Prompt() {
 function Line({ text }: { text: string }) {
   const { copied, copy } = useCopied();
   return (
-    <div className="flex items-center gap-2 rounded-[10px] bg-white/8 py-1 pr-1 pl-4"><code className="min-w-0 flex-1 overflow-x-auto text-[clamp(13px,1.2vw,15px)]! leading-7! whitespace-nowrap [scrollbar-width:none]">{text}</code>
+    <div className="flex items-center gap-2 rounded-[10px] bg-white/8 py-1 pr-1 pl-4"><code tabIndex={0} className="min-w-0 flex-1 overflow-x-auto text-[clamp(13px,1.2vw,15px)]! leading-7! whitespace-nowrap [scrollbar-width:none]">{text}</code>
       <button aria-label={copied ? "Copied" : `Copy ${text}`} className="grid size-9 shrink-0 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white" onClick={() => copy(text)}>{copied ? <Check size={16} /> : <Copy size={16} />}</button></div>
   );
 }

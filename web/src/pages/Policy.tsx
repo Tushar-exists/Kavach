@@ -52,7 +52,7 @@ function Forms({ policy, project, set }: { policy: PolicyValues; project: Projec
   const waiting = project?.report.tools.filter((t) => !t.listed && !(t.name in policy.tools)) ?? [];
   const tools: [string, ToolRule][] = [...Object.entries(policy.tools), ...waiting.map((t) => [t.name, { action: "ask" }] as [string, ToolRule])];
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 gap-3">
       <div className="card">
         <Block title="Hide from the model" note="The model sees a placeholder. Your files keep the real value."><Kinds all={AGENT_KINDS} on={policy.agentMask} onChange={(next: AgentKind[]) => set(["coding", "mask"], next)} /></Block>
         <Block title="Ask me first" note="The agent waits for your answer before it does any of these.">

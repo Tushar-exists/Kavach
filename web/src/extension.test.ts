@@ -8,9 +8,10 @@ test.each(shared.cases as [string, string[]][])("%s", (text, kinds) => {
   expect([...new Set(find(text).map((f: { kind: string }) => f.kind))]).toEqual(kinds);
 });
 
-test("the same value keeps its name, and the text around it stays", () => {
+test("the same value keeps its name", () => {
   const names = new Names();
-  expect(names.mask("Mail a@b.test and c@d.test").text).toBe("Mail <EMAIL_1> and <EMAIL_2>");
-  expect(names.mask("c@d.test: password=abcd1234!").text).toBe("<EMAIL_2>: password=<SECRET_1>");
-  expect(names.mask("4111 1111 1111 1111 or 4111-1111-1111-1111").text).toBe("<CARD_1> or <CARD_1>");
+  const put = (text: string) => names.pieces(text).map((piece: { put: string }) => piece.put);
+  expect(put("Mail a@b.test and c@d.test")).toEqual(["<EMAIL_1>", "<EMAIL_2>"]);
+  expect(put("c@d.test: password=abcd1234!")).toEqual(["<EMAIL_2>", "<SECRET_1>"]);
+  expect(put("4111 1111 1111 1111 or 4111-1111-1111-1111")).toEqual(["<CARD_1>", "<CARD_1>"]);
 });

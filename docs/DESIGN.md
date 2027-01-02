@@ -47,7 +47,9 @@ Claude Code and Codex already let you change where requests go, so Kavach sits t
 
 **Look where the command leads.** Of 72 recorded cases of [real harm by coding agents](https://arxiv.org/abs/2611.26553), 62 had no attacker: an agent ran something ordinary against the wrong thing. So `scripts.py` reads the script behind a command, and the address of its database. A project's script may clear the project's own folders, because asking at every build would teach people to click Allow.
 
-**Be a switch, not a command.** The first versions guarded an agent only when you started it with `kavach claude`. A guard that has to be remembered is forgotten within a week. `switch.py` puts Kavach where the project already looks: in Claude Code's settings for that folder, with a start-up hook that wakes Kavach first, and in the `dev` script. It tells you what it will change, never writes over a file it can't read, and leaves `start` alone, because hosts run that.
+**Be a switch, not a command.** The first versions guarded an agent only when you started it with `kavach claude`. A guard that has to be remembered is forgotten within a week. `switch/` puts Kavach where the project already looks: in Claude Code's settings for that folder, with a start-up hook that wakes Kavach first, and in the `dev` script. It tells you what it will change, never writes over a file it can't read, and leaves `start` alone, because hosts run that.
+
+**Judge the steps, not the program.** Codex's models since GPT-5.6 answer with a few lines of JavaScript that call the tools. `codemode.py` takes out each call with its arguments, and each is judged like any other. It doesn't run the program and isn't a full JavaScript reader. When a command is built from pieces, every text in the program counts as a possible command. When the tools are reached in a way it doesn't know, it asks. Guessing would be quieter, and wrong at the worst moment.
 
 **In Cursor, stand in front of the step.** Cursor's requests go through its own servers, so there is no conversation to clean. Its hooks run a program before each step and wait for it. Kavach's is one small file that loads nothing else, because it starts for every command. Two things came from reading how Cursor runs hooks: an older version throws away the whole file for one hook name it doesn't know, and lets a step go ahead after 30 seconds. So `kavach on` writes only what the installed versions know, and answers no in time.
 
@@ -120,6 +122,10 @@ The hash chain shows that a past line was edited. It can't show that the newest 
 **The app opened as a blank page.** FastAPI drops folders of files that are attached to a router, without a word, so the page arrived without its scripts. Every test passed. I found it by opening the real thing, and there is a test for it now.
 
 **The console went blank without WebGL.** The 3D shield threw an error and React removed the whole page with it. I found this by opening the deployed site in a second browser. The 3D part was contained first, and later removed: it looked good and explained nothing.
+
+**Codex wasn't guarded, and every test was green.** The tests sent Kavach the requests that Codex used to send. The first run with the real app showed that its newer models send a program instead of a command, and give their tools a different place in the request. So `kavach codex` held nothing with them. An agent could also open a shell and type `rm -rf` into it. CI now runs the real Codex app.
+
+**The browser extension worked on my page and not in real editors.** My test page was a plain text box. With Quill it doubled every line break, and with Lexical it couldn't change the text, so the message could never be sent. It now swaps only the private pieces, and CI tests it with the real editors.
 
 **A date was a door code.** The words around a number say whether it's a secret, and "the door code is broken since 2019-04-01" fits. The public test didn't show it. A list of ordinary sentences that must be left alone did. The same list caught a worse one: the first version also hid pieces of ordinary code, such as `password: process.env.DB_PASSWORD`.
 

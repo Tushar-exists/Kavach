@@ -15,7 +15,7 @@ No guard stops everything. This page says plainly where Kavach stands and where 
 
 Cursor talks to its model through its own servers, so nobody can stand between them. Kavach stands in front of each step instead.
 
-How well each one is tested: Claude Code with the real app and a real model, on Windows. Codex with simulated requests. Cursor by starting the check the way Cursor does, but not yet inside Cursor. The browser extension on test pages, not on the real sites.
+How well each one is tested: Claude Code with the real app and a real model, on Windows. Codex with the real app and a scripted model, on Linux, so not with a model of OpenAI's. Cursor by starting the check the way Cursor does, but not yet inside Cursor. The browser extension in a real browser with the editors such sites are built on, not on the real sites.
 
 ## What it hides
 
@@ -35,7 +35,7 @@ The model sees `<CARD_1>`. Your files and your customers still get the real valu
 ## What gets past it
 
 - **About one in four planted orders**, on a public test in 13 languages. That is why it also asks before harm.
-- **A deletion written inside a Python or JavaScript file.** Kavach reads shell commands and shell scripts, not programs.
+- **A deletion written inside a Python or JavaScript file.** Kavach reads shell commands, shell scripts and the short programs that Codex writes to call its tools, not your project's own programs.
 - **A password with nothing beside it that says so.** `hunter2` alone looks like a word. `password: hunter2` doesn't.
 - **Pictures and sound.** They go through unchecked, and the log says so.
 - **Names and street addresses.** They aren't recognised.

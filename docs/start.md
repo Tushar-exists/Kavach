@@ -7,7 +7,7 @@ You need Python 3.11 or newer.
 ## 1. Install it
 
 ```bash
-pip install https://tushar-exists.github.io/Kavach/kavach-0.7.0-py3-none-any.whl
+pip install https://tushar-exists.github.io/Kavach/kavach-0.8.0-py3-none-any.whl
 ```
 
 Does pip refuse, or is there no pip? See [Something's wrong](help.md#it-doesnt-install).
@@ -53,7 +53,7 @@ Paste this into Claude Code, Cursor or another agent on your computer:
 ```text
 Protect this project with Kavach, an open source safety switch for AI: https://github.com/Tushar-exists/Kavach
 
-1. Install it: pip install https://tushar-exists.github.io/Kavach/kavach-0.7.0-py3-none-any.whl
+1. Install it: pip install https://tushar-exists.github.io/Kavach/kavach-0.8.0-py3-none-any.whl
    It needs Python 3.11 or newer.
 2. In this project's folder, run: python -m kavach on --yes
    Tell me what it guards and which files it changed.
