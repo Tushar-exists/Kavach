@@ -9,6 +9,8 @@ import pytest
 from kavach import VERSION, __main__, launch, locked, switch
 from kavach.keys import Keys
 from kavach.own import CONTROLS, touches
+from kavach.switch import script
+from kavach.switch.claude import SETTINGS
 
 PACKAGE = """{
   "name": "shop",
@@ -23,8 +25,8 @@ def shop(tmp_path, monkeypatch):
     monkeypatch.setattr(launch, "HOME", tmp_path / "home")
     found = {"claude": "claude", "python": sys.executable}
     monkeypatch.setattr(switch.shutil, "which", found.get)
-    monkeypatch.setattr(switch, "_python", lambda: "python")
-    monkeypatch.setattr(switch, "_cursors", list)
+    monkeypatch.setattr(script, "python_word", lambda: "python")
+    monkeypatch.setattr(switch.cursor, "versions", list)
     monkeypatch.setattr(switch.Path, "home", lambda: tmp_path / "me")
     monkeypatch.delenv("ANTHROPIC_BASE_URL", raising=False)
     folder = tmp_path / "shop"
@@ -41,7 +43,7 @@ def turn(way, folder, **more):
 
 def test_on_guards_plain_claude_and_the_app_and_off_takes_it_back(shop, capsys):
     assert turn(switch.on, shop) == 0
-    settings = json.loads((shop / switch.SETTINGS).read_text())
+    settings = json.loads((shop / SETTINGS).read_text())
     assert settings["env"]["ANTHROPIC_BASE_URL"] == launch.ADDRESS
     assert "x-kavach-project: " in settings["env"]["ANTHROPIC_CUSTOM_HEADERS"]
     assert settings["hooks"]["SessionStart"][0]["hooks"][0]["command"].endswith("-m kavach up")
@@ -53,7 +55,7 @@ def test_on_guards_plain_claude_and_the_app_and_off_takes_it_back(shop, capsys):
         {"folder": str(shop), "claude": True, "cursor": False, "app": True, "whole": True}
     ]
     assert turn(switch.on, shop) == 0  # twice changes nothing more
-    assert json.loads((shop / switch.SETTINGS).read_text()) == settings
+    assert json.loads((shop / SETTINGS).read_text()) == settings
     assert (shop / "package.json").read_text().count(":unguarded") == 2
 
     assert turn(switch.off, shop) == 0
@@ -63,7 +65,7 @@ def test_on_guards_plain_claude_and_the_app_and_off_takes_it_back(shop, capsys):
 
 
 def test_what_someone_already_set_stays(shop):
-    file = shop / switch.SETTINGS
+    file = shop / SETTINGS
     file.parent.mkdir()
     own = {
         "env": {"A": "1", "ANTHROPIC_CUSTOM_HEADERS": "x-team: blue"},
@@ -83,7 +85,7 @@ def test_what_someone_already_set_stays(shop):
     "text", ['{"env": {"ANTHROPIC_BASE_URL": "https://proxy.example"}}', "{ // mine\n}", "[]"]
 )
 def test_other_settings_are_never_written_over(shop, text, capsys):
-    file = shop / switch.SETTINGS
+    file = shop / SETTINGS
     file.parent.mkdir()
     file.write_text(text)
     turn(switch.on, shop)
@@ -97,7 +99,7 @@ def test_with_keys_in_use_the_project_gets_its_own_and_gives_it_back(shop):
     turn(switch.on, shop)
     turn(switch.on, shop)
     assert len(keys.all()) == 2
-    headers = json.loads((shop / switch.SETTINGS).read_text())["env"]["ANTHROPIC_CUSTOM_HEADERS"]
+    headers = json.loads((shop / SETTINGS).read_text())["env"]["ANTHROPIC_CUSTOM_HEADERS"]
     assert keys.owner(headers.split("x-kavach-key: ")[1]).startswith("shop ")
     turn(switch.off, shop)
     assert [k["name"] for k in keys.all().values()] == ["mine"]
@@ -154,7 +156,7 @@ def test_a_folder_without_ai_is_left_alone(shop, monkeypatch, capsys):
 def test_claude_code_that_goes_through_another_proxy_is_left_alone(shop, monkeypatch, capsys):
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://proxy.example")
     assert turn(switch.on, shop) == 0
-    assert not (shop / switch.SETTINGS).exists() and "proxy.example" in capsys.readouterr().out
+    assert not (shop / SETTINGS).exists() and "proxy.example" in capsys.readouterr().out
 
 
 def test_kavach_never_takes_itself_for_someones_proxy(shop, monkeypatch):
@@ -230,9 +232,9 @@ def test_uninstall_takes_everything_back_everywhere(shop, tmp_path, monkeypatch,
             file.unlink()
     (gone / ".claude").rmdir()
     gone.rmdir()
-    assert switch.uninstall(SimpleNamespace(yes=False)) == 2 and switch.claude_is_on(shop)
+    assert switch.uninstall(SimpleNamespace(yes=False)) == 2 and switch.claude.is_on(shop)
     assert switch.uninstall(SimpleNamespace(yes=True)) == 0
-    assert (shop / "package.json").read_text() == PACKAGE and not switch.claude_is_on(shop)
+    assert (shop / "package.json").read_text() == PACKAGE and not switch.claude.is_on(shop)
     assert "sk-made-up-key-0123456789" in (shop / ".env").read_text()
     assert not switch.known() and stopped
     assert "pip uninstall kavach" in capsys.readouterr().out

@@ -7,9 +7,10 @@ import time
 import httpx
 import pytest
 
-from kavach.agents import AgentReview, Tail
+from kavach.agents import AgentReview
 from kavach.pictures import Pictures
 from kavach.pii import Vault
+from kavach.replies import Tail
 
 from .test_apps import Shop, sse
 

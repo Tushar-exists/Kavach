@@ -10,7 +10,8 @@ from collections.abc import Iterator
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .commands import _SHELLS, Risk, _plain, _programs, _with_values, _without_text, risk
+from .commands import Risk, risk
+from .shell import SHELLS, programs_in, unquoted, with_values, without_text
 
 _MOST = 200_000  # characters in a script
 _MANAGERS = {"npm", "pnpm", "yarn", "bun"}
@@ -40,10 +41,10 @@ def _read(folder: Path, name: str) -> str:
 
 def _behind(command: str, folder: Path) -> Iterator[tuple[str, str, Path]]:
     """The name and text of each script this command runs, and the folder it runs in."""
-    text, _ = _without_text(_with_values(command))
+    text, _ = without_text(with_values(command))
     here = folder
-    for part, _fed in _programs(text):
-        program, words = part.program, [_plain(word) for word in part.rest]
+    for part, _fed in programs_in(text):
+        program, words = part.program, [unquoted(word) for word in part.rest]
         names = [word for word in words if word[:1] != "-"]
         if program == "cd" and names:
             here = here / names[0]
@@ -64,8 +65,8 @@ def _behind(command: str, folder: Path) -> Iterator[tuple[str, str, Path]]:
             for name, recipe in _recipes(makefile, names):
                 yield f"{name} in Makefile", recipe, here
         else:
-            first = _plain(part.said[0]) if part.said else ""
-            script = names[0] if program in _SHELLS | {"source", "."} and names else first
+            first = unquoted(part.said[0]) if part.said else ""
+            script = names[0] if program in SHELLS | {"source", "."} and names else first
             runs = script != first or script.endswith((".sh", ".bash", ".ps1", ".cmd", ".bat"))
             if runs and (text := _read(here, script)):
                 yield script, text, here

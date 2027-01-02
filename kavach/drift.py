@@ -10,20 +10,14 @@ import threading
 from datetime import UTC, datetime
 from pathlib import Path
 
+from .files import read_json
+
 FILE = "models.json"
 _lock = threading.Lock()
 
 
 def now() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
-
-
-def _load(home: Path) -> dict:
-    try:
-        found = json.loads((home / FILE).read_text("utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return found if isinstance(found, dict) else {}
 
 
 def named_in(data: object) -> str:
@@ -41,7 +35,7 @@ def notice(home: Path, who: str, asked: str, answered: str) -> str:
     if not answered:
         return ""
     with _lock:
-        everyone = _load(home)
+        everyone = read_json(home / FILE)
         seen = everyone.setdefault(who, {}).setdefault(asked, {})
         if answered in seen:
             return ""
@@ -55,7 +49,7 @@ def notice(home: Path, who: str, asked: str, answered: str) -> str:
 def since(home: Path, who: str, when: str) -> list[str]:
     """What changed at or after a time, in words."""
     found = []
-    for asked, seen in _load(home).get(who, {}).items():
+    for asked, seen in read_json(home / FILE).get(who, {}).items():
         names = list(seen)
         for old, new in zip(names, names[1:], strict=False):
             if seen[new] >= when:

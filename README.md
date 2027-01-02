@@ -30,7 +30,7 @@
 You need Python 3.11 or newer.
 
 ```bash
-pip install https://tushar-exists.github.io/Kavach/kavach-0.7.0-py3-none-any.whl
+pip install https://tushar-exists.github.io/Kavach/kavach-0.8.0-py3-none-any.whl
 kavach on      # in your project's folder
 kavach try     # see it work in 10 seconds, with a made-up example
 ```

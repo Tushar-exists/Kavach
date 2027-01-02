@@ -114,9 +114,9 @@ def test_the_program_cursor_runs_says_no_when_anything_is_wrong(monkeypatch, cap
 
 @pytest.mark.parametrize("versions, more", [([3], True), ([2, 3], False), ([0], False)])
 def test_the_switch_writes_only_what_that_cursor_knows(shop, monkeypatch, versions, more):  # noqa: F811
-    monkeypatch.setattr(switch, "_cursors", lambda: versions)
+    monkeypatch.setattr(switch.cursor, "versions", lambda: versions)
     own = {"version": 1, "hooks": {"stop": [{"command": "./mine.sh"}]}}
-    file = shop / switch.CURSOR
+    file = shop / switch.cursor.HOOKS
     file.parent.mkdir()
     file.write_text(json.dumps(own))
     assert turn(switch.on, shop) == 0 and turn(switch.on, shop) == 0
@@ -130,8 +130,8 @@ def test_the_switch_writes_only_what_that_cursor_knows(shop, monkeypatch, versio
 
 
 def test_a_cursor_file_with_a_mistake_stays_as_it_is(shop, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(switch, "_cursors", lambda: [3])
-    file = shop / switch.CURSOR
+    monkeypatch.setattr(switch.cursor, "versions", lambda: [3])
+    file = shop / switch.cursor.HOOKS
     file.parent.mkdir()
     file.write_text("{ // mine\n")
     assert turn(switch.on, shop) == 0 and file.read_text() == "{ // mine\n"

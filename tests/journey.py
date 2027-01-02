@@ -84,9 +84,9 @@ def main() -> None:
             assert CARD not in sent[-1]["body"] and "<CARD_1>" in sent[-1]["body"]
             print("ok  a card number doesn't reach the model")
             elsewhere = (
-                "import kavach.switch as s; from pathlib import Path; s._script_off(Path.cwd())"
+                "from kavach.switch import script; from pathlib import Path; script.off(Path.cwd())"
             )
-            elsewhere += "; s.shutil.which = lambda name: None; s._script_on(Path.cwd())"
+            elsewhere += "; script.shutil.which = lambda name: None; script.on(Path.cwd())"
             subprocess.run([sys.executable, "-c", elsewhere], env=env, cwd=shop, check=True)
             assert sys.executable.replace("\\", "/") in (shop / "package.json").read_text("utf-8")
             assert "Hello" in ask(f"My card is {CARD}") and CARD not in sent[-1]["body"]
@@ -96,8 +96,8 @@ def main() -> None:
             assert len(sent) == count and "can't help" in said, said
             print("ok  a trick doesn't reach the model")
 
-            write = "from pathlib import Path; from kavach.switch import _cursor_on; "
-            write += "_cursor_on(Path.cwd())"
+            write = "from pathlib import Path; from kavach.switch import cursor; "
+            write += "cursor.on(Path.cwd())"
             subprocess.run([sys.executable, "-c", write], env=env, cwd=shop, check=True)
             hooks = json.loads((shop / ".cursor/hooks.json").read_text("utf-8"))["hooks"]
             command = hooks["beforeShellExecution"][0]["command"]

@@ -39,7 +39,7 @@ export function useCopied() {
 export function Command({ children }: { children: string }) {
   const { copied: done, copy } = useCopied();
   return (
-    <div className="flex w-full min-w-0 items-center gap-2 rounded-[10px] bg-wash py-1.5 pr-1.5 pl-4"><code className="min-w-0 flex-1 overflow-x-auto text-[13.5px]! whitespace-nowrap [scrollbar-width:none]">{children}</code>
+    <div className="flex w-full min-w-0 items-center gap-2 rounded-[10px] bg-wash py-1.5 pr-1.5 pl-4"><code tabIndex={0} className="min-w-0 flex-1 overflow-x-auto text-[13.5px]! whitespace-nowrap [scrollbar-width:none]">{children}</code>
       <Button look="quiet" icon={done ? Check : Copy} aria-label={done ? "Copied" : `Copy ${children}`} onClick={() => copy(children)} /></div>
   );
 }

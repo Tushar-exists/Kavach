@@ -18,7 +18,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["kavach", "kavach.scan"]
+packages = ["kavach", "kavach.scan", "kavach.switch"]
 package-data = { "*" = ["*.yaml", "*.gz", "web/*", "web/assets/*"] }
 
 [tool.setuptools.dynamic]

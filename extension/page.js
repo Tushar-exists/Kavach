@@ -7,39 +7,83 @@
   const WORDS = { secret: "password or key", email: "email address", card: "card number", aadhaar: "Aadhaar number", pan: "PAN", phone: "phone number", ssn: "Social Security number", iban: "bank account" };
   const SEND = 'button[data-testid="send-button"], #composer-submit-button, button[type="submit"], button[aria-label^="Send" i], button[aria-label^="Submit" i]';
   let asIs = ""; // the text you chose to send unchanged
+  let busy = false; // while the text is being changed
   let held = 0; // until when the press that was stopped is still going on
 
   const box = () => {
     const now = document.activeElement?.closest?.('textarea, [contenteditable="true"]');
     return now ?? [...document.querySelectorAll('textarea, [contenteditable="true"]')].filter((el) => el.offsetParent).at(-1);
   };
-  const read = (el) => (el.tagName === "TEXTAREA" ? el.value : el.innerText);
+  const typed = (el) => el.tagName === "TEXTAREA";
 
-  function write(el, text) {
+  /** The text of a box, and where each part of it stands on the page. */
+  function read(el) {
+    if (typed(el)) return { text: el.value, parts: [] };
+    const parts = [], walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    let text = "";
+    for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        parts.push({ node, start: text.length });
+        text += node.data;
+      } else if (text && (node.tagName === "BR" || getComputedStyle(node).display !== "inline")) text += "\n";
+    }
+    return { text, parts };
+  }
+
+  /** Swaps some pieces and leaves the rest as it is, so that lines and lists stay. */
+  async function swap(el, pieces) {
     el.focus();
-    if (el.tagName === "TEXTAREA") {
+    if (typed(el)) {
+      let text = el.value;
+      for (const { start, end, put } of pieces.toReversed()) text = text.slice(0, start) + put + text.slice(end);
       // The page's own code watches the setter of this one element, so the original is used.
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(el, text);
       el.dispatchEvent(new Event("input", { bubbles: true }));
       return;
     }
+    for (let at = pieces.length - 1; at >= 0; at--) { // from the end, so the places before it stay right
+      const { start, end, put } = pieces[at], { parts } = read(el);
+      const from = parts.findLast((part) => part.start <= start), to = parts.findLast((part) => part.start < end);
+      getSelection().setBaseAndExtent(from.node, start - from.start, to.node, end - to.start);
+      await pause(); // an editor hears of the selection a moment later
+      document.execCommand("insertText", false, put);
+      await pause();
+    }
     getSelection().selectAllChildren(el);
-    document.execCommand("insertText", false, text);
+    getSelection().collapseToEnd();
+  }
+  const pause = () => new Promise((done) => setTimeout(done, 20));
+
+  function stop(event) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
   }
 
   function check(event, el) {
+    if (busy) return stop(event);
     if (!el) return;
-    const text = read(el);
+    const { text } = read(el);
     if (asIs && text.trim() === asIs) {
       setTimeout(() => (asIs = ""), 2000); // one press can be a pointerdown, a click and a submit
       return;
     }
-    const { text: safe, hidden } = names.mask(text);
-    if (!hidden.length) { if (names.values.size) small(); return; }
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    write(el, safe);
-    show(hidden, () => { asIs = text.trim(); write(el, text); });
+    const pieces = names.pieces(text);
+    if (!pieces.length) { if (names.values.size) small(); return; }
+    stop(event);
+    change(el, pieces).then((done) => (done ? show(pieces.map((piece) => piece.kind), () => putBack(el)) : stuck()));
+  }
+
+  /** Whether the editor took the change. */
+  async function change(el, pieces) {
+    busy = true;
+    try { await swap(el, pieces); } finally { busy = false; }
+    return !names.pieces(read(el).text).length;
+  }
+
+  async function putBack(el) {
+    const found = [...read(el).text.matchAll(/<[A-Z]+_\d+>/g)].filter((hit) => names.values.has(hit[0]));
+    await swap(el, found.map((hit) => ({ start: hit.index, end: hit.index + hit[0].length, put: names.values.get(hit[0]) })));
+    asIs = read(el).text.trim();
   }
 
   addEventListener("keydown", (event) => {
@@ -56,8 +100,7 @@
     if (!event.target.closest?.(SEND)) return;
     if (Date.now() > held) return check(event, box());
     held = 0;
-    event.preventDefault();
-    event.stopImmediatePropagation();
+    stop(event);
   }, true);
 
   // A closed shadow root, so that the page can't read the values in it.
@@ -97,6 +140,13 @@
     add("p", "Press send again. The AI sees a name in its place, such as " + [...names.values.keys()].at(-1) + ".");
     lookUp(add);
     add("button", "Put them back").onclick = () => { close(); undo(); };
+  }
+
+  function stuck() {
+    const add = open();
+    add("b", "Kavach stopped this message");
+    add("p", "It holds something private, and this page didn't let Kavach hide it. Take it out yourself, then press send.");
+    add("button", "Close").onclick = close;
   }
 
   function lookUp(add) {

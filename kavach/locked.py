@@ -11,6 +11,7 @@ import secrets
 from pathlib import Path
 
 from .apps import slug
+from .files import read_json
 from .keys import PREFIX
 
 FILES = (".env", ".env.local")
@@ -18,13 +19,6 @@ PROVIDERS = {"OPENAI_API_KEY": "openai", "ANTHROPIC_API_KEY": "anthropic"}
 _LINE = re.compile(
     rf"^(\s*(?:export\s+)?({'|'.join(PROVIDERS)})\s*=\s*)([\"']?)([^\s\"'#]+)\3", re.M
 )
-
-
-def _load(home: Path) -> dict[str, dict]:
-    try:
-        return json.loads((home / "locked.json").read_text("utf-8"))
-    except (OSError, ValueError):
-        return {}
 
 
 def _save(home: Path, found: dict) -> None:
@@ -55,7 +49,7 @@ def loose(folder: Path) -> list[str]:
 
 
 def lock(home: Path, folder: Path) -> list[str]:
-    found, done = _load(home), []
+    found, done = read_json(home / "locked.json"), []
     for name in loose(folder):
 
         def swap(hit: re.Match) -> str:
@@ -77,7 +71,7 @@ def lock(home: Path, folder: Path) -> list[str]:
 
 
 def unlock(home: Path, folder: Path) -> list[str]:
-    found, done, used = _load(home), [], set()
+    found, done, used = read_json(home / "locked.json"), [], set()
     for name in FILES:
         if not (folder / name).is_file():
             continue
@@ -100,12 +94,12 @@ def unlock(home: Path, folder: Path) -> list[str]:
 
 def still_locked(home: Path) -> list[str]:
     """The apps whose real key is only here."""
-    return sorted({kept["app"] for kept in _load(home).values()})
+    return sorted({kept["app"] for kept in read_json(home / "locked.json").values()})
 
 
 def real(home: Path, given: str, app: str, provider: str) -> str:
     """The key behind a stand-in, only for the app and the provider it was made for."""
-    kept = _load(home).get(given, {})
+    kept = read_json(home / "locked.json").get(given, {})
     fits = kept.get("app") == app and kept.get("provider") == provider
     return kept["key"] if fits else ""
 

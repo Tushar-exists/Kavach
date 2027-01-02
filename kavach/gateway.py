@@ -20,7 +20,7 @@ from starlette.background import BackgroundTask
 from . import cursor, steps
 from .agents import AgentGuard, AgentReview, explain
 from .app import PAUSED, App, check_origin, folder_of
-from .apps import REPLIES, AppGuard, refusal, slug
+from .apps import AppGuard, refusal, slug
 from .audit import AuditLog
 from .claims import unproven
 from .drift import named_in, notice
@@ -31,6 +31,7 @@ from .mcp import Mcp
 from .origin import Origin
 from .pii import Vault
 from .policy import RULE_IDS
+from .replies import REPLIES
 from .spending import Meter, Under, add, first_time, stuck_on
 from .tools import Judged
 
@@ -197,13 +198,13 @@ def routes(
         try:
             body = await request.json()
             started = time.perf_counter()
-            tools = body.get("tools")
+            asked = body
             body, review = await asyncio.to_thread(check, body)
             review.stuck = stuck_on(body, policy.spending.same_step)
             review.user = asking(request, body) if own else ""
             if app:
                 review.origin, review.trusted = origin, origin.typed(review.trusted)
-                review.moved = {} if own else origin.moved(tools)
+                review.moved = {} if own else origin.moved(asked)
         except (ValueError, TypeError, AttributeError, KeyError):
             return refuse(provider, "Kavach couldn't read this request.", 400)
         request_id, model = f"kavach-{uuid4().hex}", str(body.get("model"))

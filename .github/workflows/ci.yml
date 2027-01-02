@@ -62,6 +62,29 @@ jobs:
       - run: pip install -e . agentdojo==0.1.35
       - name: The published AgentDojo score is the real one
         run: python redteam/agents.py --save && git diff --exit-code redteam/agents.json
+  codex:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e . && npm install --global @openai/codex@0.180.0
+      - name: The real Codex app, with a scripted model
+        run: python tests/codex.py
+  extension:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tests/extension
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npx playwright install --with-deps chromium
+      - name: The browser extension in real editors
+        run: npm test
   studio:
     runs-on: ubuntu-latest
     defaults:
