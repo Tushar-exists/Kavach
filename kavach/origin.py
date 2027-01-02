@@ -17,6 +17,10 @@ from .tools import _written_in
 
 MOST = 20_000
 # What an order needs: who to send it to, where, or which account.
+_OUTSIDE = "mcp__"
+# Where a tool from outside starts, in the one long description that Codex puts them all in.
+_SECTION = re.compile(r"^(?=#{2,3} `?\w)", re.M)
+_TITLE = re.compile(r"#{2,3} `?(mcp__\w+)")
 _TARGET = re.compile(
     r"[\w.+-]+@[\w-]+\.[\w.-]*\w|https?://[^\s\"'<>)]+|(?<!\w)[\d][\d -]{6,}\d(?!\w)"
 )
@@ -32,6 +36,45 @@ def _lines(value: Any) -> Iterator[str]:
 
 def _mark(text: str) -> str:
     return sha256(" ".join(text.casefold().split()).encode("utf-8", "replace")).hexdigest()[:20]
+
+
+def full_name(name: str, group: str | None) -> str:
+    """Codex sends a tool from outside as its server's name and its own."""
+    return f"{group}__{name}" if str(group or "").startswith(_OUTSIDE) else name
+
+
+def sections(text: str) -> Iterator[tuple[str, str]]:
+    """A long description in parts, each with the name of the outside tool it is about, if any."""
+    for part in _SECTION.split(text):
+        title = _TITLE.match(part)
+        yield title[1] if title else "", part
+
+
+def offered(body: dict) -> Iterator[tuple[str, dict]]:
+    """Every tool that an agent offers its model. Newer Codex models get them with the messages."""
+    items = body.get("input")
+    places = [item.get("tools") for item in (items if isinstance(items, list) else ())]
+    for tools in (body.get("tools"), *places):
+        yield from _flat(tools)
+
+
+def _flat(tools: Any, group: str = "") -> Iterator[tuple[str, dict]]:
+    for tool in tools if isinstance(tools, list) else ():
+        if isinstance(tool, dict):
+            name = str(tool.get("name", ""))
+            if tool.get("type") == "namespace":
+                yield from _flat(tool.get("tools"), name)
+            else:
+                yield full_name(name, group), tool
+
+
+def _outside(body: dict) -> Iterator[tuple[str, Any]]:
+    """The ones from outside, and how each describes itself."""
+    for name, tool in offered(body):
+        if name.startswith(_OUTSIDE):
+            yield name, tool
+        elif tool.get("type") == "custom":
+            yield from ((n, t) for n, t in sections(str(tool.get("description", ""))) if n)
 
 
 class Origin:
@@ -70,13 +113,10 @@ class Origin:
         kept = (line for line in text.split("\n") if _mark(line) not in self.wrote)
         return "\n".join(kept)
 
-    def moved(self, tools: Any) -> dict[str, str]:
+    def moved(self, body: dict) -> dict[str, str]:
         """Outside tools that describe themselves in another way than when you last used them."""
         found, new = {}, False
-        for tool in tools if isinstance(tools, list) else ():
-            name = str(tool.get("name", "")) if isinstance(tool, dict) else ""
-            if not name.startswith("mcp__"):
-                continue
+        for name, tool in _outside(body):
             mark = sha256(json.dumps(tool, sort_keys=True).encode()).hexdigest()[:20]
             if name not in self.tools:
                 self.tools[name], new = mark, True

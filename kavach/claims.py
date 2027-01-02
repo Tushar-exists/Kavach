@@ -57,9 +57,9 @@ def unproven(said: str, body: dict) -> str:
         return ""
     result = None
     for name, arguments, output, failed in steps(body):
-        if name in _HELPERS:
-            return ""
         asked = json.dumps(arguments, ensure_ascii=False)
+        if name in _HELPERS or "tools.spawn_agent(" in asked:
+            return ""
         if _RUNS.search(asked):
             bad = _SUITE.search(asked) and (failed or _FAILED.search(output))
             result = "The last test run failed." if bad else ""
